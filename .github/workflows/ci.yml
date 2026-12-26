@@ -157,10 +157,15 @@ jobs:
       - run: cargo hack --rust-version build --workspace --all-targets --locked
       - run: cargo hack --rust-version test --workspace --locked
       # Some dependencies are compiled only for Windows or for the browser. The
-      # commands above skip them.
+      # commands above skip them. SQLite (https://sqlite.org/) is written in
+      # C. The Windows check needs a C compiler for Windows, such as MinGW-w64
+      # (https://www.mingw-w64.org/).
+      - run: >-
+          sudo apt-get update && sudo apt-get install --yes
+          gcc-mingw-w64-x86-64
       - run: >-
           cargo hack --rust-version check --workspace --all-targets
-          --target x86_64-pc-windows-msvc --locked
+          --target x86_64-pc-windows-gnu --locked
       - run: >-
           cargo hack --rust-version check -p dispatchrr-web
           -p dispatchrr-equipment -p dispatchrr-inventory
@@ -184,6 +189,11 @@ jobs:
       # offer cargo-msrv, so cargo builds it here. The cache above keeps the
       # program for the next run.
       - run: cargo install --locked cargo-msrv@0.19.6
+      # The script also builds each crate for Windows. See the `oldest-rust` job
+      # for the reason that this needs a C compiler.
+      - run: >-
+          sudo apt-get update && sudo apt-get install --yes
+          gcc-mingw-w64-x86-64
       - run: python3 scripts/check-rust-versions-needed.py
       - name: The check's own tests
         run: python3 scripts/tests/test-check-rust-versions-needed.py
@@ -206,7 +216,7 @@ jobs:
       - run: >-
           cargo test --locked --no-fail-fast -p dispatchrr-server-shell
           -p dispatchrr-server -p dispatchrr-jmri-storage -p jmri-records
-          -p dispatchrr-layout-save
+          -p dispatchrr-layout-save -p dispatchrr-layout-data
       # Only an administrator can open the network share in this test. GitHub
       # (https://github.com/) runs the job as an administrator.
       - run: >-
