@@ -4,16 +4,21 @@ name: Change size
 # sitting. The owner can allow a bigger one by adding the "large change" label. This check
 # runs again when someone adds or removes a label, or changes the pull request's
 # base branch.
+#
+# GitHub (https://github.com/) blocks a merge until this check passes. The merge
+# queue also starts this workflow. The queue waits for a result from this check.
+# In the queue, GitHub skips the job. GitHub counts a skipped job as passed.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  merge_group:
 
 permissions:
   contents: read
 
 jobs:
   size:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'large change') }}
+    if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'large change') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

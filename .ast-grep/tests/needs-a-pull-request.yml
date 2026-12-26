@@ -1,0 +1,121 @@
+id: needs-a-pull-request
+invalid:
+  - |
+    on:
+      pull_request:
+      merge_group:
+    jobs:
+      size:
+        steps:
+          - env:
+              BASE_REF: ${{ github.base_ref }}
+            run: check
+  - |
+    on:
+      pull_request:
+      merge_group:
+        types: [checks_requested]
+    jobs:
+      wording:
+        if: ${{ !cancelled() }}
+        steps:
+          - run: |
+              git fetch
+              git log HEAD^1..HEAD^2
+  - |
+    on:
+      pull_request:
+      merge_group:
+    jobs:
+      size:
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'large change') }}
+        steps:
+          - run: check
+  # The condition on the first step does not cover the second step.
+  - |
+    on:
+      pull_request:
+      merge_group:
+    jobs:
+      size:
+        steps:
+          - if: github.event_name == 'pull_request'
+            run: first
+          - run: second "$NUMBER"
+            env:
+              NUMBER: ${{ github.event.number }}
+  - |
+    on: [pull_request, merge_group]
+    jobs:
+      size:
+        steps:
+          - run: check "${{ github.base_ref }}"
+  - |
+    on:
+      pull_request:
+      merge_group:
+    jobs:
+      size:
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        steps:
+          - run: check "${{ github.base_ref }}"
+  - |
+    on:
+      merge_group:
+    jobs:
+      size:
+        steps:
+          - run: git diff "origin/$GITHUB_BASE_REF"
+valid:
+  # The merge queue does not start this workflow. Every run of the workflow has
+  # a pull request.
+  - |
+    on:
+      pull_request:
+    jobs:
+      size:
+        steps:
+          - run: check "${{ github.base_ref }}"
+  - |
+    on:
+      pull_request:
+      merge_group:
+    jobs:
+      size:
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'large change')
+        steps:
+          - env:
+              BASE_REF: ${{ github.base_ref }}
+            run: check
+  - |
+    on:
+      pull_request:
+      merge_group:
+    jobs:
+      check:
+        steps:
+          - run: test
+          - if: github.event_name == 'pull_request'
+            env:
+              BASE_REF: ${{ github.base_ref }}
+            run: compare
+  - |
+    on:
+      pull_request:
+      merge_group:
+    jobs:
+      check:
+        if: github.event_name == 'pull_request' && (github.actor == 'one' || github.actor == 'two')
+        steps:
+          - run: check "${{ github.base_ref }}"
+  # In the queue, the expression uses the value after `||`.
+  - |
+    on:
+      pull_request:
+      merge_group:
+    concurrency:
+      group: ${{ github.event.pull_request.number || github.ref }}
+    jobs:
+      check:
+        steps:
+          - run: check
