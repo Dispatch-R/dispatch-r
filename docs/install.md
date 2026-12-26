@@ -154,7 +154,7 @@ Then start the server:
 docker run --detach --name dispatchrr --restart always \
   --publish 0.0.0.0:8080:8080 \
   --user "$(id -u):$(id -g)" \
-  --volume /path/to/the/data/folder:/data:ro \
+  --volume /path/to/the/data/folder:/data \
   --volume /path/to/the/layout/folder:/layout:ro \
   dispatchrr
 ```
@@ -168,10 +168,10 @@ docker run --detach --name dispatchrr --restart always \
   `--volume /srv/trains/roster:/srv/trains/roster:ro`.
 - If you chose another port in `install.toml`, write that port in place of both
   `8080`s.
-- The `--user` line lets the server read the data folder and the layout's
-  folders.
+- The `--user` line lets the server read the layout's folders. The server also
+  writes in the data folder.
 - If your computer uses [SELinux](https://github.com/SELinuxProject/selinux),
-  write `:ro,z` in place of each `:ro`.
+  write `:ro,z` in place of each `:ro`. Then change `:/data` to `:/data:z`.
 - With Podman, also run `sudo systemctl enable podman-restart.service`. Without
   it, the server does not start again after the computer restarts.
 

@@ -259,6 +259,8 @@ has no place for. Section 7 lists its contents.
 - A person can move the layout to the second install. The first install finds
   the new mark before its next save and becomes read-only.
 - Quitting and handing over remove the mark.
+- If two running programs have the same data folder, they are the same install,
+  and this mark does not keep them apart. Section 7 has the rule for that case.
 
 ## 5. The change log and undo
 
@@ -310,6 +312,7 @@ has no place for. Section 7 lists its contents.
 | `layouts/<layout ID>/layout.sqlite3` in the install's data folder | the database that Dispatch-R works with |
 | `layouts/<layout ID>/files/` in the install's data folder | a second copy of the documents and of the files that modules keep |
 | `layouts/<layout ID>/recent/` in the install's data folder | the files saved in the last 10 minutes (section 2) |
+| `running.json` and `running.lock` in the install's data folder | the mark and the lock of the running program (this section) |
 | `dispatch-r/layout-<number>.sqlite3` in the layout's folder | the copy of the database |
 | `dispatch-r/in-use.json` | the in-use mark (section 4) |
 | `dispatch-r/backups/` | the full copy from before the first save, and old versions of files (section 6) |
@@ -354,6 +357,31 @@ has no place for. Section 7 lists its contents.
   Dispatch-R still runs. Dispatch-R then warns at every start. If the operating
   system does not show whether the folder is on another computer, Dispatch-R
   writes a warning in its log.
+- **Only one program at a time can open the database.** Dispatch-R locks the
+  file when it opens the database, and keeps the lock until it closes the file.
+  On one computer, a second Dispatch-R can never open the same database. On some
+  network shares, the lock does not reach other computers. The lock is also lost
+  if the file server starts again. If a second computer then opens the same
+  database, changes can be lost without a message.
+- **A mark in the data folder keeps two running programs apart if the lock
+  fails.** Each start of Dispatch-R picks a new random number, and the mark has
+  the number of the program that uses the folder. A starting program adds its
+  own number to the mark as a question, and waits five seconds. A running
+  program looks at the mark every second and before each save. If the mark has a
+  question, the running program removes the question. The starting program then
+  stops with a message.
+- **If the data folder is on a disk of the same computer, most starts need no
+  wait.** Dispatch-R then also locks a small file in the data folder. If a
+  second program starts on that computer, the second program stops at once. The
+  starting program waits only if the mark is from a program that could be on
+  another computer.
+- **If the running program does not answer, the starting program takes the data
+  folder.** For example, a computer that is asleep does not answer. When it
+  wakes up, its program reads the mark again before the next save. If the mark
+  has another number, that program saves nothing more. If the mark cannot be
+  read or written, Dispatch-R still runs, but it saves nothing. If the computer
+  falls asleep just after its program has read the mark, that one save can still
+  be lost.
 - **If the database is damaged, Dispatch-R goes back to the last copy.**
   Dispatch-R does not work with a damaged database. It asks a person first. If
   the person agrees, Dispatch-R moves the damaged database, and the files that
@@ -597,7 +625,11 @@ What JMRI's files hold is described in
   databases. Every change is there once. If both installs changed the same
   value, the office lists both versions.
 - A test starts Dispatch-R with a data folder on a network share. Dispatch-R
-  starts and writes the warning.
+  starts and writes the warning. A second Dispatch-R with the same data folder
+  stops with a message.
+- A second program on the same computer cannot open a database that is in use.
+- A test pauses a program, and a second program takes the data folder. When the
+  paused program runs again, it saves nothing more.
 - A test damages the database. Dispatch-R asks, and then starts with the newest
   copy. The damaged database is still there.
 - A test issues a track warrant while the layout's folder cannot be written.

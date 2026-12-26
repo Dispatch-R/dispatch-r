@@ -39,4 +39,7 @@ exclude_re = [
   # search does that work if nobody did it before. A test without a browser
   # cannot see when the work happens.
   "replace LayoutItems::prepare_search with \\(\\)",
+  # Skip the removal of the code in `drop_cached_copy`. On a disk of this
+  # computer, the cached copy is always up to date.
+  "replace drop_cached_copy -> io::Result<\\(\\)> with Ok\\(\\(\\)\\)",
 ]

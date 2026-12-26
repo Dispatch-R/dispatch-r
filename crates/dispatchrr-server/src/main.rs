@@ -24,6 +24,7 @@ use dispatchrr_server_shell::data_folder::{DataFolderPlace, data_folder_warning}
 use dispatchrr_server_shell::install_settings::read_install_settings;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
+use dispatchrr_server_shell::running_mark::{RunningMark, RunningMarkError};
 use dispatchrr_server_shell::web_page::web_page;
 use dispatchrr_server_shell::web_server::serve;
 use rust_embed::RustEmbed;
@@ -51,12 +52,14 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .ok_or("usage: dispatchrr-server DATA_FOLDER")?;
     let data_folder = PathBuf::from(data_folder);
 
-    // TODO: Show this warning on the screen too, with its words in the
-    // translation files. A person who opens Dispatch-R from an icon does not
-    // read the log.
+    // TODO: Show this warning and the messages of `claim_data_folder` on the
+    // screen too. Put their words in the translation files. A person who opens
+    // Dispatch-R from an icon does not read the log.
     if let Some(warning) = data_folder_warning(&data_folder, DataFolderPlace::of(&data_folder)) {
         tracing::warn!("{warning}");
     }
+
+    claim_data_folder(&data_folder)?;
 
     let settings = read_file(&data_folder.join("install.toml"), read_install_settings)?;
     let layout_settings = read_layout_settings(&data_folder.join("layout.toml"))?;
@@ -91,6 +94,23 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let pages = web_page::<Page>().merge(items_router);
 
     serve(listener, settings.plain_http, pages).await?;
+    Ok(())
+}
+
+// A person can still look at a layout if Dispatch-R may not write in its data
+// folder. For example, a container can open the folder only for reading.
+//
+// TODO: Check the mark before each save. If there is no mark, refuse the save.
+// The server saves nothing in the data folder yet.
+fn claim_data_folder(folder: &Path) -> Result<(), Box<dyn Error>> {
+    match RunningMark::claim(folder) {
+        Ok(mark) => mark.keep_checking()?,
+        Err(RunningMarkError::File(error)) => {
+            tracing::warn!("{}", RunningMarkError::File(error));
+        }
+        Err(error) => return Err(error.into()),
+    }
+
     Ok(())
 }
 

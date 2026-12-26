@@ -181,6 +181,24 @@ async fn the_server_warns_if_it_cannot_tell_where_its_data_folder_is() -> TestRe
     let mut server = start(&missing)?;
     let warning = format!("cannot tell if {} is on this computer", missing.display());
     server.wait_for(&warning).await?;
+    server.wait_for("Dispatch-R saves nothing").await?;
+    server.wait_for("install.toml").await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_second_server_with_the_same_data_folder_stops() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    write_install_settings(folder.path())?;
+    let mut server = start(folder.path())?;
+    server.port().await?;
+
+    let mut second = start(folder.path())?;
+    second
+        .wait_for("another running Dispatch-R uses this data folder")
+        .await?;
+    let status = timeout(LONGEST_WAIT, second.program.wait()).await??;
+    assert!(!status.success());
     Ok(())
 }
 
@@ -198,6 +216,11 @@ async fn the_server_starts_and_warns_if_its_data_is_on_a_network_share() -> Test
     let mut server = start(Path::new(&share))?;
     server.wait_for("that folder is on a network share").await?;
     server.port().await?;
+
+    let mut second = start(Path::new(&share))?;
+    second
+        .wait_for("another running Dispatch-R uses this data folder")
+        .await?;
     Ok(())
 }
 
