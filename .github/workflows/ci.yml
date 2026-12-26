@@ -627,7 +627,7 @@ jobs:
   # Measures how much of the code the tests run, and finds the functions that
   # are complicated and badly covered. The CRAP score from cargo-crap combines
   # cyclomatic complexity with line coverage. A function scoring above 30 fails
-  # the job.
+  # the job. See .cargo-crap.toml for the functions that are left out.
   coverage:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
