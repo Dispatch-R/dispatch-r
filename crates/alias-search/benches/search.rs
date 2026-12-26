@@ -71,7 +71,7 @@ fn list_and_query() -> (SearchList, &'static str) {
     (list, query)
 }
 
-#[library_benchmark(config = at_most(2325))]
+#[library_benchmark(config = at_most(2015))]
 #[bench::eighteen_thousand_entries(made_up_entries())]
 fn make_the_list(entries: Vec<Vec<String>>) -> SearchList {
     SearchList::new(entries)

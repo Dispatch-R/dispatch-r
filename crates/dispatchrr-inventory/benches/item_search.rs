@@ -9,8 +9,8 @@
 )]
 
 use dispatchrr_equipment::{
-    CommonDetails, InventoryItem, ItemKeys, ItemPlace, ModelDetails, NamedPlace, RecordKeys,
-    RoadNumber,
+    CommonDetails, CommonType, InventoryItem, ItemKeys, ItemPlace, ModelDetails, NamedPlace,
+    RecordKeys, RoadNumber,
 };
 use dispatchrr_inventory::ItemSearch;
 use gungraun::prelude::*;
@@ -22,6 +22,12 @@ const TRACKS: usize = 300;
 // The built-in list has many names for `BO`, so a `BO` car takes more work.
 const ROADS: [&str; 7] = ["ATSF", "UP", "SP", "BN", "CNW", "PHW", "BO"];
 const TYPES: [&str; 4] = ["Boxcar", "Flatcar", "Covered Hopper", "Tank Car"];
+const COMMON_TYPES: [(CommonType, &str); 4] = [
+    (CommonType::Boxcar, "Boxcar"),
+    (CommonType::Flatcar, "Flatcar"),
+    (CommonType::Hopper, "Hopper"),
+    (CommonType::OilTankCar, "Oil tank car"),
+];
 const COLORS: [&str; 3] = ["Red", "Black", "Green"];
 // We misspelled one word of this query on purpose. If a word is misspelled, the
 // search does more work. It compares that word with every word in the details
@@ -70,7 +76,9 @@ fn made_up_item(number: usize, keys: fn(RecordKeys) -> ItemKeys) -> InventoryIte
                 ),
             },
             type_name: pick(TYPES, number),
-            common_type: None,
+            common_type: COMMON_TYPES
+                .get(number % 4)
+                .map(|(common_type, _)| *common_type),
             location_unknown: false,
             out_of_service: false,
             color: pick(COLORS, number),
@@ -96,21 +104,26 @@ fn made_up_items() -> Vec<InventoryItem> {
     cars.chain(locomotives).collect()
 }
 
-fn made_up_search() -> ItemSearch {
-    let search = ItemSearch::new(made_up_items(), &[]);
+fn unprepared_search() -> ItemSearch {
+    let type_names = COMMON_TYPES.map(|(common_type, name)| (common_type, name.to_owned()));
+    ItemSearch::new(made_up_items(), &[]).with_type_names(type_names.into())
+}
+
+fn prepared_search() -> ItemSearch {
+    let search = unprepared_search();
     assert_ne!(search.find(QUERY, false, 1).total, 0);
     search
 }
 
-#[library_benchmark(config = at_most(3_990))]
-#[bench::largest_layout(ItemSearch::new(made_up_items(), &[]))]
+#[library_benchmark(config = at_most(875))]
+#[bench::largest_layout(unprepared_search())]
 fn prepare_the_search(search: ItemSearch) -> ItemSearch {
     search.prepare();
     search
 }
 
 #[library_benchmark(config = at_most(140))]
-#[bench::three_words_with_a_mistake(made_up_search())]
+#[bench::three_words_with_a_mistake(prepared_search())]
 fn find_three_words_with_a_mistake(search: ItemSearch) -> (ItemSearch, usize) {
     let found = search.find(QUERY, false, 1).total;
     // If this function freed the `ItemSearch`, the benchmark would count that
