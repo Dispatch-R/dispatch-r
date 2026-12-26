@@ -5,6 +5,7 @@
 //! `dispatch-r` folder. [`layout_files`] reads and writes a layout's files
 //! during a save. [`network_share`] finds out if a path leads to another
 //! computer. [`data_folder`] warns about a data folder on another computer.
+//! [`running_mark`] keeps two running programs out of the same data folder.
 //!
 //! [`prepared_answer`] sends the browser an answer that a module prepared.
 //! [`web_page`] finds the file that a browser asks for. [`web_server`] sends
@@ -29,6 +30,7 @@ pub mod layout_files;
 pub mod network_share;
 pub mod password;
 pub mod prepared_answer;
+pub mod running_mark;
 pub mod sign_ins;
 pub mod web_page;
 pub mod web_server;
