@@ -13,86 +13,86 @@ pub enum CommonType {
     BaggageCar,
     /// An enclosed car with doors in its sides.
     Boxcar,
-    /// The crew's car at the end of a freight train.
-    Caboose,
-    /// A car for coal. It may be a hopper or a gondola.
-    CoalCar,
-    /// A car for coils of steel.
-    CoilCar,
     /// A flatcar with a wall at each end.
     BulkheadFlatcar,
-    /// A bulkhead flatcar for paper.
-    PaperBulkheadFlatcar,
-    /// A bulkhead flatcar for lumber.
-    LumberBulkheadFlatcar,
-    /// A flatcar for logs.
-    LogFlatcar,
-    /// A flatcar for truck trailers.
-    TrailerFlatcar,
-    /// A flatcar for lumber.
-    LumberFlatcar,
-    /// An open car with a flat floor and no sides.
-    Flatcar,
-    /// A gondola for scrap metal.
-    ScrapGondola,
-    /// An open car with low sides.
-    Gondola,
-    /// A hopper for chemicals.
-    ChemicalHopper,
+    /// The crew's car at the end of a freight train.
+    Caboose,
     /// A hopper for cement.
     CementHopper,
+    /// A hopper for chemicals.
+    ChemicalHopper,
+    /// A car for coal. It may be a hopper or a gondola.
+    CoalCar,
     /// A hopper for coal.
     CoalHopper,
+    /// A car for coils of steel.
+    CoilCar,
     /// A coal hopper that always runs empty.
     EmptyCoalHopper,
-    /// A hopper for grain.
-    GrainHopper,
-    /// A hopper for sand.
-    SandHopper,
-    /// A car that empties through doors in its floor.
-    Hopper,
-    /// A car for track work.
-    MaintenanceOfWayCar,
-    /// A boxcar for track work.
-    MaintenanceOfWayBoxcar,
-    /// Any car that carries people.
-    PassengerCar,
-    /// A reefer with a cooling machine.
-    MechanicalReefer,
-    /// A refrigerator car.
-    Reefer,
-    /// A reefer cooled by ice.
-    IceReefer,
-    /// A car for livestock.
-    StockCar,
+    /// An open car with a flat floor and no sides.
+    Flatcar,
     /// A tank car for food.
     FoodTankCar,
     /// A tank car for gas.
     GasTankCar,
+    /// An open car with low sides.
+    Gondola,
+    /// A hopper for grain.
+    GrainHopper,
+    /// A car that empties through doors in its floor.
+    Hopper,
+    /// A reefer cooled by ice.
+    IceReefer,
     /// A tank car for kerosene.
     KeroseneTankCar,
+    /// A flatcar for logs.
+    LogFlatcar,
+    /// A bulkhead flatcar for lumber.
+    LumberBulkheadFlatcar,
+    /// A flatcar for lumber.
+    LumberFlatcar,
+    /// A boxcar for track work.
+    MaintenanceOfWayBoxcar,
+    /// A car for track work.
+    MaintenanceOfWayCar,
+    /// A reefer with a cooling machine.
+    MechanicalReefer,
     /// A tank car for oil.
     OilTankCar,
+    /// A bulkhead flatcar for paper.
+    PaperBulkheadFlatcar,
+    /// Any car that carries people.
+    PassengerCar,
+    /// A refrigerator car.
+    Reefer,
+    /// A hopper for sand.
+    SandHopper,
+    /// A gondola for scrap metal.
+    ScrapGondola,
+    /// A car for livestock.
+    StockCar,
+    /// A flatcar for truck trailers.
+    TrailerFlatcar,
     /// A tank car for vegetable oil.
     VegetableOilTankCar,
     /// A diesel locomotive.
     Diesel,
+    /// A steam locomotive for both freight and passenger trains.
+    DualServiceSteam,
     /// An electric locomotive.
     Electric,
-    /// Any locomotive.
-    Locomotive,
     /// A gas turbine locomotive.
     GasTurbine,
-    /// A steam locomotive.
-    Steam,
     /// A heavy steam locomotive.
     HeavySteam,
     /// A light steam locomotive.
     LightSteam,
-    /// A steam locomotive for both freight and passenger trains.
-    DualServiceSteam,
+    /// Any locomotive.
+    Locomotive,
     /// A steam locomotive for passenger trains.
     PassengerSteam,
+    /// A steam locomotive.
+    Steam,
     /// A locomotive for switching cars.
     Switcher,
 }
