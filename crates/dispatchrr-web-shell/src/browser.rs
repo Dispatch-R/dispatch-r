@@ -216,8 +216,8 @@ pub struct Answer {
     /// The answer came at this time. The number counts the milliseconds since
     /// the start of 1970. See [`date_and_time`](crate::words::date_and_time).
     pub time: f64,
-    /// Reads the file. If the connection breaks, the result is the browser's
-    /// error.
+    /// Reads the file. If the connection breaks or the file is not valid UTF-8,
+    /// the result is an error.
     pub text: BrowserTask<Result<String>>,
 }
 
@@ -245,7 +245,10 @@ pub fn download(address: &'static str) -> BrowserTask<Result<Answer>> {
             etag: response.headers().get("etag"),
             time: Date::now(),
             text: Box::pin(async move {
-                let text = response.text().await?;
+                // The bytes and a Rust `String` are both UTF-8. If we called
+                // `response.text()`, the browser would first turn the bytes
+                // into a JavaScript string. A long list would then show later.
+                let text = String::from_utf8(response.binary().await?)?;
                 drop(running);
                 Ok(text)
             }),
