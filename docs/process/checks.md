@@ -312,9 +312,9 @@ on its own from the repository root:
   To pick the browser that the tests open, set `SCREEN_CHECK_BROWSER` to
   `chromium`, `firefox`, or `webkit`. Without a setting, the tests open
   `chromium`. The automatic checks run the tests in all three.
-  The automatic checks run these tests on every push to the main branch. A pull
-  request runs them only when it changes `tools/screen-check` or
-  `.github/workflows/screen-check-tests.yml`.
+  If a change touches `tools/screen-check` or
+  `.github/workflows/screen-check-tests.yml`, the automatic checks run these tests
+  on the pull request and on the main branch.
   One of these tests compares the table in the README with the checks in the
   code. That test runs
   without a browser, so the commit hooks run it too.
