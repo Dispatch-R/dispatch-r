@@ -95,12 +95,17 @@ this file" there covers this file too.
   still in intake. Some people do not use them for the whole layout or for
   some places. Such a person never sees those items as waiting for a code,
   and finds them by road and number, name, or their own box marking.
-  JMRI's operations keys each car and locomotive by its road and number
-  and keeps only one of any that repeat. A layout can number its equipment in
-  any way, and can use label codes everywhere, in some places, or nowhere.
-  Every car and locomotive in JMRI's operations needs a road and number of its
-  own. Before Dispatch-R adds a car or locomotive to JMRI's operations, it
-  checks that no other car or locomotive there has the same road and number.
+  JMRI's operations writes the road and the number of each car and locomotive
+  together as one word. If two cars have the same word, JMRI keeps only one of
+  them. JMRI does the same with two locomotives. For example, the road CN with
+  the number W12 and the road CNW with the number 12 both make the word CNW12. A
+  layout can number its equipment in any way, and can use label codes
+  everywhere, in some places, or nowhere. Every car and locomotive in JMRI's
+  operations needs a different word. Dispatch-R checks the word before it adds a
+  car or locomotive to JMRI's operations, and before it changes the road or the
+  number of one. It checks that no other car or locomotive in JMRI's operations
+  has the same word. If an item with a different road has the same word,
+  Dispatch-R refuses the new road and number. The message names the other item.
   Whether a locomotive known only from the roster is also put in JMRI's
   operations is settled in the inventory record. By default, copies are numbered
   the way the JMRI guide suggests for cars (3150-1, 3150-2). The numbering is a
