@@ -26,9 +26,13 @@
    such track is read as a fault or a stage, never as where the item is, and is
    written back as that track. Out of service in JMRI is read as not in use,
    which is separate from a bad order.
-4. **A car or locomotive is found in JMRI by its road and number,** and
-   Dispatch-R keeps that pair unique: a code or copy number goes after the
-   road number in the forms INV-14 sets out.
+4. **JMRI finds a car or locomotive by its road and number, written together as
+   one word.** Dispatch-R makes sure that every item has a different word. If
+   two items share a road and number, a code or copy number goes after the road
+   number in the forms INV-14 sets out. Items with different roads can also have
+   the same word. For example, the road CN with the number W12 and the road CNW
+   with the number 12 both make the word CNW12. If that happens, Dispatch-R
+   refuses the new road and number. The message names the other item.
 5. **A locomotive known only from the roster is shown as equipment and is
    entered in JMRI's Operations list only when it is given a place or put on
    a shop track.** If possible, the Operations entry carries the road and
@@ -197,10 +201,10 @@ proposal already filled in, costs the person a minute.
 
 ## 4. Road numbers, codes, and copies
 
-- JMRI joins the road and the number of a car or a locomotive into one name.
-  JMRI uses that name to find the entry. If two entries end up with the same
-  name, JMRI keeps only one of them. When Dispatch-R puts an item in JMRI's
-  Operations lists, Dispatch-R gives the item a name that is not in use.
+- JMRI writes the road and the number of a car or a locomotive together as one
+  word. JMRI uses that word to find the entry. If two entries have the same
+  word, JMRI keeps only one of them. See decision 4 for the way Dispatch-R keeps
+  the words different.
 - A layout can put codes after the road number, with a hyphen between, as in
   `12345-0042`. If a set needs item numbers, the item number comes last, as in
   `12345-0042-1` (INV-8).
