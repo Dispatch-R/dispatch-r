@@ -443,13 +443,15 @@ version:
 cargo install --locked cargo-hack
 cargo hack --rust-version build --workspace --all-targets --locked
 cargo hack --rust-version test --workspace --locked
-cargo hack --rust-version check --workspace --all-targets --target x86_64-pc-windows-msvc --locked
+cargo hack --rust-version check --workspace --all-targets --target x86_64-pc-windows-gnu --locked
 cargo hack --rust-version check -p dispatchrr-web -p dispatchrr-equipment -p dispatchrr-inventory --target wasm32-unknown-unknown --locked
 ```
 
 The last two commands are for the dependencies that are compiled only for
 Windows or for the browser. The first two commands skip those dependencies on
-[Linux](https://kernel.org/).
+[Linux](https://kernel.org/). The Windows command also needs a C compiler for
+Windows, because [SQLite](https://sqlite.org/) is written in C. If you use
+[Ubuntu](https://ubuntu.com/), install the package `gcc-mingw-w64-x86-64`.
 
 Set a crate's `rust-version` to the oldest Rust that all the crate's
 dependencies support. Count the dependencies of the crate's tests and benchmarks
@@ -477,7 +479,8 @@ python3 scripts/check-rust-versions-needed.py
 
 The script copies the workspace and lowers every `rust-version` in the copy.
 Then [cargo-msrv](https://github.com/foresterre/cargo-msrv) searches for the
-lowest version of Rust that builds each crate. GitHub runs this script in the job
+lowest version of Rust that builds each crate. The script also needs the C
+compiler for Windows. GitHub runs this script in the job
 `rust-version-not-too-high`. To test the script itself, run
 `python3 scripts/tests/test-check-rust-versions-needed.py`.
 
@@ -488,7 +491,7 @@ Git Bash. Without Developer Mode, Windows does not let an ordinary user make the
 symbolic links that some tests need. In WSL, the tests run on Linux.
 
 ```sh
-cargo test --locked --no-fail-fast -p dispatchrr-server-shell -p dispatchrr-server -p dispatchrr-jmri-storage -p jmri-records
+cargo test --locked --no-fail-fast -p dispatchrr-server-shell -p dispatchrr-server -p dispatchrr-jmri-storage -p jmri-records -p dispatchrr-layout-save -p dispatchrr-layout-data
 ```
 
 One more test opens a network share on the same computer. Only an administrator

@@ -1,0 +1,31 @@
+# dispatchrr-layout-data
+
+This crate keeps the data of one layout in an [SQLite](https://sqlite.org/)
+database. The database holds the facts that Dispatch-R needs and that
+[JMRI](https://www.jmri.org/) does not save. The file is in the data folder of
+Dispatch-R. Section 7 of
+[record 0007](../../docs/architecture/0007-saving-changes-to-a-layout.md) lists
+the contents of the database.
+
+`LayoutDatabase::create` makes the database of a new layout.
+`LayoutDatabase::open` opens a database that exists. Both bring the tables up to
+date. If a newer Dispatch-R wrote the database, both functions return an error.
+The tables stay as they were.
+
+The caller chooses the path of the file. SQLite cannot keep a database safe on a
+network share. If the path is on another computer, the caller warns a person.
+SQLite opens the file itself, because it also makes and removes other files
+beside the database.
+
+On some network shares, SQLite's lock does not keep out a program on another
+computer. Before the caller opens the database, the caller takes the data folder
+with `RunningMark` from the `dispatchrr-server-shell` crate.
+
+SQLite locks the file until the database is closed. If a second program opens
+the database, that program gets the error `InUse`. While the database is open,
+never read or copy its file with `std::fs`. On Linux and on a Mac, a program
+loses the lock if it opens the same file in another way and then closes it ([How
+To Corrupt An SQLite Database File](https://sqlite.org/howtocorrupt.html)).
+
+TODO: Save changes in the database. Without them, a person's work is not kept.
+The database holds only the layout's ID so far.

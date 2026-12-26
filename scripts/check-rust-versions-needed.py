@@ -39,7 +39,9 @@ from pathlib import Path
 # Rust older than 1.85.
 OLDEST_MINOR = 85
 LINUX = "x86_64-unknown-linux-gnu"
-WINDOWS = "x86_64-pc-windows-msvc"
+# The C code in a dependency needs a C compiler for this target. MinGW-w64
+# (https://www.mingw-w64.org/) runs on Linux.
+WINDOWS = "x86_64-pc-windows-gnu"
 BROWSER = "wasm32-unknown-unknown"
 # This crate is the program that a browser runs. The script also checks this
 # crate, and the crates that it depends on, for the browser.

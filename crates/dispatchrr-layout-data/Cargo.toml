@@ -1,0 +1,21 @@
+[package]
+name = "dispatchrr-layout-data"
+description = "Keeps the data of a layout in an SQLite database in the data folder of Dispatch-R."
+version.workspace = true
+edition.workspace = true
+rust-version = "1.89"
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+categories.workspace = true
+
+[dependencies]
+dispatchrr-core = { path = "../dispatchrr-core" }
+rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite_migration = "2.9"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

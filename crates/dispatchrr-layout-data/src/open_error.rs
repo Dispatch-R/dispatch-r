@@ -1,0 +1,90 @@
+//! The reasons that a layout's database could not be opened.
+
+use std::fmt;
+
+use dispatchrr_core::{PermanentId, PermanentIdError};
+use rusqlite::ErrorCode;
+use rusqlite_migration::MigrationDefinitionError::DatabaseTooFarAhead;
+
+/// The reason that a layout's database could not be opened.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum OpenError {
+    /// SQLite could not read or write the file.
+    Database(rusqlite::Error),
+    /// Another program uses the database.
+    InUse,
+    /// The tables could not be brought up to date.
+    Tables(rusqlite_migration::Error),
+    /// A newer version of Dispatch-R wrote the database.
+    NewerProgram,
+    /// The database belongs to another layout. The error holds the ID of that
+    /// layout.
+    OtherLayout(PermanentId),
+    /// The database has no layout in it.
+    NoLayout,
+    /// The database can be read, but it cannot be changed.
+    ReadOnly,
+    /// The ID of the layout could not be read.
+    LayoutId(PermanentIdError),
+    /// SQLite cannot use a write-ahead log in this folder. The error holds the
+    /// name of the mode that SQLite uses instead.
+    NoWriteAheadLog(String),
+}
+
+impl From<rusqlite::Error> for OpenError {
+    fn from(error: rusqlite::Error) -> Self {
+        if error.sqlite_error_code() == Some(ErrorCode::DatabaseBusy) {
+            return Self::InUse;
+        }
+
+        Self::Database(error)
+    }
+}
+
+impl From<rusqlite_migration::Error> for OpenError {
+    fn from(error: rusqlite_migration::Error) -> Self {
+        use rusqlite_migration::Error::{MigrationDefinition, RusqliteError};
+
+        match error {
+            MigrationDefinition(DatabaseTooFarAhead) => Self::NewerProgram,
+            RusqliteError { err, .. } => err.into(),
+            other => Self::Tables(other),
+        }
+    }
+}
+
+impl fmt::Display for OpenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Database(error) => write!(f, "SQLite cannot use the database: {error}"),
+            Self::InUse => write!(f, "another program uses the database"),
+            Self::Tables(error) => write!(f, "the tables cannot be brought up to date: {error}"),
+            Self::NewerProgram => write!(f, "a newer Dispatch-R wrote the database"),
+            Self::OtherLayout(id) => write!(f, "the database belongs to the layout {id}"),
+            Self::NoLayout => write!(f, "the database has no layout in it"),
+            Self::ReadOnly => write!(f, "the database is write-protected"),
+            Self::LayoutId(error) => write!(f, "the ID of the layout cannot be read: {error}"),
+            Self::NoWriteAheadLog(mode) => write!(
+                f,
+                "SQLite cannot use a write-ahead log in this folder; it uses the mode {mode}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for OpenError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Database(error) => Some(error),
+            Self::Tables(error) => Some(error),
+            Self::LayoutId(error) => Some(error),
+            Self::InUse
+            | Self::NewerProgram
+            | Self::OtherLayout(_)
+            | Self::NoLayout
+            | Self::ReadOnly
+            | Self::NoWriteAheadLog(_) => None,
+        }
+    }
+}

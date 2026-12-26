@@ -42,4 +42,8 @@ exclude_re = [
   # Skip the removal of the code in `drop_cached_copy`. On a disk of this
   # computer, the cached copy is always up to date.
   "replace drop_cached_copy -> io::Result<\\(\\)> with Ok\\(\\(\\)\\)",
+  # Skip the removal of all the code in `LayoutDatabase::close`. The database is
+  # still closed when its value is dropped. Only the error from closing is lost.
+  # A test cannot cause that error.
+  "replace LayoutDatabase::close -> Result<\\(\\), OpenError> with Ok\\(\\(\\)\\)",
 ]
