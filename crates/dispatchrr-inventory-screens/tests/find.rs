@@ -76,7 +76,15 @@ impl Screen {
     // Types the text and waits until the screen has searched for it.
     async fn search(&mut self, text: &str) {
         self.type_text(text);
-        self.run_for(LONG_PAUSE).await;
+        self.wait_for_search().await;
+    }
+
+    // Runs the screen until the search changes the page. Call this after the
+    // screen draws the typed text and before the search.
+    async fn wait_for_search(&mut self) {
+        let typed = self.html();
+        self.run_until("the search", |screen| screen.html() != typed)
+            .await;
     }
 }
 
@@ -135,7 +143,7 @@ async fn old_rows_are_gray_until_the_new_search() {
     screen.type_text("");
     screen.assert_shows(&["Hopper", GRAY_LIST], &[]);
 
-    screen.run_for(LONG_PAUSE).await;
+    screen.wait_for_search().await;
     screen.assert_shows(&["Hopper", LIST], &[]);
 }
 
@@ -270,7 +278,7 @@ async fn a_newer_list_waits_for_the_next_search() {
 
     searched.type_text("caboose");
     searched.assert_shows(&["Hopper", GRAY_LIST], &["Caboose"]);
-    searched.run_for(LONG_PAUSE).await;
+    searched.wait_for_search().await;
     turned.click(NEXT);
     switched.click(STILL_TO_LABEL);
 
