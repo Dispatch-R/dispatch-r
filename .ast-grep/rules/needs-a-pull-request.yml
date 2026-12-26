@@ -1,0 +1,39 @@
+# In a merge queue, GitHub (https://github.com/) tests a branch that it makes
+# itself. The run that tests this branch has no pull request. In that run,
+# `github.base_ref` and `github.event.pull_request` are empty. If a required
+# check uses one of them, the check fails and nothing can merge.
+#
+# If a job or a step needs a pull request, its `if` has to check for one. In the
+# queue, GitHub then skips the job or the step. GitHub counts a skipped job as
+# passed.
+id: needs-a-pull-request
+language: yaml
+severity: error
+message: Add `github.event_name == 'pull_request'` to the `if` of this job or step. This workflow also runs in the merge queue. A run in the queue has no pull request.
+files: [.github/workflows/*.yml]
+rule:
+  kind: block_mapping_pair
+  has:
+    field: value
+    regex: github\.base_ref|github\.head_ref|github\.event\.(pull_request|number)|GITHUB_(BASE|HEAD)_REF|HEAD\^2
+    not: { regex: "github\\.(base_ref|head_ref|event\\.pull_request\\.[a-z_.]+|event\\.number) \\|\\|" }
+    any: [{ kind: flow_node }, { has: { kind: block_scalar } }]
+  not:
+    inside:
+      stopBy: end
+      kind: block_mapping
+      has:
+        kind: block_mapping_pair
+        all:
+          - has: { field: key, regex: ^if$ }
+          - has: { field: value, regex: github\.event_name == 'pull_request' }
+          - not: { has: { field: value, regex: "'pull_request' \\|\\||\\|\\| github\\.event_name" } }
+  inside:
+    stopBy: end
+    kind: document
+    has:
+      stopBy: end
+      kind: block_mapping_pair
+      all:
+        - has: { field: key, regex: ^on$ }
+        - has: { field: value, regex: \bmerge_group\b }

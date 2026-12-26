@@ -133,6 +133,8 @@ on its own from the repository root:
   overwrite files. It refuses a script that uses one of them and does not offer
   `--dry-run`. If a GitHub workflow starts again when someone edits or labels a
   pull request, ast-grep refuses a `concurrency` setting that can cancel a run.
+  If a workflow also runs in GitHub's merge queue, ast-grep refuses a job or
+  a step that needs a pull request and does not check for one.
   `pre-commit run ast-grep --all-files` runs it on its own.
 - Names: ast-grep reads the serde attributes in Rust. If an attribute spells a
   name in some other way than `snake_case`, ast-grep refuses it. If serde reads

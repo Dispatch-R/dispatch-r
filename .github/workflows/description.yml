@@ -13,9 +13,14 @@ name: Description of a pull request
 # Some wording rules are only for agents. This workflow checks those rules on
 # the lines that an agent wrote, and on a description that an agent wrote. See
 # scripts/check-agent-wording.py for the rules.
+#
+# GitHub (https://github.com/) blocks a merge until this check passes. The merge
+# queue also starts this workflow. The queue waits for a result from this check.
+# In the queue, GitHub skips the job. GitHub counts a skipped job as passed.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  merge_group:
 
 permissions:
   contents: read
@@ -23,15 +28,15 @@ permissions:
 
 jobs:
   wording:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      # GitHub (https://github.com/) checks out a merge of the pull request into
-      # its base branch. HEAD^1 is the base branch, and HEAD^2 is the newest
-      # commit of the pull request.
+      # GitHub checks out a merge of the pull request into its base branch. HEAD^1
+      # is the base branch, and HEAD^2 is the newest commit of the pull request.
       - name: Look for the work of an LLM agent
         id: commits
         # Someone can push a commit and edit the description in the same second.
