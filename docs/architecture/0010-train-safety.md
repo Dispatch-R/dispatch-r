@@ -402,16 +402,18 @@ someone's permissions behind it.
 
 ## 6. Locks and warrants after a restart
 
-- Locks are kept in the install's data folder. A lock holds the IDs of its
-  route, its train, its requester, and the blocks and switches that are still
-  locked.
+- Locks are kept with the notes about driven trains (0001, section 4). A lock
+  holds the IDs of its route, its train, its requester, and the blocks and
+  switches that are still locked.
 - They are read before any connection accepts a request. A block that came free
   while Dispatch-R was off is not released by that alone. The lock ends when the
   dispatcher or the crew reports the train clear. If detection shows that the
   train has moved on, the lock ends too.
 - If a lock cannot be written, the route is not given. If the locks cannot be
   read, every switch stays locked until someone with the permission to release a
-  lock confirms that the layout is as the diagram shows it.
+  lock confirms that the layout is as the diagram shows it. The same rule
+  applies after another computer used the data folder and did not close
+  Dispatch-R properly (0001, section 4).
 - A track warrant is part of the layout and is saved with it. It holds its track
   from the moment it is issued, through any restart.
 

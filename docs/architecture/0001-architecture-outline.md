@@ -539,11 +539,66 @@ other way it is the opposite.
   locomotive. Someone can then give back one locomotive, or give them all back
   in one step. If Dispatch-R cannot write the mark for a stop, every screen
   warns that a restart would clear the stop.
-
-  TODO: Decide where these notes and the route locks are kept if the data folder
-  is on a network share. A file server that loses its power can bring back an
-  older version of a file. An older list can leave out a train that is running,
-  and that train then gets no emergency stop.
+- **If the data folder is on a network share, Dispatch-R keeps the notes of this
+  section on a disk of its own computer.** The data folder holds a copy.
+  Decision records 0009, 0010, 0013, and 0014 describe more notes. Dispatch-R
+  keeps those notes on the disk too, with a copy in the data folder. The rules
+  for the notes apply to the notes on the disk. One example is the rule for a
+  note that cannot be written. A file server can be off while trains run. A file
+  server that loses its power can also bring back an older version of a file. An
+  older list can leave out a train that is running, and that train then gets no
+  emergency stop. If the operating system does not show where the data folder
+  is, Dispatch-R also keeps the notes on its disk and a copy in the data folder.
+  - **The copy is for another computer that uses the data folder later.**
+    Dispatch-R writes the copy after each change of the notes. If the copy
+    cannot be written, trains keep running and Dispatch-R still gives routes.
+    Every screen warns that the copy is out of date. Dispatch-R writes the copy
+    when the data folder can be written again.
+  - **Each start gets a random number.** Dispatch-R writes the number into the
+    notes and into the copy. The notes and the copy also list the numbers of the
+    earlier starts. If Dispatch-R goes on with the copy, it takes over the list
+    in the copy.
+  - **At a start, Dispatch-R looks for the number of the copy in the notes.** If
+    the notes list that number, Dispatch-R goes on with the notes. The copy then
+    comes from this computer. If the notes do not list that number, another
+    computer has used the data folder. Dispatch-R then goes on with the copy.
+    Dispatch-R also goes on with the copy if this computer has no notes. For
+    example, a new container has no notes.
+  - **When Dispatch-R closes, it records in the notes and in the copy that it
+    closed properly.** If two computers take turns and Dispatch-R closes
+    properly each time, the next start shows no message about missing trains. No
+    extra switches are locked.
+  - **If Dispatch-R goes on with the copy, it also looks at the notes on this
+    computer.** If the notes do not record that Dispatch-R closed properly, it
+    also keeps every train, stop, and route lock in them. The rule for the
+    emergency stop covers those trains too. For example, a computer loses its
+    connection to the file server while it drives a train. Another computer then
+    takes over the data folder. If the first computer then crashes and starts
+    again within the time limit, Dispatch-R still makes an emergency stop.
+  - **If Dispatch-R goes on with a copy that was not closed properly, the copy
+    can leave out a train or a route.** The rule for the emergency stop stays
+    the same: Dispatch-R makes the stop if a train is on the list and the time
+    limit has not passed. A message on every screen also warns that more trains
+    may be running. The emergency stop is beside the message. Programs wait, and
+    every switch stays locked as if Dispatch-R could not read the route locks
+    ([0010](0010-train-safety.md), section 6). The message, the wait, and the
+    locks stay through a restart. The wait ends when someone who may clear an
+    emergency stop closes the message. The message, the wait, and the locks also
+    apply if this computer has notes and the copy is missing or damaged.
+  - **While Dispatch-R runs, it looks at the number of the copy before it writes
+    the copy.** If the notes do not list that number, another computer has taken
+    over the data folder. Dispatch-R then writes nothing more there, starts no
+    more trains, and gives no more routes. Every screen shows a message that
+    another computer has taken over the data folder. The emergency stop still
+    works.
+  - **In one case, Dispatch-R cannot warn anyone.** Dispatch-R closes properly
+    and starts again. The copy from the new start never reaches the file server,
+    or the file server loses the copy. The computer then fails while a train
+    runs. Another computer takes over the data folder. The copy there shows that
+    Dispatch-R closed properly. A person has to stop the train.
+  - **If the data folder is on a disk of the same computer, the notes are in the
+    data folder.** No copy is needed. A USB stick is a disk of the computer too.
+    The notes move with the stick.
 - **The emergency stop after a crash has a time limit of five minutes.** After
   five minutes, people have usually dealt with the trains. A stop would then
   surprise whoever is driving.
@@ -575,9 +630,9 @@ other way it is the opposite.
     3). A [Raspberry Pi](https://www.raspberrypi.com/) without a clock battery
     can start with an old time.
   - **On a USB stick,** the limit is 60 seconds if the stick has moved to a
-    different computer. The copy saves the ID that the operating system gives
+    different computer. Dispatch-R saves the ID that the operating system gives
     the computer. The stick has moved only if that ID can be read and is a
-    different one. The copy saves a new ID only when no train from before the
+    different one. Dispatch-R saves a new ID only when no train from before the
     crash is left on the list. If the stick has moved and Dispatch-R cannot tell
     how long ago the crash was, it makes no stop and shows the message.
   - **Waking from sleep** counts as a start after a crash if a train is still on
