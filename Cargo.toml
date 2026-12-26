@@ -75,3 +75,18 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# Some of our tests spend much of their time in a few crates from other
+# projects. To make the tests faster, Cargo optimizes those crates in test
+# builds. Only test builds change.
+[profile.test.package.argon2]
+opt-level = 3
+
+[profile.test.package.memchr]
+opt-level = 3
+
+[profile.test.package.roxmltree]
+opt-level = 3
+
+[profile.test.package.sha2]
+opt-level = 3
