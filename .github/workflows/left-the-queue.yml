@@ -1,0 +1,37 @@
+name: Left the merge queue
+
+# A pull request can leave the merge queue without merging. Its page still shows
+# that its checks passed, so people can miss what happened. This workflow writes
+# a comment on the pull request. GitHub (https://github.com/) sends the comment
+# to the people who follow the pull request.
+#
+# If a pull request has a conflict, GitHub does not start this workflow. The
+# page of the pull request then shows the conflict.
+on:
+  pull_request:
+    types: [dequeued]
+
+permissions: {}
+
+jobs:
+  comment:
+    # A pull request also leaves the queue when it merges or when a person
+    # removes it. GitHub does not let this workflow write a comment on a pull
+    # request from a fork.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(fromJSON('["MERGE", "ALREADY_MERGED", "MANUAL"]'), github.event.reason)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Write a comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          REASON: ${{ github.event.reason }}
+        run: >-
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PULL_REQUEST/comments" --silent -f
+          body="This pull request left the merge queue and did not merge. The reason from GitHub is \`$REASON\`.
+          If this pull request caused the problem, repair it first. Then add the pull request to the queue again."

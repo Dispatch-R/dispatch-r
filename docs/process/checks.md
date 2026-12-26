@@ -284,6 +284,9 @@ on its own from the repository root:
   about every ten minutes. If an LLM agent worked on a listed pull request, the
   workflow writes a comment there. If GitHub does not answer, the script prints a
   message and exits with status 0.
+- The merge queue: if a check fails in GitHub's merge queue, GitHub takes the pull
+  request out of the queue. The workflow `.github/workflows/left-the-queue.yml` then
+  writes the reason in a comment on the pull request.
 - Workflow files: `zizmor --offline .github/workflows` ([zizmor](https://docs.zizmor.sh/)) and
   `actionlint` ([actionlint](https://github.com/rhysd/actionlint)) check them for
   mistakes and security weaknesses. Every action is pinned by commit.
