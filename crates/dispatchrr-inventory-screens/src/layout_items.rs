@@ -68,10 +68,31 @@ struct HeldList {
     etag: Option<String>,
     // The server confirmed the list at this time.
     time: f64,
+    // The server could not read these files when it sent the list.
+    damaged: Vec<DamagedFile>,
+}
+
+/// The server could not read this file twice in a row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DamagedFile {
+    /// The name of the file, such as `cars.txt`.
+    pub(crate) name: String,
+    pub(crate) contents: FileContents,
+    /// If this is true, the screen shows older records from the file. If it is
+    /// false, the records are missing.
+    pub(crate) shows_older_records: bool,
+}
+
+/// A damaged file holds records of one of these types.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FileContents {
+    Places,
+    Cars,
+    Locomotives,
 }
 
 // Holds the result of the last request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Status {
     // The page waits for the first answer since a person opened it.
     Waiting,
@@ -81,6 +102,8 @@ enum Status {
     Newest,
     // The server has no list, because it cannot open the layout's folder.
     NoFolder,
+    // The server has no list. It cannot read the files that are named here.
+    DamagedFiles(Vec<DamagedFile>),
     // The server has no list for another reason, or the page cannot use the
     // answer.
     NoList,
@@ -89,17 +112,28 @@ enum Status {
 
 /// The page shows one of these messages if there is a problem with the list or
 /// if the list is on its way.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Notice {
     GettingList,
     CannotDownload,
-    /// The screen shows a list, but the server does not answer now. The number
-    /// is the time of the list.
-    NoConnection(f64),
+    /// The screen shows a list, but the server does not answer now.
+    NoConnection(OldList),
     /// The screen shows a list, but the server answers without a list.
-    NoNewerList(f64),
+    NoNewerList(OldList),
     NoFolder,
+    /// The server cannot read these files.
+    DamagedFiles(Vec<DamagedFile>),
     NoList,
+}
+
+/// Describes the list on the screen if the page cannot get a newer one.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct OldList {
+    /// The server confirmed the list at this time.
+    pub(crate) time: f64,
+    /// The server could not read these files. Their records can be older than
+    /// the list.
+    pub(crate) damaged: Vec<DamagedFile>,
 }
 
 impl LayoutItems {
@@ -125,17 +159,37 @@ impl LayoutItems {
     /// Returns what a person needs to know. If the list is fine, there is
     /// nothing to know.
     pub(crate) fn notice(&self) -> Option<Notice> {
-        let time = self.held.read().as_ref().map(|held| held.time);
+        let status = self.status.read().clone();
 
         // A list that is on the screen stays there.
-        match (*self.status.read(), time) {
-            (Status::Newest, _) => None,
-            (Status::Waiting, _) | (Status::StillReading, None) => Some(Notice::GettingList),
-            (Status::NoAnswer, Some(time)) => Some(Notice::NoConnection(time)),
-            (_, Some(time)) => Some(Notice::NoNewerList(time)),
-            (Status::NoFolder, None) => Some(Notice::NoFolder),
-            (Status::NoList, None) => Some(Notice::NoList),
-            (Status::NoAnswer, None) => Some(Notice::CannotDownload),
+        if let Some(held) = self.held.read().as_ref() {
+            let old_list = || OldList {
+                time: held.time,
+                damaged: held.damaged.clone(),
+            };
+            return match status {
+                Status::Newest if held.damaged.is_empty() => None,
+                Status::Newest => Some(Notice::DamagedFiles(held.damaged.clone())),
+                Status::DamagedFiles(files) => {
+                    let mut old_list = old_list();
+                    old_list.add_damaged_files(files);
+                    Some(Notice::NoNewerList(old_list))
+                }
+                Status::Waiting => Some(Notice::GettingList),
+                Status::NoAnswer => Some(Notice::NoConnection(old_list())),
+                Status::StillReading | Status::NoFolder | Status::NoList => {
+                    Some(Notice::NoNewerList(old_list()))
+                }
+            };
+        }
+
+        match status {
+            Status::Newest => None,
+            Status::Waiting | Status::StillReading => Some(Notice::GettingList),
+            Status::NoFolder => Some(Notice::NoFolder),
+            Status::DamagedFiles(files) => Some(Notice::DamagedFiles(files)),
+            Status::NoList => Some(Notice::NoList),
+            Status::NoAnswer => Some(Notice::CannotDownload),
         }
     }
 
@@ -187,7 +241,7 @@ impl LayoutItems {
 
     async fn read_list(mut self, answer: Answer) -> Result<Status> {
         let held = self.held.peek().clone();
-        let unchanged = held.is_some_and(|held| held.etag.is_some() && held.etag == answer.etag);
+        let unchanged = held.filter(|held| held.etag.is_some() && held.etag == answer.etag);
 
         // With 18,000 items, this work and `prepare_search` stop the page for
         // seconds on a slow phone. If the page has the list, it does not read
@@ -195,37 +249,91 @@ impl LayoutItems {
         //
         // TODO: Split this work up, or move it off the browser's main thread.
         // While cars move, the page can stop again after every request.
-        if !unchanged {
-            let list: ItemList = match serde_json::from_str(&answer.text.await?) {
-                Ok(list) => list,
-                Err(problem) => return Ok(bad_answer(&problem.into())),
-            };
-
-            let Some(items) = list.items else {
-                return Ok(reason_for_no_list(&list.unreadable));
-            };
-
-            let type_names = type_names(&items)?;
-            let list = ItemSearch::new(items, &[]).with_type_names(type_names);
-            self.list.set(list);
+        if let Some(held) = unchanged {
+            let time = answer.time;
+            self.held.set(Some(HeldList { time, ..held }));
+            return Ok(Status::Newest);
         }
 
+        let list: ItemList = match serde_json::from_str(&answer.text.await?) {
+            Ok(list) => list,
+            Err(problem) => return Ok(bad_answer(&problem.into())),
+        };
+
+        let Some(items) = list.items else {
+            return Ok(reason_for_no_list(list.unreadable));
+        };
+
+        let type_names = type_names(&items)?;
+        let list_to_search = ItemSearch::new(items, &[]).with_type_names(type_names);
+        self.list.set(list_to_search);
         self.held.set(Some(HeldList {
             etag: answer.etag,
             time: answer.time,
+            damaged: damaged_files(list.unreadable),
         }));
         Ok(Status::Newest)
     }
 }
 
-fn reason_for_no_list(unreadable: &[UnreadablePart]) -> Status {
-    if let [only] = unreadable
+// TODO: Show the cars and locomotives that could be read, even if one of the
+// files is damaged. The server has to send them first.
+fn reason_for_no_list(unreadable: Vec<UnreadablePart>) -> Status {
+    if let [only] = unreadable.as_slice()
         && only.part == LayoutPart::Folder
     {
         return Status::NoFolder;
     }
 
-    Status::NoList
+    // The server can send a list without the DCC records, but not without the
+    // other parts. Only these parts keep the list away.
+    let missing = unreadable
+        .into_iter()
+        .filter(|part| part.part != LayoutPart::DccRecords && !part.has_older_copy);
+    let (named, unnamed): (Vec<_>, Vec<_>) = missing.partition(|part| part.file.is_some());
+
+    // A person who repairs only the named files would still get no list.
+    if named.is_empty() || !unnamed.is_empty() {
+        return Status::NoList;
+    }
+
+    Status::DamagedFiles(damaged_files(named))
+}
+
+impl OldList {
+    // The server has no copy of these files, but the screen shows older records
+    // from them.
+    fn add_damaged_files(&mut self, files: Vec<DamagedFile>) {
+        for file in files {
+            if self.damaged.iter().any(|known| known.name == file.name) {
+                continue;
+            }
+
+            self.damaged.push(DamagedFile {
+                shows_older_records: true,
+                ..file
+            });
+        }
+    }
+}
+
+// If the server could not read a file twice in a row, it names the file.
+fn damaged_files(unreadable: Vec<UnreadablePart>) -> Vec<DamagedFile> {
+    let named = unreadable.into_iter().filter_map(|unreadable| {
+        let contents = match unreadable.part {
+            LayoutPart::Folder => return None,
+            LayoutPart::Places => FileContents::Places,
+            LayoutPart::Cars => FileContents::Cars,
+            LayoutPart::Locomotives | LayoutPart::DccRecords => FileContents::Locomotives,
+        };
+
+        Some(DamagedFile {
+            name: unreadable.file?,
+            contents,
+            shows_older_records: unreadable.has_older_copy,
+        })
+    });
+    named.collect()
 }
 
 fn bad_answer(problem: &CapturedError) -> Status {

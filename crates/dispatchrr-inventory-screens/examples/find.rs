@@ -42,9 +42,8 @@ fn page() -> Element {
 fn Example() -> Element {
     let list = use_signal(|| ItemSearch::new(make_up_items(), &[]));
     let typed = use_signal(String::new);
-    let is_newest = use_signal(|| true);
 
-    rsx! { Find { list, typed, is_newest } }
+    rsx! { Find { list, typed, notice: Vec::new() } }
 }
 
 fn make_up_items() -> Vec<InventoryItem> {
