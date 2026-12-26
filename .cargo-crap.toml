@@ -1,0 +1,6 @@
+# The function type_text returns the text for each type of car and locomotive.
+# It has one line for each type. Because cargo-crap
+# (https://github.com/minikin/cargo-crap) counts each line as a branch,
+# type_text scores over the limit. If a type has no line in type_text, the
+# compiler stops with an error.
+allow = ["type_text"]
