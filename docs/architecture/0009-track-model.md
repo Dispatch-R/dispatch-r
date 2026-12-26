@@ -244,9 +244,9 @@ train there (UI-28).
 The detectors report again which blocks are occupied. Most detectors cannot tell
 which train is there, so Dispatch-R regularly saves the track that each train
 covers. It saves at once when someone reports that cars were set out. The list
-is in the install's data folder (0001, section 4). After a restart those trains
-are marked "last known". They keep the track they covered, and give it up by the
-rule above. The saved list never decides that track is clear.
+is kept with the notes about driven trains (0001, section 4). After a restart
+those trains are marked "last known". They keep the track they covered, and give
+it up by the rule above. The saved list never decides that track is clear.
 
 ## 6. When track is free
 
