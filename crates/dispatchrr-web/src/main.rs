@@ -26,7 +26,7 @@ fn show_markers() {
     use tracing_subscriber::prelude::*;
 
     // [Dioxus](https://dioxuslabs.com/) has markers of its own. If the page
-    // recorded them, it would slow down.
+    // recorded those markers too, the page would slow down.
     let is_ours = filter_fn(|marker| marker.target().starts_with("dispatchrr"));
     let markers = tracing_web::performance_layer().with_filter(is_ours);
     tracing_subscriber::registry().with(markers).init();

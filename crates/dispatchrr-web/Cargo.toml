@@ -26,7 +26,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = [
 tracing-web = { version = "0.1.4", optional = true }
 
 [features]
-# Shows each marked function in the browser's profiler. See
+# Lets a developer see in the browser how long each marked function takes. See
 # docs/process/profiling.md.
 markers = ["dep:tracing-subscriber", "dep:tracing-web"]
 
