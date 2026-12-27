@@ -11,8 +11,10 @@ the repository root:
     python3 scripts/write-review-brief.py comments --out FILE
 
 If an LLM agent works in this clone, the script adds "An AI agent did this work."
-to the brief for a full review. See scripts/run-for-agents.sh for how the script
-recognizes an agent.
+to the brief for a full review. An agent must also use the option --passages. Its
+value is the path of a file, or the word "none". See AGENTS.md for how an agent
+makes that file. See scripts/run-for-agents.sh for how the script recognizes an
+agent.
 
 GitHub (https://github.com/) and Gerrit (https://www.gerritcodereview.com/) have
 review tools that show a change to a reviewer. This project also needs a brief
@@ -77,6 +79,14 @@ def command(index, rest):
 
 
 def review_brief(args):
+    by_agent = who_did_it()
+    if by_agent and not args.passages:
+        sys.exit(
+            "Search the project's Markdown files for passages about the subject of your work. Write a list of them in a file."
+            " Then add the option --passages and the path of the file. If you find no such passage, write the word"
+            ' "none" instead of the path.'
+        )
+
     brief = copied_briefs()[0]
     if args.review == "file":
         work = f"the file `{args.path}`."
@@ -93,7 +103,7 @@ def review_brief(args):
         show_entries = f"diff {base} {staged} -- {SEPARATE_TYPES}"
         entries = f"To see the entries, run `git {show_entries}`." if git(*show_entries.split()) else ""
 
-    work += who_did_it()
+    work += by_agent
     texts = [Path(source).read_text(encoding="utf-8").strip() for source in args.source]
     sources = "".join(f"{text}\n" if text.startswith("- ") else f"- {text}\n" for text in texts)
     notes = "".join(f"- `{note}`\n" for note in args.note)
@@ -106,8 +116,12 @@ def review_brief(args):
     brief = fill(brief, "the path of each private note", "")
     brief = fill(brief, "any further primary sources", "")
     brief = fill(brief, "If the owner keeps a private list", terms)
+    # Fill in the passages last. They can quote a blank from docs/process/review.md.
+    brief = fill(brief, "the passages that the author found", args.passages or "")
     brief = brief.replace("- \n- \n", notes + sources)
     unused = [] if entries else ["**Question every entry"]
+    if not args.passages:
+        unused.append("**Passages about the subject of the work:**")
     if args.review == "file":
         unused += ["**Comment read:**", "If the line above names a report"]
     brief = "\n\n".join(p for p in brief.split("\n\n") if not p.startswith(tuple(unused)))
@@ -158,6 +172,20 @@ def one_line(text):
         raise argparse.ArgumentTypeError("Write one line that names the type of work. Do not describe your changes.")
 
     return text.strip()
+
+
+def list_of_passages(value):
+    if value == "none":
+        return value
+
+    if not os.path.isfile(value):
+        raise argparse.ArgumentTypeError('Give the word "none", or the path of a file that lists the passages.')
+
+    passages = Path(value).read_text(encoding="utf-8").strip()
+    if not passages:
+        raise argparse.ArgumentTypeError(f'{value} is empty. If you found no passage, write the word "none".')
+
+    return f"\n\n{passages}"
 
 
 def comment_read_result(value):
@@ -211,6 +239,12 @@ def arguments():
     comments.add_argument("--since", default="HEAD", help="judge only what changed since this tree")
     for review in (change, file):
         review.add_argument("--type", required=True, type=one_line, help='such as "a decision record on storage"')
+        review.add_argument(
+            "--passages",
+            type=list_of_passages,
+            help='the word "none", or the path of a file that lists the passages about the subject of your work.'
+            " If an LLM agent works in this clone, the script needs this option",
+        )
         review.add_argument("--source", action="append", default=[], help="a file of further primary sources")
         review.add_argument("--note", action="append", default=[], help="a private note or plan that the work follows")
         review.add_argument("--private-terms", help="the private list of words to search for")

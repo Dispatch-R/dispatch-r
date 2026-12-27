@@ -13,8 +13,9 @@ The review is adversarial on purpose. A reviewer who hears the author's
 account of a change often agrees with it. The reviewer gets the work and the
 yardstick to measure it against. If someone read the comments first, the
 reviewer gets the reports of those readers too. If an AI agent did the work, the
-second and the third reviewer also get findings of the reviewers before them. The
-reviewer gets nothing else.
+reviewer also gets quotes from the project's documents about the subject of the
+work. An AI agent's second and third reviewers get findings from the earlier
+reviewers too. The reviewer gets nothing else.
 
 ## If you did the work
 
@@ -69,6 +70,11 @@ reviewer gets nothing else.
   input on the work starts three fresh rounds. If a finding would change a
   decision the person made, wait for their answer before you act on it. More
   rounds than three never hurt.
+- **List the passages about your subject.** See "Rules for agents" in
+  [AGENTS.md](../../AGENTS.md) for how to find them. When you run
+  `write-review-brief.py`, add `--passages` and the path of the file with the
+  list. If you found no passage, or if that rule does not cover your work, write
+  the word `none` instead of the path. The script copies the list into the brief.
 - **Pass on the earlier findings.** Write one file for the second reviewer and
   another file for the third reviewer. When you run `write-review-brief.py`, add
   `--source` and the path of the file for that reviewer. The script copies the
@@ -159,6 +165,14 @@ last tree named above with the staged one (`git diff OLD-TREE NEW-TREE`). Judge
 each of them yourself. If the line above has neither a report nor "a person made
 this change without an LLM" in it, nobody has read the comments. Report the
 missing comment read as a finding that matters.
+
+**Passages about the subject of the work:** [the passages that the author
+found, or "none"]
+
+Search the project's Markdown files yourself. Look for the subject of the work,
+and for other names for the subject. If a passage disagrees with the work,
+report it as a finding that matters. If the work replaces a passage, compare the
+old text with the new text. Report each fact that the new text leaves out.
 
 **Read these first. They are the yardstick:**
 
