@@ -28,7 +28,8 @@ const GETTING: &str = "<p>Getting your cars and locomotives…</p>";
 const CANNOT_GET: &str = "<p>Can't get your list.</p>";
 const CHECK: &str =
     "<p>Check that this device is online and that the computer running Dispatch-R is on.</p>";
-const NO_FOLDER: &str = "<p>Can't open the layout's folder. Check that its drive or shared folder is connected.</p><p>Your cars will show here once it can be read.</p>";
+const NO_FOLDER: &str =
+    "<p>Can't open the layout's folder. Check that its drive or shared folder is connected.</p>";
 const NO_CONNECTION: &str = "No connection.";
 const NO_NEWER_LIST: &str = "Can't get a newer list. This list is from";
 const TRY_AGAIN: &str = r#"data-control="try-again""#;
@@ -155,13 +156,33 @@ fn reply_with_list(etag: Option<&'static str>, type_name: &str) {
     reply_with(etag, Some(vec![car]), Vec::new());
 }
 
-fn reply_with_nothing(etag: Option<&'static str>, unreadable: Vec<LayoutPart>) {
-    let unreadable = unreadable.into_iter().map(|part| UnreadablePart {
+// If a file failed only once, the server does not name it.
+fn unnamed(part: LayoutPart) -> UnreadablePart {
+    UnreadablePart {
         part,
         file: None,
         has_older_copy: false,
-    });
-    reply_with(etag, None, unreadable.collect());
+    }
+}
+
+fn named(part: LayoutPart, file: &str) -> UnreadablePart {
+    UnreadablePart {
+        part,
+        file: Some(file.to_owned()),
+        has_older_copy: true,
+    }
+}
+
+// The server never read this file.
+fn missing(part: LayoutPart, file: &str) -> UnreadablePart {
+    UnreadablePart {
+        has_older_copy: false,
+        ..named(part, file)
+    }
+}
+
+fn reply_with_nothing(etag: Option<&'static str>, unreadable: Vec<UnreadablePart>) {
+    reply_with(etag, None, unreadable);
 }
 
 fn reply_with(
@@ -331,7 +352,7 @@ async fn a_list_stays_while_a_new_server_reads_the_layout() {
 
 #[tokio::test]
 async fn a_message_shows_if_the_server_cannot_open_the_folder() {
-    reply_with_nothing(Some("1"), vec![LayoutPart::Folder]);
+    reply_with_nothing(Some("1"), vec![unnamed(LayoutPart::Folder)]);
     let mut screen = Screen::open(OFTEN);
     screen.run_until_shown(NO_FOLDER).await;
     let shown = notice(NO_FOLDER);
@@ -340,7 +361,7 @@ async fn a_message_shows_if_the_server_cannot_open_the_folder() {
     reply(Reply::NoServer);
     screen.run_until_shown(CHECK).await;
 
-    reply_with_nothing(Some("1"), vec![LayoutPart::Folder]);
+    reply_with_nothing(Some("1"), vec![unnamed(LayoutPart::Folder)]);
     screen.run_until_shown(NO_FOLDER).await;
 
     reply_with_list(Some("2"), "Boxcar");
@@ -350,7 +371,7 @@ async fn a_message_shows_if_the_server_cannot_open_the_folder() {
 
 #[tokio::test]
 async fn a_list_stays_if_a_new_server_has_no_list() {
-    for unreadable in [LayoutPart::Folder, LayoutPart::Cars] {
+    for unreadable in [unnamed(LayoutPart::Folder), unnamed(LayoutPart::Cars)] {
         reply_with_list(Some("1"), "Boxcar");
         let mut screen = Screen::open(OFTEN);
         screen.run_until_shown("Boxcar").await;
@@ -373,8 +394,12 @@ async fn a_list_stays_if_a_new_server_has_no_list() {
 #[tokio::test]
 async fn a_short_message_shows_if_the_server_has_no_list_for_another_reason() {
     for unreadable in [
-        vec![LayoutPart::Cars],
-        vec![LayoutPart::Folder, LayoutPart::Cars],
+        vec![unnamed(LayoutPart::Cars)],
+        vec![unnamed(LayoutPart::Folder), unnamed(LayoutPart::Cars)],
+        vec![
+            unnamed(LayoutPart::Cars),
+            named(LayoutPart::DccRecords, "decoders.txt"),
+        ],
         Vec::new(),
     ] {
         reply_with_nothing(None, unreadable);
@@ -382,6 +407,117 @@ async fn a_short_message_shows_if_the_server_has_no_list_for_another_reason() {
         screen.run_until_shown(CANNOT_GET).await;
         screen.assert_shows(&[&notice(CANNOT_GET)], &[SEARCH_BOX, TRY_AGAIN, CHECK]);
     }
+}
+
+// Another program can take a moment to save a file. If the server could not
+// read a file twice in a row, it names the file.
+#[tokio::test]
+async fn a_message_names_each_damaged_file_above_an_old_list() {
+    let show = |etag, unreadable| reply_with(Some(etag), Some(vec![boxcar()]), unreadable);
+    show("1", vec![unnamed(LayoutPart::Cars)]);
+    let mut screen = Screen::open(OFTEN);
+    screen.run_until_shown("Boxcar").await;
+    screen.assert_shows(&[NO_NOTICE], &[]);
+
+    show("2", vec![named(LayoutPart::Cars, "cars.txt")]);
+    let cars = notice("<p>Can't read cars.txt. Your cars may be out of date.</p>");
+    screen.run_until_shown(&cars).await;
+    screen.assert_shows(&["Boxcar", SEARCH_BOX], &[TRY_AGAIN]);
+
+    // The page gets the same list again. The message stays.
+    screen.run_until_requests(3).await;
+    screen.assert_shows(&[&cars], &[]);
+
+    // The message about the file stays if the page cannot get a newer list.
+    let cars = "</p><p>Can't read cars.txt. Your cars may be out of date.</p>";
+    let problems = [
+        (Reply::NoServer, NO_CONNECTION),
+        (Reply::Status(500), NO_NEWER_LIST),
+    ];
+
+    for (problem, message) in problems {
+        reply(problem);
+        screen.run_until_shown(message).await;
+        screen.assert_shows(&["Boxcar", cars], &[]);
+    }
+
+    let files = [
+        (LayoutPart::Places, "places.txt"),
+        (LayoutPart::Locomotives, "locomotives.txt"),
+        (LayoutPart::DccRecords, "decoders.txt"),
+    ];
+    show("3", files.map(|(part, file)| named(part, file)).to_vec());
+    let every_file = "<p>Can't read places.txt. Places may be out of date.</p>\
+        <p>Can't read locomotives.txt. Your locomotives may be out of date.</p>\
+        <p>Can't read decoders.txt. Your locomotives may be out of date.</p>";
+    screen.run_until_shown(&notice(every_file)).await;
+
+    // A new server has no list, because it cannot read the places and the cars.
+    let files = [
+        missing(LayoutPart::Places, "places.txt"),
+        missing(LayoutPart::Cars, "cars.txt"),
+    ];
+    reply_with_nothing(None, files.to_vec());
+    // The message then warns about the whole list. It names each file once.
+    screen.run_until_shown(NO_NEWER_LIST).await;
+    let all_files = format!("</p>{every_file}<p>Can't read cars.txt. Your cars may");
+    screen.assert_shows(&["Boxcar", SEARCH_BOX, &all_files], &[]);
+
+    reply_with_list(Some("4"), "Boxcar");
+    screen.run_until_shown(NO_NOTICE).await;
+}
+
+#[tokio::test]
+async fn a_message_names_each_damaged_file_in_place_of_a_list() {
+    let files = [
+        (LayoutPart::Places, "places.txt"),
+        (LayoutPart::Cars, "cars.txt"),
+        (LayoutPart::Locomotives, "locomotives.txt"),
+    ];
+    let unreadable = files.map(|(part, file)| missing(part, file)).to_vec();
+    reply_with_nothing(Some("1"), unreadable);
+    let mut screen = Screen::open(OFTEN);
+    let every_file = "<p>Can't read places.txt.</p>\
+        <p>Can't read cars.txt.</p>\
+        <p>Can't read locomotives.txt.</p>";
+    screen.run_until_shown(&notice(every_file)).await;
+    screen.assert_shows(&[HEADING], &[SEARCH_BOX, TRY_AGAIN, CANNOT_GET]);
+
+    // The server has older cars, and it can send a list without DCC records.
+    // Only the file with the places keeps the list away.
+    let old_cars = named(LayoutPart::Cars, "cars.txt");
+    let places = missing(LayoutPart::Places, "places.txt");
+    let no_dcc = unnamed(LayoutPart::DccRecords);
+    reply_with_nothing(Some("2"), vec![places, old_cars, no_dcc]);
+    let only_places = "<p>Can't read places.txt.</p>";
+    screen.run_until_shown(&notice(only_places)).await;
+
+    // The server has no name for the second problem.
+    let places = missing(LayoutPart::Places, "places.txt");
+    reply_with_nothing(Some("3"), vec![places, unnamed(LayoutPart::Cars)]);
+    screen.run_until_shown(&notice(CANNOT_GET)).await;
+    reply_with_nothing(Some("4"), vec![missing(LayoutPart::Cars, "cars.txt")]);
+    screen.run_until_shown("cars.txt").await;
+
+    // The page cannot use this answer. The old message about files goes away.
+    reply(Reply::Status(500));
+    screen.run_until_shown(&notice(CANNOT_GET)).await;
+
+    reply_with_list(Some("5"), "Boxcar");
+    screen.run_until_shown("Boxcar").await;
+    screen.assert_shows(&[NO_NOTICE], &["cars.txt"]);
+}
+
+// The server can send a list without the DCC records. The locomotives that have
+// only a DCC record are then missing.
+#[tokio::test]
+async fn a_message_above_the_list_names_a_file_with_missing_records() {
+    let decoders = missing(LayoutPart::DccRecords, "decoders.txt");
+    reply_with(Some("1"), Some(vec![boxcar()]), vec![decoders]);
+    let mut screen = Screen::open(OFTEN);
+    let message = notice("<p>Can't read decoders.txt.</p>");
+    screen.run_until_shown(&message).await;
+    screen.assert_shows(&["Boxcar", SEARCH_BOX], &["out of date"]);
 }
 
 // The page stands still for a second when it reads a long list.
@@ -534,6 +670,44 @@ async fn the_rows_are_from_the_list_that_the_message_names() {
     screen.assert_shows(&["Hopper"], &["Caboose"]);
 }
 
+// One message can take the place of another. The person then sees the rows of
+// the newest list, as they do when a message appears.
+#[tokio::test]
+async fn the_rows_are_from_the_newest_list_when_the_message_changes() {
+    let show = |etag, type_name: &str| {
+        let mut car = boxcar();
+        car.details.type_name = String::from(type_name);
+        let damaged = named(LayoutPart::DccRecords, "decoders.txt");
+        reply_with(Some(etag), Some(vec![car]), vec![damaged]);
+    };
+    reply_with_list(Some("1"), "Boxcar");
+    let mut screen = Screen::open(OFTEN);
+    screen.run_until_shown("Boxcar").await;
+
+    // The person leaves the page and comes back.
+    screen.set_state(false);
+    show("2", "Caboose");
+    screen.set_state(true);
+    screen.assert_shows(&["Boxcar"], &["Caboose"]);
+    screen.run_until_shown("decoders.txt").await;
+    screen.assert_shows(&["Caboose"], &["Boxcar"]);
+
+    reply(Reply::NoServer);
+    screen.run_until_shown(NO_CONNECTION).await;
+    show("3", "Hopper");
+    screen.run_until_shown("Hopper").await;
+    screen.assert_shows(&["decoders.txt"], &["Caboose", NO_CONNECTION]);
+
+    // The message stays the same, so the rows do not move.
+    show("4", "Gondola");
+    screen.run_until_requests(3).await;
+    screen.assert_shows(&["Hopper"], &["Gondola"]);
+
+    reply(Reply::NoServer);
+    screen.run_until_shown(NO_CONNECTION).await;
+    screen.assert_shows(&["Gondola"], &["Hopper"]);
+}
+
 #[tokio::test]
 async fn two_requests_never_run_at_the_same_time() {
     let mut screen = Screen::open(OFTEN);
@@ -576,7 +750,7 @@ async fn every_message_comes_from_a_text_file() {
         language: "tlh",
         ..TEXT_FILES[1]
     }];
-    let folder = vec![LayoutPart::Folder];
+    let folder = vec![unnamed(LayoutPart::Folder)];
     server(|server| server.time = 15.0);
     let mut screen = Screen::open_in(klingon.clone(), OFTEN);
     let assert_translated = |screen: &Screen| {
@@ -594,12 +768,33 @@ async fn every_message_comes_from_a_text_file() {
             .await;
         assert_translated(&screen);
 
+        let earlier_message = screen.html();
         reply_with_nothing(None, folder.clone());
         screen
-            .run_until("the folder", |screen| count(screen) == 2)
+            .run_until("the folder", |screen| screen.html() != earlier_message)
             .await;
         assert_translated(&screen);
     }
+
+    let files = [
+        LayoutPart::Places,
+        LayoutPart::Cars,
+        LayoutPart::Locomotives,
+    ];
+    let damaged = files.map(|part| missing(part, "[file]")).to_vec();
+    reply_with_nothing(None, damaged);
+    let mut screen = Screen::open_in(klingon.clone(), OFTEN);
+    screen.run_until_shown("[file]").await;
+    assert_translated(&screen);
+
+    let mut car = boxcar();
+    "[Boxcar]".clone_into(&mut car.details.type_name);
+    let damaged = files.map(|part| named(part, "[file]")).to_vec();
+    reply_with(None, Some(vec![car]), damaged);
+    screen.run_until_shown(SEARCH_BOX).await;
+    let message = above_the_search_box(&screen);
+    assert!(message.contains("[file]"), "{message}");
+    assert_eq!(untranslated_text(&message), [""; 0]);
 
     reply_with_list(None, "[Boxcar]");
     let mut screen = Screen::open_in(klingon.clone(), OFTEN);

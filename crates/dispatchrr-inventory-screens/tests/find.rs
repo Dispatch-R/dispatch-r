@@ -30,9 +30,8 @@ fn Page(files: Vec<TextFile>, language: String) -> Element {
     use_context_provider(|| words);
     let list: Signal<ItemSearch> = use_context();
     let typed = use_signal(String::new);
-    let is_newest = use_signal(|| true);
 
-    rsx! { Find { list, typed, is_newest } }
+    rsx! { Find { list, typed, notice: Vec::new() } }
 }
 
 fn cars(count: usize, type_name: &str) -> Vec<InventoryItem> {
