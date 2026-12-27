@@ -3,9 +3,10 @@
 
 FROM docker.io/library/rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS build
 
-# rust-toolchain.toml asks for the newest stable Rust (https://www.rust-lang.org/).
-# The line below makes the build use the Rust that is already in the image above.
-# If the line is left out, the build downloads the newest stable Rust.
+# rust-toolchain.toml names one version of Rust (https://www.rust-lang.org/). The
+# image above can have another version. The line below makes the build use the
+# Rust that is already in the image. If the line is left out, the build may
+# download a second version of Rust.
 ENV RUSTUP_TOOLCHAIN=$RUST_VERSION
 # This setting stops dx from sending usage reports to its makers.
 ENV TELEMETRY=false
