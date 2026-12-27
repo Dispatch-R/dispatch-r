@@ -401,6 +401,12 @@ fn a_copy_of_another_layout_needs_an_answer() -> TestResult {
     computer.damage_database()?;
     let state = computer.open()?;
     assert!(matches!(state, LayoutState::Unanswered), "{state:?}");
+    let database = fs::read(computer.known()?.database_file())?;
+    assert_eq!(database, b"not a database");
+
+    fs::remove_file(computer.copy(1))?;
+    let state = computer.open()?;
+    assert!(matches!(state, LayoutState::Unanswered), "{state:?}");
     Ok(())
 }
 
