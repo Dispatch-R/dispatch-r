@@ -1,6 +1,7 @@
 //! Searches a list with the words that a person types. The
 //! [strsim](https://crates.io/crates/strsim) crate counts typing mistakes.
 
+use std::collections::HashMap;
 use std::ops::Range;
 
 use strsim::osa_distance;
@@ -67,28 +68,35 @@ impl SearchList {
         Texts: IntoIterator<Item = Text>,
         Text: AsRef<str>,
     {
-        let entries: Vec<Vec<Vec<String>>> = entries
+        let entries: Vec<Vec<Text>> = entries
             .into_iter()
-            .map(|texts| texts.into_iter().map(|text| words(text.as_ref())).collect())
+            .map(|texts| texts.into_iter().collect())
             .collect();
-        let mut sorted: Vec<&str> = entries
-            .iter()
-            .flatten()
-            .flatten()
-            .map(String::as_str)
-            .collect();
+        let mut words_by_text = HashMap::new();
+
+        // Thousands of cars can have the same text, such as "Boxcar". Splitting
+        // a text into words is slow. We split each different text only once.
+        for text in entries.iter().flatten().map(AsRef::as_ref) {
+            words_by_text.entry(text).or_insert_with(|| words(text));
+        }
+
+        let mut sorted: Vec<&String> = words_by_text.values().flatten().collect();
         sorted.sort_unstable();
         sorted.dedup();
         let mut list = Self {
-            words: sorted.into_iter().map(str::to_owned).collect(),
+            words: sorted.into_iter().cloned().collect(),
             entries: Vec::new(),
         };
+        let positions_by_text: HashMap<&str, Positions> = words_by_text
+            .iter()
+            .filter_map(|(text, its_words)| Some((*text, list.positions_of(its_words)?)))
+            .collect();
         list.entries = entries
             .iter()
             .map(|texts| {
                 texts
                     .iter()
-                    .filter_map(|text| list.positions_of(text))
+                    .filter_map(|text| positions_by_text.get(text.as_ref()).cloned())
                     .collect()
             })
             .collect();
