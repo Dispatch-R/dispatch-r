@@ -53,7 +53,7 @@ WAITS_FOR_APPROVAL = "action_required"
 # GitHub already sends an agent a notice when a check fails. The script waits
 # this long to give the agent time to repair the problem.
 TIME_FOR_A_REPAIR = datetime.timedelta(minutes=30)
-# An LLM agent ends each commit message with this line. The text after the colon
+# An LLM agent writes this line in each commit message. The text after the colon
 # can be anything.
 WRITTEN_BY_AN_AGENT = re.compile(r"^Assisted-by:", re.MULTILINE | re.IGNORECASE)
 # gh prints one of these texts if GitHub or the network is down.

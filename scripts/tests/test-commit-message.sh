@@ -65,7 +65,10 @@ expect 0 '\nAdd the roster\n\nA locomotive is picked from the roster.\n'
 expect_exactly 1 'Add the roster\n\nA locomotive is picked from the roster.\n'
 expect_exactly 1 'Add the roster\n\nA locomotive is picked from the roster.\n\nAssisted-by:\n'
 expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\n\nCo-Authored-By: Sam <sam@example.com>\n'
+expect_exactly 1 'Add the roster\n\nThe list was empty.\nAssisted-by: LLM\n'
+expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\nThe roster is short.\n'
 expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\nCo-Authored-By: Sam <sam@example.com>\n'
+expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nCo-Authored-By: Sam <sam@example.com>\nAssisted-by: LLM\n'
 expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nAssisted-by: a tool\n\n# Please enter the commit message.\n'
 expect_exactly 0 "Merge branch 'main' into roster\n"
 expect_exactly 0 "Merge remote-tracking branch 'origin/main'\n"
