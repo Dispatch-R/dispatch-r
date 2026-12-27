@@ -31,10 +31,12 @@ reviewers too. The reviewer gets nothing else.
    - **The comments get a read of their own first.** If an AI agent makes the
      change, someone else reads the comments and messages in it before the full
      review. That reader does not see the code. If the change edits a document,
-     that reader also reads each sentence that was added or edited. "The comment
-     read" below gives the steps. A person who works without an LLM can skip
-     this step. Decide which of the marked sentences to rebuild. Then have the
-     rebuilt sentences read a second time. Give the full reviewer both reports.
+     that reader also reads each sentence that was added or edited. The reader
+     also reads each commit message and the description of the pull request.
+     "The comment read" below gives the steps. A person who works without an LLM
+     can skip this step. Decide which of the marked sentences to rebuild. Then
+     have the rebuilt sentences read a second time. Give the full reviewer both
+     reports.
 4. **You judge what comes back.** Act on every finding you agree with that
    meaningfully changes the work. You may overrule a finding you disagree
    with, and drop one that causes no real new work. Then briefly tell the
@@ -162,9 +164,11 @@ rebuild. If a marked sentence is still in the text, judge it yourself. If the
 sentence is only clumsy, list it as a minor finding. Nobody has read the
 sentences that changed after the last comment read. To see them, compare the
 last tree named above with the staged one (`git diff OLD-TREE NEW-TREE`). Judge
-each of them yourself. If the line above has neither a report nor "a person made
-this change without an LLM" in it, nobody has read the comments. Report the
-missing comment read as a finding that matters.
+each of them yourself. A commit message can also change after the last comment
+read. You cannot see that change by comparing the two trees. Judge the wording
+of the commit message yourself. If the line above has neither a report nor "a
+person made this change without an LLM" in it, nobody has read the comments.
+Report the missing comment read as a finding that matters.
 
 **Passages about the subject of the work:** [the passages that the author
 found, or "none"]
@@ -506,17 +510,36 @@ The brief ends here.
 
 In a full review the code explains a clumsy comment, and the reviewer reads past
 it. If an AI agent makes a change, someone who has not seen the change reads its
-comments, doc comments, and messages without the code. The agent gives the brief
-below to a brand-new subagent. `scripts/write-review-brief.py comments` writes
-that brief.
+comments, doc comments, and messages without the code. That reader also reads
+each commit message and the description of the pull request. The agent gives the
+brief below to a brand-new subagent. `scripts/write-review-brief.py comments`
+writes that brief.
+
+Save each planned commit message and the description in files outside the
+repository. Give `--message` once for each commit message file, and give the
+description file with `--description`:
+
+```sh
+python3 scripts/write-review-brief.py comments --message MESSAGE --description DESCRIPTION --out BRIEF
+```
+
+Have the description read before you open the pull request. If an earlier
+commit of the pull request is read before you have written the description, give
+`--no-description` in place of `--description`. Give the description to the
+last comment read of the pull request. Have each commit message read before you
+push. You cannot edit the message after you push it.
 
 The agent decides which of the marked sentences to rebuild. If the agent
 rebuilds a sentence, the agent writes a second brief with `--since` and the tree
-that the first reader read. Another new subagent gets that brief and judges only
-the rebuilt sentences. Do not ask for a third comment read. The agent saves the
+that the first reader read. Another new subagent gets that brief. It judges only
+the rebuilt sentences of the comments and documents. It reads each commit
+message and the description whole. Do not ask for a third comment read. The agent saves the
 whole reply of each reader in a file and gives both files to the full reviewer.
 The full reviewer then judges every marked sentence that is still in the text. A
 person who works without an LLM can skip the comment read.
+
+If the agent rebuilds only a commit message or the description, the agent still
+gives `--since` and the tree that the first reader read.
 
 If the agent changes a document, the same reader also reads the changed
 sentences of the document.
@@ -524,10 +547,10 @@ sentences of the document.
 Do the full review after the last comment read. A rebuilt comment can read well
 and still be wrong about the code, and only the full review compares the two.
 
-The first command prints the text to read, from every staged file of code or
-settings. The second prints which lines the change adds or edits. The third
-prints the changed passages of every staged document. Before the first time, run
-`pre-commit run vale-sync`.
+The brief names three commands. The first command prints the text to read, from
+every staged file of code or settings. The second prints which lines the change
+adds or edits. The third prints the changed passages of every staged document.
+Before the first time, run `pre-commit run vale-sync`.
 
 ```sh
 pre-commit run comments-only --hook-stage manual
@@ -557,6 +580,12 @@ changed passages".]
 Each comment has the number of its first line beside it. When any line of a
 comment changed, judge the whole comment. In the list of changed lines, `+56,17`
 means 17 lines, starting at line 56. A web address is printed as a blank space.
+
+The commit messages and the description of the pull request come next. Judge
+every sentence in them. Skip the lines that a tool or a form adds, such as
+`Assisted-by: LLM`.
+
+[the commit messages and the description]
 
 Mark every sentence that:
 
@@ -604,6 +633,7 @@ one of them:
 - `The pairs of ends that connect`
 - `JMRI may be saving the file now. Or someone may have reset Operations.`
 - `Returns the cars and then the locomotives. The ones with only a DCC record come last.`
+- `If a page feels slow, a person needs to know which function takes the time.`
 - `The role of an item comes from the smallest place around it that has a role.`
 - `The check then reported the setting as lost, on a page that works.`
 - `Test a setting that was already chosen by leaving it first`

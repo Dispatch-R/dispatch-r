@@ -36,7 +36,7 @@ lacks() { if grep -qF -e "$1" "$out/$2"; then fail "$2 has \"$1\""; fi; }
 
 # Fails if the brief still holds a blank from docs/process/review.md.
 no_blank() {
-    for blank in "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages"; do
+    for blank in "[the commit" "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages"; do
         lacks "$blank" brief.md
     done
 }
@@ -85,6 +85,11 @@ lacks "Choose the reviewer's model" brief.md
 head -n 1 "$out/message" >"$out/first"
 has "Your whole brief is the file" first
 
+# The author explains the change in the description, so a full
+# reviewer must not get it.
+said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --description "$out/words" --out "$out/unwritten.md" 2>&1) &&
+    fail "The script gave the description to a full reviewer: $said"
+
 brief change --type "a note" --comment-read "a person made this change without an LLM"
 no_blank
 lacks "private list of words" brief.md
@@ -128,7 +133,41 @@ has '"Escalate: REASON"' brief.md
 has "Do not write a gate line (item 5)." brief.md
 lacks "$by_agent" brief.md
 
-brief comments
+echo "Add a second line to the notes" >"$out/message-1"
+printf 'Sort the notes\n\n[what the first command prints] is not a blank here.\n' >"$out/message-2"
+echo "This pull request adds a line to the notes." >"$out/description"
+
+brief comments --message "$out/message-1" --message "$out/message-2" --description "$out/description"
+has "Add a second line to the notes" brief.md
+has "Sort the notes" brief.md
+has "[what the first command prints] is not a blank here." brief.md
+has "This pull request adds a line to the notes." brief.md
+lacks "[the commit messages and the description" brief.md
+# Each heading and each closing fence has to stand on a line of its own.
+[ "$(grep -cx "Commit message:" "$out/brief.md")" -eq 2 ] || fail "brief.md has a heading in the middle of a line"
+[ "$(grep -cx "~~~~" "$out/brief.md")" -eq 3 ] || fail "brief.md has a closing fence with words after it"
+
+# Runs the comments command. The command has to stop, print the words in $1,
+# and write no brief.
+refused() {
+    words=$1
+    shift
+    said=$(python3 "$root/scripts/write-review-brief.py" comments "$@" --out "$out/unwritten.md" 2>&1) &&
+        fail "comments $*: the script did not stop: $said"
+    echo "$said" >"$out/message"
+    has "$words" message
+    [ ! -e "$out/unwritten.md" ] || fail "comments $*: the script wrote a brief"
+}
+
+refused "add --message" --no-description
+refused "add --no-description" --message "$out/message-1"
+refused "not allowed with" --message "$out/message-1" --description "$out/description" --no-description
+: >"$out/empty-text"
+refused "is empty" --message "$out/empty-text" --no-description
+refused "is empty" --message "$out/message-1" --description "$out/empty-text"
+refused "is not a file" --message "$out/missing" --no-description
+
+brief comments --message "$out/message-1" --no-description
 no_blank
 has "changed passages of the documents" brief.md
 lacks "These are the comments and messages of some code" brief.md
@@ -137,15 +176,25 @@ lacks "$opening" message
 
 echo "# A comment." >run.sh
 git add run.sh
-brief comments --since "$tree"
+brief comments --since "$tree" --message "$out/message-1" --no-description
 no_blank
 has "These are the comments and messages of some code" brief.md
 has "$tree" brief.md
 
 rm "$out/brief.md"
-brief comments --since "$tree" --dry-run
+brief comments --since "$tree" --message "$out/message-1" --no-description --dry-run
 has "These are the comments and messages of some code" message
 [ ! -e "$out/brief.md" ] || fail "--dry-run writes the brief"
+
+# Here only a commit message was rebuilt. No file changed after the first read.
+staged=$(git write-tree)
+brief comments --since "$staged" --message "$out/message-1" --no-description
+has "Add a second line to the notes" brief.md
+lacks "These are the comments and messages of some code" brief.md
+lacks "changed passages of the documents" brief.md
+
+git commit -q -m staged
+refused "git add" --message "$out/message-1" --no-description
 
 git config dispatchr.agent true
 echo '- notes.md: "one"' >"$out/passages"
