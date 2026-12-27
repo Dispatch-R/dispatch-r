@@ -210,17 +210,17 @@ this file" there covers this file too.
   such as controllers, enlarged text, and reduced motion. Its text has enough
   contrast. The Realistic look is held to the same bar as the Friendly one. An
   automated screen check enforces as much of this as a program can judge, on
-  every change. Every look also has a high-contrast setting and works with the
-  device's forced colors. The high-contrast setting is chosen in the person's
-  menu or followed from the device. Nothing depends on telling colors apart:
-  signal aspects, track occupancy, and status lamps also differ by word, letter,
-  shape, or position, and the checks run every screen through simulated
-  red-green and blue-yellow color blindness. An animation always plays to its
-  end before the thing it animates goes away. For example, a bad-order tag stays
-  until its stub has torn off. If the animated item changes again before the
-  animation ends, the screen stops the animation and draws the item as it is
-  now. If reduced motion is on, the screen changes at once. Dispatch-R never
-  waits for an animation before it sends a command or a stop.
+  every change to the program. Every look also has a high-contrast setting and
+  works with the device's forced colors. The high-contrast setting is chosen in
+  the person's menu or followed from the device. Nothing depends on telling
+  colors apart: signal aspects, track occupancy, and status lamps also differ by
+  word, letter, shape, or position, and the checks run every screen through
+  simulated red-green and blue-yellow color blindness. An animation always plays
+  to its end before the thing it animates goes away. For example, a bad-order
+  tag stays until its stub has torn off. If the animated item changes again
+  before the animation ends, the screen stops the animation and draws the item
+  as it is now. If reduced motion is on, the screen changes at once. Dispatch-R
+  never waits for an animation before it sends a command or a stop.
 - **UI-23.** Anything that can be filtered offers only choices that match
   something in the records, and each filter narrows the others. When the
   choices narrow to one record, that record is shown. Entering a new record

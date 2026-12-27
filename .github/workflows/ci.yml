@@ -62,6 +62,34 @@ env:
   RUSTLOC_SHA256: 51d98c4ada06719fe0715f2540b750b4dadda7e46f07caee11c2ff1e2d1c3074
 
 jobs:
+  # This job finds out whether a change touches only the documents listed in
+  # scripts/documents-only.sh. The slow jobs below do not read those documents. If
+  # a change touches nothing else, GitHub (https://github.com/) skips the slow
+  # jobs. GitHub counts a skipped job as passed. Only a pull request or a run in
+  # the merge queue can skip a job for this reason. If this job itself fails,
+  # GitHub skips the slow jobs too, but the `web-page` job then fails and blocks
+  # the merge.
+  documents-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      documents_only: ${{ steps.files.outputs.documents_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # GitHub checks out a merge of the pull request into its base branch. HEAD^
+      # is the base branch. The merge queue adds the tested changes on top of the
+      # commit `base_sha`. Every other run has no commit to compare with. In those
+      # runs, the script prints `documents_only=false`, and no job is skipped
+      # because of documents.
+      - name: Look at the changed files
+        id: files
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^' || github.event.merge_group.base_sha }}
+        run: sh scripts/documents-only.sh "$BASE" >> "$GITHUB_OUTPUT"
+
   check:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -142,7 +170,8 @@ jobs:
   # cargo-hack (https://github.com/taiki-e/cargo-hack) reads the `rust-version`
   # of each crate and installs that version of Rust.
   oldest-rust:
-    if: github.event_name != 'schedule'
+    needs: documents-only
+    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -176,7 +205,8 @@ jobs:
   # fails if a `rust-version` is too high. A crate's number is too high if the
   # crate still builds with an older Rust.
   rust-version-not-too-high:
-    if: github.event_name != 'schedule'
+    needs: documents-only
+    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -203,7 +233,8 @@ jobs:
   # every crate that opens files or works with paths. Some of those tests run
   # only on Windows.
   windows:
-    if: github.event_name != 'schedule'
+    needs: documents-only
+    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -588,7 +619,8 @@ jobs:
   # crates/dispatchrr-inventory/benches/item_search.rs, and
   # crates/dispatchrr-equipment/benches/locomotive_link.rs.
   speed:
-    if: github.event_name != 'schedule'
+    needs: documents-only
+    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -633,7 +665,8 @@ jobs:
   # On a pull request, cargo-mutants breaks only the code that the pull request
   # changed. This job checks that a test fails each time.
   mutants-diff:
-    if: github.event_name == 'pull_request'
+    needs: documents-only
+    if: github.event_name == 'pull_request' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -659,7 +692,8 @@ jobs:
   # the tests run fewer of its lines. If a function scores above 30, the job
   # fails. See .cargo-crap.toml for the functions that are left out.
   coverage:
-    if: github.event_name != 'push'
+    needs: documents-only
+    if: github.event_name != 'push' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -683,8 +717,12 @@ jobs:
   # fails if the home device cannot get the web page. The job also fails if the
   # internet device can get the page, or if the server cannot read the sample
   # layout. The job runs on an x86_64 computer and on an arm64 computer, because
-  # a Raspberry Pi (https://www.raspberrypi.com/) has an arm64 processor.
+  # a Raspberry Pi (https://www.raspberrypi.com/) has an arm64 processor. The
+  # rules of the main branch wait for the names of both parts of this job. GitHub
+  # does not report those names for a skipped job. If a change touches only
+  # the listed documents, the job still runs, and it skips its last two steps.
   container:
+    needs: documents-only
     if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
@@ -696,12 +734,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --tag dispatchrr .
-      - run: sudo sh scripts/check-container.sh docker dispatchrr
+      - if: needs.documents-only.outputs.documents_only != 'true'
+        run: docker build --tag dispatchrr .
+      - if: needs.documents-only.outputs.documents_only != 'true'
+        run: sudo sh scripts/check-container.sh docker dispatchrr
 
   # This job builds the web page that a phone would download.
   web-page-build:
-    if: github.event_name != 'schedule'
+    needs: documents-only
+    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -810,16 +851,17 @@ jobs:
   # GitHub (https://github.com/) blocks a merge until this job passes. If the
   # page does not build, GitHub skips the job web-page-browser. Without the word
   # `always` below, GitHub would also skip this job. GitHub counts a skipped job
-  # as passed. If every browser passed, this job passes. If a browser failed, was
-  # cancelled, or was skipped, this job fails. The nightly run does not check the
-  # web page.
+  # as passed. If every browser passed, or if the change touches only the
+  # documents listed in scripts/documents-only.sh, this job passes. In every other
+  # case, this job fails. The nightly run does not check the web page.
   web-page:
-    needs: web-page-browser
+    needs: [documents-only, web-page-browser]
     if: ${{ always() && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Refuse the page unless every browser passed
-        run: test "$RESULT" = success
+      - name: Refuse the change unless every browser passed or had nothing to check
+        run: test "$RESULT" = success || test "$DOCUMENTS_ONLY" = true
         env:
           RESULT: ${{ needs.web-page-browser.result }}
+          DOCUMENTS_ONLY: ${{ needs.documents-only.outputs.documents_only }}
