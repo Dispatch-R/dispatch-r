@@ -9,12 +9,14 @@ use rusqlite_migration::{M, Migrations};
 use crate::OpenError;
 
 mod copy;
+mod join;
 mod open_copy;
 mod requests;
 #[cfg(test)]
 mod tests;
 
 pub use copy::CopyError;
+pub use join::Clash;
 
 // Each migration changes the tables of an older database to the tables of a
 // newer Dispatch-R. Never change a migration after a release. People have
@@ -61,8 +63,25 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
     CREATE TABLE fact (
         record TEXT NOT NULL,
         name TEXT NOT NULL,
-        value ANY NOT NULL,
+        -- If a request removes a fact, the row stays and has no value. Another
+        -- install can then find out that the fact was removed.
+        value ANY,
+        -- The request that set the value or removed the fact.
+        request TEXT NOT NULL REFERENCES request (id),
         PRIMARY KEY (record, name)
+    ) STRICT, WITHOUT ROWID;
+
+    -- If two installs changed a fact in different ways, this table has the
+    -- value that was not kept. The column `request` has the request that set
+    -- this value. After a person picks a value, the column `answer` has the
+    -- request that saved the choice.
+    CREATE TABLE clash (
+        record TEXT NOT NULL,
+        name TEXT NOT NULL,
+        value ANY,
+        request TEXT NOT NULL REFERENCES request (id),
+        answer TEXT REFERENCES request (id),
+        PRIMARY KEY (record, name, request)
     ) STRICT, WITHOUT ROWID;",
 )];
 

@@ -3,6 +3,7 @@
 //! these tests check.
 
 mod copying;
+mod joining;
 mod made_up_request;
 mod opening_a_copy;
 mod requests;
