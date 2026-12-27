@@ -3,18 +3,14 @@
 //! from the backups. See section 7 of
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 //!
-//! Close a damaged database before you call [`restore_database`]. If Dispatch-R
-//! stops during the call, call the function again at the next start.
-//!
-//! TODO: call this code when the server opens a layout. If the layout comes
-//! from another computer, the database is missing. The layout's history and
-//! facts are then only in the copy.
+//! Close a damaged database before you call [`restore_database`], and check
+//! that the folder holds the layout. If a network share is not connected, the
+//! folder can look empty on this computer. If Dispatch-R stops during the call,
+//! call the function again at the next start.
 //!
 //! TODO: show the time of the copy on the first screen that somebody opens.
 //! After a restore from the backups, the screen also asks the dispatcher to
-//! issue the newer track warrants again. If the result is `None`, first check
-//! that the folder holds the layout. If a network share is not connected, the
-//! folder can look empty on this computer.
+//! issue the newer track warrants again.
 
 use std::error::Error;
 use std::fs;
@@ -140,7 +136,7 @@ fn find_good_copy(
     first_unreadable.map_or(Ok(None), |error| Err(error.into()))
 }
 
-fn read_copy(access: &LayoutAccess, file: &Path) -> Result<Vec<u8>, AccessError> {
+pub(crate) fn read_copy(access: &LayoutAccess, file: &Path) -> Result<Vec<u8>, AccessError> {
     access.read(file)?.ok_or_else(|| missing(file))
 }
 
@@ -157,7 +153,7 @@ fn check_copy(file: &Path, layout_id: PermanentId) -> Result<Option<UtcDateTime>
 
 // If the disk is full or a newer Dispatch-R wrote the copy, the copy can still
 // be good. An older copy would then lose changes.
-fn is_bad_copy(error: &OpenError) -> bool {
+pub(crate) fn is_bad_copy(error: &OpenError) -> bool {
     matches!(
         error,
         OpenError::Damaged(_)
@@ -190,7 +186,7 @@ fn move_to_backup(database_file: &Path, backup_folder: &Path) -> io::Result<()> 
     Ok(())
 }
 
-fn remove_database(database_file: &Path) -> io::Result<()> {
+pub(crate) fn remove_database(database_file: &Path) -> io::Result<()> {
     for ending in FILES_OF_A_DATABASE {
         match fs::remove_file(beside(database_file, ending)) {
             Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
@@ -201,7 +197,7 @@ fn remove_database(database_file: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn beside(file: &Path, ending: &str) -> PathBuf {
+pub(crate) fn beside(file: &Path, ending: &str) -> PathBuf {
     let mut name = file.as_os_str().to_owned();
     name.push(ending);
     name.into()

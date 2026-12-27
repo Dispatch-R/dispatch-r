@@ -11,8 +11,9 @@
 //! folder. [`database_copier`] makes such a copy after each change.
 //! [`database_restore`] replaces a damaged database with the newest good copy.
 //! [`known_layouts`] finds the database that belongs to a layout's folder.
-//! [`backups`] names the folders of the backups and chooses which old versions
-//! to delete.
+//! [`open_layout`] opens the layout's database and compares it with the copy in
+//! the layout's folder. [`backups`] names the folders of the backups and
+//! chooses which old versions to delete.
 //!
 //! [`prepared_answer`] sends the browser an answer that a module prepared.
 //! [`web_page`] finds the file that a browser asks for. [`web_server`] sends
@@ -41,6 +42,7 @@ pub mod layout_access;
 pub mod layout_files;
 mod mark_file;
 pub mod network_share;
+pub mod open_layout;
 pub mod password;
 pub mod prepared_answer;
 pub mod running_mark;

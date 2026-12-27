@@ -4,8 +4,9 @@
 //! path where the layout has been.
 //!
 //! Each save gets a random number, the save mark. The note has the save mark of
-//! the last copy that Dispatch-R wrote into the layout's folder. See section 8
-//! of `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
+//! the last copy that Dispatch-R wrote into the layout's folder. The note also
+//! has the time of the last contact with the folder. See section 8 of
+//! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 //!
 //! TODO: read the notes when the server starts. Until then, the server cannot
 //! find the database of a layout.
@@ -17,6 +18,7 @@ use std::path::{Path, PathBuf};
 use dispatchrr_core::PermanentId;
 use dispatchrr_layout_data::SaveMark;
 use serde::{Deserialize, Serialize};
+use time::UtcDateTime;
 
 use crate::data_folder::replace_file;
 use crate::layout_access::make_folders;
@@ -38,6 +40,8 @@ pub struct KnownLayout {
 struct Note {
     locations: Vec<PathBuf>,
     mark_of_last_copy: Option<[u8; 16]>,
+    // This time is in seconds since the start of 1970.
+    last_contact: Option<i64>,
 }
 
 impl KnownLayout {
@@ -160,6 +164,26 @@ impl KnownLayout {
     pub fn set_mark_of_last_copy(&mut self, mark: SaveMark) -> io::Result<()> {
         let mut note = self.note.clone();
         note.mark_of_last_copy = Some(mark.0);
+        self.write(note)
+    }
+
+    /// The time when this computer last read the layout's folder without an
+    /// error.
+    pub fn last_contact(&self) -> Option<UtcDateTime> {
+        UtcDateTime::from_unix_timestamp(self.note.last_contact?).ok()
+    }
+
+    /// Changes the time of the last contact in the note. While Dispatch-R has
+    /// the layout open, call this function every few minutes, each time after a
+    /// read of the layout's folder that worked.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the note cannot be written. If the disk fails at the
+    /// end of the write, the file may already hold the change.
+    pub fn set_last_contact(&mut self, time: UtcDateTime) -> io::Result<()> {
+        let mut note = self.note.clone();
+        note.last_contact = Some(time.unix_timestamp());
         self.write(note)
     }
 

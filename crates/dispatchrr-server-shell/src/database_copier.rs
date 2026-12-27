@@ -48,8 +48,8 @@ use crate::layout_access::LayoutAccess;
 
 const THREAD_STOPPED: &str = "the thread that copies the database stopped";
 
-/// The reason that the copier could not write a new copy, or could not move or
-/// delete an old one.
+/// The reason that a layout could not be opened, or that the copier could not
+/// write a new copy or remove an old one.
 pub type Problem = Box<dyn Error + Send + Sync>;
 
 /// How long the copier waits before it makes a copy.
