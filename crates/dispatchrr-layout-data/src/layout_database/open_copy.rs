@@ -40,10 +40,10 @@ impl LayoutDatabase {
     }
 }
 
-// The first bytes of the file describe the file format. If one of them is
-// damaged, SQLite returns its general error code or reports a read-only
-// database. SQLite calls the general code `SQLITE_ERROR`, and rusqlite calls it
-// `Unknown`.
+// The first page of the file has two numbers that describe the file format. If
+// one of them is damaged, SQLite reports a read-only database or returns its
+// general error code. SQLite calls the general code `SQLITE_ERROR`, and
+// rusqlite calls it `Unknown`.
 fn find_damage(error: OpenError) -> OpenError {
     let OpenError::Database(cause) = &error else {
         return error;

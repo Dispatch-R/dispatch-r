@@ -4,11 +4,11 @@
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 //!
 //! Close a damaged database before you call [`restore_database`]. If Dispatch-R
-//! stops during the call, the next start calls the function again.
+//! stops during the call, call the function again at the next start.
 //!
-//! TODO: call this code when the server opens a layout. The database is missing
-//! if the layout comes from another computer. Its history and facts are then
-//! only in the copy.
+//! TODO: call this code when the server opens a layout. If the layout comes
+//! from another computer, the database is missing. The layout's history and
+//! facts are then only in the copy.
 //!
 //! TODO: show the time of the copy on the first screen that somebody opens.
 //! After a restore from the backups, the screen also asks the dispatcher to
@@ -111,7 +111,8 @@ fn find_good_copy(
         let contents = match read_copy(access, &file) {
             Ok(contents) => contents,
             Err(error) => {
-                // If the whole share is gone, stop here. The copy may be good.
+                // If the whole share is gone, stop here. This copy can still be
+                // good, and an older copy would lose changes.
                 check_layout_folder(access)?;
                 tracing::warn!("A copy of the database was not used: {error}");
                 first_unreadable.get_or_insert(error);
@@ -154,8 +155,8 @@ fn check_copy(file: &Path, layout_id: PermanentId) -> Result<Option<UtcDateTime>
     Ok(saved_at)
 }
 
-// If a newer Dispatch-R wrote the copy, an older copy would lose changes. If
-// the disk is full, the copy can still be good.
+// If the disk is full or a newer Dispatch-R wrote the copy, the copy can still
+// be good. An older copy would then lose changes.
 fn is_bad_copy(error: &OpenError) -> bool {
     matches!(
         error,
