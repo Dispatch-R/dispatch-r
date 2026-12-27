@@ -101,9 +101,14 @@ on its own from the repository root:
   addresses. The list is one word per line, below a line holding only `---`, in
   `docs/process/private-terms.local.md` or the file named by
   `DISPATCH_R_PRIVATE_TERMS`. The automatic checks do not have the list, so run
-  this one yourself. `sh scripts/check-plain-text.sh` needs no list. It catches
-  common slips, such as a link to a chat with an LLM. The commit hooks run
-  both on the commit message too. The review looks for what both miss.
+  this one yourself. If you work without an LLM agent and have no list, the
+  command passes. If an LLM agent works in your clone, the command needs the
+  list or the setting `dispatchr.noPrivateTerms`. If it finds neither, the
+  command fails. If you keep no list and want to let the agent work, run
+  `git config dispatchr.noPrivateTerms true`.
+  `sh scripts/check-plain-text.sh` needs no list. It catches common slips, such
+  as a link to a chat with an LLM. The commit hooks run both on the commit
+  message too. The review looks for what both miss.
 - Commit messages: the summary must open with a word such as "Add" or "Fix". The
   summary must end without a period. The reason for the change goes below a blank
   line. To check a message, save the message in a file. Then run

@@ -15,7 +15,9 @@ SCRIPT = Path(__file__).resolve().parent.parent / "check-private-terms.py"
 # Git sets these for a hook run during a commit; a test that passed them on would write to the
 # real commit's index from its throwaway repository.
 OUTER_GIT_VARIABLES = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
-CLEAN_ENV = {k: v for k, v in os.environ.items() if k not in (*OUTER_GIT_VARIABLES, "DISPATCH_R_PRIVATE_TERMS")}
+# Claude Code (https://claude.com/product/claude-code) sets CLAUDE_CODE_CHILD_SESSION for each command that it runs.
+VARIABLES_THAT_CHANGE_THE_RESULT = ("CLAUDE_CODE_CHILD_SESSION", "DISPATCH_R_PRIVATE_TERMS")
+CLEAN_ENV = {k: v for k, v in os.environ.items() if k not in (*OUTER_GIT_VARIABLES, *VARIABLES_THAT_CHANGE_THE_RESULT)}
 LIST = "Words that must not appear.\n\n---\nQuillfeather\nBadger Hollow 31\n10.0.\nInkWell\nquill_pen\n"
 
 
@@ -155,6 +157,33 @@ class PrivateTerms(unittest.TestCase):
     def test_with_no_list_nothing_is_searched(self):
         (self.repo / "docs/process/private-terms.local.md").unlink()
         self.assert_passes("owner = Quillfeather\n")
+
+    def set_git(self, name, value):
+        subprocess.run(["git", "config", name, value], cwd=self.repo, check=True, env=CLEAN_ENV)
+
+    def test_an_agent_with_no_list_is_refused(self):
+        (self.repo / "docs/process/private-terms.local.md").unlink()
+        self.assertEqual(self.run_check(environment={"CLAUDE_CODE_CHILD_SESSION": "1"}), 2)
+        self.set_git("dispatchr.agent", "true")
+        self.assertEqual(self.run_check(), 2)
+        self.write("message", "Add a file\n")
+        self.assertEqual(self.run_check("--message", "message"), 2)
+
+    def test_an_agent_passes_if_the_person_has_no_list(self):
+        (self.repo / "docs/process/private-terms.local.md").unlink()
+        self.set_git("dispatchr.agent", "true")
+        self.set_git("dispatchr.noPrivateTerms", "true")
+        self.assert_passes("owner = Quillfeather\n")
+
+    def test_a_setting_that_git_cannot_read_does_not_let_an_agent_pass(self):
+        (self.repo / "docs/process/private-terms.local.md").unlink()
+        self.set_git("dispatchr.agent", "true")
+        self.set_git("dispatchr.noPrivateTerms", "maybe")
+        self.assertEqual(self.run_check(), 2)
+
+    def test_a_list_is_searched_even_if_the_setting_denies_the_list(self):
+        self.set_git("dispatchr.noPrivateTerms", "true")
+        self.assert_reported("owner = Quillfeather\n")
 
 
 if __name__ == "__main__":

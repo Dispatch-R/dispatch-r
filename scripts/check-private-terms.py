@@ -4,8 +4,8 @@
 The owner lists personal details that must never be committed, such as names, places, host
 names, and addresses. The list is in docs/process/private-terms.local.md. To use another file, set
 DISPATCH_R_PRIVATE_TERMS to its path. The list starts after a line that holds only `---`. Write
-each term on a line of its own. The list itself is never committed. If this computer has no list,
-the check prints a note and passes. Run it from the repository root:
+each term on a line of its own. The list itself is never committed. Run the script from the
+repository root:
 
     python3 scripts/check-private-terms.py
     python3 scripts/check-private-terms.py --message .git/COMMIT_EDITMSG
@@ -18,6 +18,16 @@ link. If you pass --message, the script searches only the commit message in the 
 
 Lists every found problem. If anything is wrong, the script exits with status 1.
 If the list cannot be read, the script exits with status 2.
+
+If a person works in this clone without an LLM agent and there is no list, the script prints a note
+and passes. An agent can forget to copy the list into its clone. If an agent works in this clone, the
+script needs the list or the setting dispatchr.noPrivateTerms. If it finds neither, the script exits
+with status 2. If the person who started the agent answers that they keep no list, run this command
+once in the clone:
+
+    git config dispatchr.noPrivateTerms true
+
+See scripts/run-for-agents.sh for how the script recognizes an agent.
 
 Upper and lower case count as the same. The script looks for each term in one of two ways:
   - Some terms start or end with punctuation. Examples are `10.0.` and `/home/someone/`. The
@@ -54,6 +64,9 @@ LICENSE_FILES = {"LICENSE-MIT", "LICENSE-APACHE"}
 LOCK_FILES = {"Cargo.lock", "package-lock.json"}
 SCISSORS = "# ------------------------ >8 ------------------------"
 GUIDE = '"Write for someone who has only this repository"'
+NO_LIST = """Ask the person you work for if they keep a list.
+If they do, copy the list into this clone, or set DISPATCH_R_PRIVATE_TERMS to the path of the list.
+If they answer that they keep no list, run: git config dispatchr.noPrivateTerms true"""
 
 
 class ListError(Exception):
@@ -73,6 +86,15 @@ def read_terms(path):
     if not terms:
         raise ListError(f"{path} holds no terms below its --- line")
     return terms
+
+
+def list_is_required():
+    """Returns True if an LLM agent works in this clone and `dispatchr.noPrivateTerms` is not set to true."""
+    setting = ["git", "config", "--type=bool", "--default=false", "--get", "dispatchr.noPrivateTerms"]
+    if subprocess.run(setting, capture_output=True, text=True, check=False).stdout.strip() == "true":
+        return False
+    for_agents = ["sh", Path(__file__).with_name("run-for-agents.sh"), "echo", "agent"]
+    return bool(subprocess.run(for_agents, capture_output=True, text=True, check=True).stdout)
 
 
 def words(text, split_case):
@@ -190,6 +212,9 @@ def main():
     named = os.environ.get("DISPATCH_R_PRIVATE_TERMS")
     path = named or DEFAULT_LIST
     if not named and not Path(path).exists():
+        if list_is_required():
+            print(f"check-private-terms: there is no private list at {path}.\n{NO_LIST}", file=sys.stderr)
+            return 2
         print(f"check-private-terms: no private list at {path}; nothing searched", file=sys.stderr)
         return 0
     try:
