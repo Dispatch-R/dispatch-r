@@ -1,7 +1,9 @@
-//! Copies a layout's database into the layout's folder without anyone asking.
-//! The copies are made on a separate thread, because a network drive can take a
-//! long time to answer. See section 7 of
-//! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
+//! Copies a layout's database into the layout's folder five seconds after each
+//! change. When Dispatch-R quits, the copier copies the changes that have no
+//! copy yet. The copier runs on its own thread. If a network drive takes a
+//! minute to answer, the server can still save changes during that minute. See
+//! section 7 of `docs/architecture/0007-saving-changes-to-a-layout.md` for the
+//! rules.
 //!
 //! The copier calls the `check` of its caller before each copy. The check has
 //! to return an error in these cases:
@@ -46,7 +48,8 @@ use crate::layout_access::LayoutAccess;
 
 const THREAD_STOPPED: &str = "the thread that copies the database stopped";
 
-/// The reason that a copy was not made or that an old copy is in the way.
+/// The reason that the copier could not write a new copy, or could not move or
+/// delete an old one.
 pub type Problem = Box<dyn Error + Send + Sync>;
 
 /// How long the copier waits before it makes a copy.
@@ -75,7 +78,8 @@ pub struct DatabaseCopier {
     pub database: Arc<Mutex<LayoutDatabase>>,
     /// The layout's folder.
     pub access: LayoutAccess,
-    /// A file in the data folder. It exists only while a copy is made.
+    /// This file is in the data folder. The copier copies the database into
+    /// this file first. After each copy, the copier deletes the file.
     pub temporary_file: PathBuf,
     /// Makes the ID of each backup folder. Start this maker with a random
     /// number of its own.
@@ -115,9 +119,9 @@ impl RunningCopier {
 }
 
 impl DatabaseCopier {
-    /// Starts to copy the database. The first copy needs no change, because the
-    /// last run may have stopped too early. See the top of this module for the
-    /// errors that `check` has to return.
+    /// Starts the copier. The copier makes its first copy even if nobody
+    /// changes the database, because Dispatch-R may have stopped before it
+    /// copied the last change. See the top of this module for `check`.
     ///
     /// # Errors
     ///
@@ -167,8 +171,8 @@ impl DatabaseCopier {
 
     // Returns an error if the new copy is not in the layout's folder. If only
     // an old copy could not be moved or deleted, the result is `Ok` with that
-    // problem. The copier then waits for the next change, because another copy
-    // of the same database would not help.
+    // problem. The copier then waits for the next change. The new copy is
+    // already in the folder, so the copier has nothing to try again.
     fn make_copy(&mut self) -> Result<Option<Problem>, Problem> {
         let newest = newest_copy_number(&self.access)?;
         let now = UtcDateTime::now();
@@ -176,8 +180,8 @@ impl DatabaseCopier {
         let save = self.ids.make(micros.try_into()?)?;
         let backups = backup_folder(&self.access, now, save)?;
 
-        // If a save fails, SQLite takes back the whole save. The database can
-        // be used after a panic.
+        // If the server panics during a save, SQLite takes back the whole save.
+        // The copier can still copy the database after that.
         let mut database = self.database.lock().unwrap_or_else(PoisonError::into_inner);
         let copy = copy_database(&mut database, &self.temporary_file, newest)?;
         drop(database);
@@ -213,7 +217,8 @@ enum Logged {
     NewCopy,
 }
 
-// If a share is out of reach for an hour, the log gets only one line.
+// The copier tries a failed copy again every minute. If a share is out of reach
+// for an hour, a line for each try would put the same line in the log 60 times.
 fn new_log_line(answer: &Result<Option<Problem>, Problem>, logged: &mut Logged) -> Option<String> {
     let (current, line) = match answer {
         Ok(None) => (

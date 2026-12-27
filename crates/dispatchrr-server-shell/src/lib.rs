@@ -7,8 +7,8 @@
 //! computer. [`data_folder`] warns about a data folder on another computer.
 //! [`running_mark`] keeps two running programs out of the same data folder.
 //! [`database_copy`] writes a copy of the layout's database into the layout's
-//! folder. [`database_copier`] makes these copies while Dispatch-R runs.
-//! [`database_restore`] replaces a damaged database with one of the copies.
+//! folder. [`database_copier`] makes such a copy after each change.
+//! [`database_restore`] replaces a damaged database with the newest good copy.
 //! [`backups`] names the folders of the backups and chooses which old versions
 //! to delete.
 //!

@@ -137,7 +137,7 @@ fn names<const COUNT: usize>(names: [&str; COUNT]) -> BTreeSet<String> {
 }
 
 #[test]
-fn a_change_is_copied_without_anyone_asking() -> TestResult {
+fn the_copier_copies_a_change_soon_after_the_save() -> TestResult {
     let computer = Computer::new()?;
     let copier = computer.start_copier(NO_PAUSES)?;
     computer.wait_for_copy("layout-1.sqlite3")?;

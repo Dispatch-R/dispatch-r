@@ -38,7 +38,8 @@ pub enum OpenError {
 
 impl From<rusqlite::Error> for OpenError {
     fn from(error: rusqlite::Error) -> Self {
-        // SQLite reads a damaged time or ID without an error.
+        // SQLite returns a damaged time, ID, or text without an error. rusqlite
+        // returns the error, because it cannot convert the damaged value.
         if matches!(
             error,
             rusqlite::Error::FromSqlConversionFailure(..)
