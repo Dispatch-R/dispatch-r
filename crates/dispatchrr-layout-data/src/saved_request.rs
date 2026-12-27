@@ -10,7 +10,7 @@ use std::fmt;
 use dispatchrr_core::{PermanentId, RequestStamp};
 use serde::Serialize;
 use serde_json::Value;
-use time::OffsetDateTime;
+use time::UtcDateTime;
 
 /// The caller makes a new random mark for each save. If two copies of a layout
 /// have different marks, something was saved in one of them after the copy was
@@ -26,7 +26,7 @@ pub struct SavedRequest {
     /// Who sent the request.
     pub sender: RequestSender,
     /// The time of the save.
-    pub saved_at: OffsetDateTime,
+    pub saved_at: UtcDateTime,
     /// The new mark that the layout gets with this save.
     pub save_mark: SaveMark,
     /// The changes in the order that the request lists them.

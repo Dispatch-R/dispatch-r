@@ -9,7 +9,7 @@ use dispatchrr_core::RequestStamp;
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedChange, SavedRequest};
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use time::macros::datetime;
+use time::macros::utc_datetime;
 
 pub type TestResult = Result<(), Box<dyn Error>>;
 
@@ -37,7 +37,7 @@ pub fn move_car(id: &str, place: &str, mark: u8) -> Result<SavedRequest, Box<dyn
     Ok(SavedRequest {
         stamp: stamp(id, place)?,
         sender: person("3m2vhb7w5jq2e")?,
-        saved_at: datetime!(2026-12-24 12:30 -6),
+        saved_at: utc_datetime!(2026-12-24 18:30),
         save_mark: SaveMark([mark; 16]),
         changes: vec![SavedChange {
             type_name: "equipment/change_item".to_owned(),
