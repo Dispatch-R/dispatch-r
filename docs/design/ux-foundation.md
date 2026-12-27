@@ -281,7 +281,7 @@ the first screen"; [record 0002](../architecture/0002-translation.md)):
 - **Every screen meets
   [WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/) 2.2 level AA**
   (`UI-22`), in both looks. The automated screen check (`tools/screen-check`)
-  enforces as much of this as it can, on every change.
+  enforces as much of this as it can, on every change to the program.
 - **Every control can be reached and worked from a keyboard,** has a name a
   screen reader can read, and shows clearly when it has focus. Changes a
   person must notice, such as track power going off or an emergency stop,
