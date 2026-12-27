@@ -303,35 +303,37 @@ The inventory and shop requirements, INV-1 onward, are in
   [NCE](https://www.ncedcc.com/), or anyone else. If a manufacturer ever sends a
   cease-and-desist letter, only the part for that manufacturer is removed. The
   rest of the project carries on.
-- **HW-10.** An emergency stop is a button that sets the speed of all trains
-  to zero. Every screen that can move a train has it, such as a throttle, the
-  dispatcher's desk, a local panel, speed matching, running a locomotive, and
-  sending an automated train. On a throttle, the button is the largest control.
-  The dispatcher's desk and a local panel mostly show what the person there
-  needs for their job. On those two screens, the button is easy to find. The
-  button is at least the size of a touch target. On every other screen that can
-  move a train, the button is the largest control. A person can attach a
-  throttle beside the switches on the desk or on a local panel. Hiding the
-  throttle does not detach it. The throttle stays attached until someone closes
-  it or hands it to someone else. While a throttle is attached, the button is
-  the largest control on the desk or the local panel. Some screens cannot move a
-  train but can switch track power on from the top bar. Those screens show a
-  compact stop key beside the power switch. If track power is on, the key is
-  there. If Dispatch-R cannot tell whether track power is on, the key is there
-  too. Anyone who may switch track power on can press the key. On a phone, the
-  key stays in view even when the top bar slides away. The stop raises an event.
-  The stop also ends the hold that programs have on their locomotives. If an
-  automation was driving a locomotive, its next speed change is refused. The
-  automation has to ask for the locomotive again. If the stop has not been
-  cleared yet, Dispatch-R refuses. If Dispatch-R is testing a locomotive for
-  speed matching (HW-5), the stop cancels the test. If Dispatch-R is matching
-  the speeds, the stop cancels the matching. Clearing the stop is a deliberate
-  act by a person or a program that has been given the permission to clear it.
-  For example, a script that stopped everything because it detected a derailment
-  can clear the stop once the derailment is dealt with. An engineer with the
-  permission can clear the stop with a spoken command. The stop does nothing
-  else. In particular it leaves track power as it was, wherever the command
-  station allows, and a person at a throttle can still drive.
+- **HW-10.** An emergency stop is a button that sets the speed of all trains to
+  zero. Every Dispatch-R screen that can move a train has it, such as a
+  throttle, the dispatcher's desk, a local panel, speed matching, running a
+  locomotive, and sending an automated train. On a throttle, the button is the
+  largest control. The dispatcher's desk and a local panel mostly show what the
+  person there needs for their job. On those two screens, the button is easy to
+  find. The button is at least the size of a touch target. On every other
+  screen that can move a train, the button is the largest control. A person can
+  attach a throttle beside the switches on the desk or on a local panel. Hiding
+  the throttle does not detach it. The throttle stays attached until someone
+  closes it or hands it to someone else. While a throttle is attached, the
+  button is the largest control on the desk or the local panel. Some screens
+  cannot move a train but can switch track power on from the top bar. Those
+  screens show a compact stop key beside the power switch. If track power is
+  on, the key is there. If Dispatch-R cannot tell whether track power is on,
+  the key is there too. Anyone who may switch track power on can press the key.
+  On a phone, the key stays in view even when the top bar slides away. The stop
+  raises an event. The stop also ends the hold that programs have on their
+  locomotives. If an automation was driving a locomotive, its next speed change
+  is refused. The automation has to ask for the locomotive again. If the stop
+  has not been cleared yet, Dispatch-R refuses. If Dispatch-R is testing a
+  locomotive for speed matching (HW-5), the stop cancels the test. If
+  Dispatch-R is matching the speeds, the stop cancels the matching. Clearing
+  the stop is a deliberate act by a person or a program that has been given the
+  permission to clear it. For example, a script that stopped everything because
+  it detected a derailment can clear the stop once the derailment is dealt
+  with. An engineer with the permission can clear the stop with a spoken
+  command. The stop does nothing else. In particular it leaves track power as
+  it was, wherever the command station allows, and a person at a throttle can
+  still drive. The emergency-stop button of a throttle app is different
+  (section 17).
 - **HW-11.** A long address of 0 is refused in ordinary use, because a zero is
   nearly always a missing number. It can still be set on purpose, from an
   advanced setting.
@@ -1031,9 +1033,10 @@ change any of them, but nobody reopens one without asking.
   may hold a stop until the connection returns. Dispatch-R drops a stop that a
   broker held back in this way, and every screen shows at once that a stop was
   dropped.
-- Emergency stop is on every screen that can move a train through
-  Dispatch-R (HW-10), and a press of the emergency-stop button in a throttle
-  app is carried out as the same stop of every train.
+- Emergency stop is on every Dispatch-R screen that can move a train (HW-10).
+- A throttle app has an emergency-stop button of its own. If someone presses
+  that button, Dispatch-R stops at once only the trains that the app asks to
+  stop. Every other train keeps running.
 - If a person's connection drops, Dispatch-R stops the trains that the person
   was driving. The rule is the same in the room and over the internet. If a
   handheld throttle also has the train, the train keeps running. One setting

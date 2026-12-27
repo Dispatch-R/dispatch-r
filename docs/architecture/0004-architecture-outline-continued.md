@@ -285,16 +285,13 @@ and the work of a helper machine.
 ## 11. Safety
 
 - **Emergency stop is one button that sets the speed of every train to zero.**
-  Every screen that can move a train has the button (HW-10). The stop is never
-  refused when it comes from a valid source (0001, section 1). If a broker held
-  a stop back while its link to Dispatch-R was down, that stop is dropped
-  (below). When someone presses the emergency-stop button in a throttle app, and
-  the press arrives over an open protocol, Dispatch-R carries it out as this
-  stop, though the protocol itself asks only for that app's trains to stop. A
-  handheld throttle that talks straight to the command station is outside
-  Dispatch-R, and its stop button does whatever the command station makes of it.
-  Track power stays as it was, wherever the command station allows (0001,
-  section 6).
+  Every Dispatch-R screen that can move a train has the button (HW-10). The
+  stop is never refused when it comes from a valid source (0001, section 1). If
+  a broker held a stop back while its link to Dispatch-R was down, that stop is
+  dropped (below). A handheld throttle that talks straight to the command
+  station is outside Dispatch-R, and its stop button does whatever the command
+  station makes of it. Track power stays as it was, wherever the command
+  station allows (0001, section 6).
 - **The stop does not wait in the line.** Like any request it comes in through
   one of the ways in (section 9), and only the line is skipped. The server
   shell checks that the stop comes from a valid source, from what the shell
@@ -320,6 +317,14 @@ and the work of a helper machine.
   derailment has been dealt with. Until then no program is given a
   locomotive. That the stop is standing, and that it has been cleared, are both
   announced as events.
+- **If someone presses the emergency-stop button in a throttle app, Dispatch-R
+  stops only the trains that the app asks to stop.** Every other train keeps
+  running. Each of these stops is a stop for one train
+  ([0010](0010-train-safety.md), section 3). The stop does not wait in the line.
+  Nobody has to clear the stop. If the app names one of several locomotives on
+  one of its throttles, Dispatch-R stops them all, because they may pull one
+  train. If the app names a train that it does not hold, Dispatch-R stops that
+  train too. A stop from a valid source is never refused (0001, section 1).
 - **A lease is a person's or a program's.** A person's is one held by a throttle
   someone is working by hand, which is either a throttle page in a browser or a
   throttle app on one of the open protocols. A program's is one held through a
