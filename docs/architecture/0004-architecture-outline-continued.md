@@ -347,11 +347,13 @@ and the work of a helper machine.
 - **A locomotive can be taken over.** One held on another of Dispatch-R's
   throttles (a throttle page or a throttle app) can be taken over by the
   dispatcher or stolen by another throttle. The locomotive keeps the speed and
-  direction it had and answers the new throttle from then on. Whoever held it is
-  told, and nothing else on the old throttle changes. The takeover ends the old
-  lease without stopping the train. One held on a handheld throttle of the
-  command station stays with it. One a program holds cannot be taken: the
-  automation is stopped first by someone allowed to (UI-26).
+  direction it had and answers the new throttle from then on. Whoever held it
+  is told, and nothing else on the old throttle changes. A throttle page shows
+  who took the locomotive over, and shows a Stop button and, if the driver may
+  take it over, a Take back button (UI-26). The takeover ends the old lease
+  without stopping the train. One held on a handheld throttle of the command
+  station stays with it. One a program holds cannot be taken: the automation is
+  stopped first by someone allowed to (UI-26).
 - **Driving a train means having last commanded it through Dispatch-R,** until
   it is next seen at zero, however it came to stop, or is seen to have been
   taken over by a handheld throttle. After a crash, it also ends when someone

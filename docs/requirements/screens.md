@@ -248,29 +248,35 @@ this file" there covers this file too.
   model, address, and state: free, on this throttle, in the shop (with its bad
   order or work stage), or held on another throttle. One in the shop can still
   be taken, to test it. One held on another of Dispatch-R's throttles (a
-  throttle page or a throttle app) can be taken over by the dispatcher or stolen
-  from that throttle, and whoever held it is told. The locomotive keeps the
-  speed and direction it had and answers the new throttle from then on, and
-  nothing else on the old throttle changes. The command station can have
+  throttle page or a throttle app) can be taken over by the dispatcher or
+  stolen from that throttle, and whoever held it is told. The locomotive keeps
+  the speed and direction it had and answers the new throttle from then on, and
+  nothing else on the old throttle changes. If the old throttle is a throttle
+  page, the page shows who took the locomotive over. The page also shows a Stop
+  button. If the driver may take the locomotive over, the page also shows a
+  Take back button. The Stop button stops that train. The Take back button
+  takes the locomotive over again, under the same rules as any other takeover.
+  The label of each button names the locomotive. The command station can have
   handheld throttles of its own. If someone is driving a locomotive with one of
   them, nobody can take that locomotive in Dispatch-R. A locomotive held by a
-  program is marked that way and cannot be taken. Stopping the program frees the
-  locomotive. A person needs permission to stop a program from running. A
-  program needs the same permission to stop another program. A throttle can also
-  be handed to someone else with its locomotives. It goes only to someone whose
-  permissions let them drive those locomotives (a guest's throttle takes only
-  what ACC-10 allows), and only once they accept it on a screen or throttle they
-  have open. Until then it stays with the giver. The locomotives keep their
-  speed and direction within the new holder's limits. If a locomotive is running
-  faster than the new holder's speed cap, it slows to the cap. Both people are
-  told. On a layout with several command stations, each locomotive is driven
-  through exactly one. Either the computer's connection settings name that
-  command station, or the person picks it. A command is never sent to every
-  station. When someone takes a locomotive, Dispatch-R records the holder, the
-  address, and the command station. If two roster entries have the same address
-  on the same command station, both show the same holder. If a person types that
-  address by hand, the throttle shows the same holder too. A locomotive in a
-  consist is shown as part of it and is taken only with its whole consist.
+  program is marked that way and cannot be taken. Stopping the program frees
+  the locomotive. A person needs permission to stop a program from running. A
+  program needs the same permission to stop another program. A throttle can
+  also be handed to someone else with its locomotives. It goes only to someone
+  whose permissions let them drive those locomotives (a guest's throttle takes
+  only what ACC-10 allows), and only once they accept it on a screen or
+  throttle they have open. Until then it stays with the giver. The locomotives
+  keep their speed and direction within the new holder's limits. If a
+  locomotive is running faster than the new holder's speed cap, it slows to the
+  cap. Both people are told. On a layout with several command stations, each
+  locomotive is driven through exactly one. Either the computer's connection
+  settings name that command station, or the person picks it. A command is
+  never sent to every station. When someone takes a locomotive, Dispatch-R
+  records the holder, the address, and the command station. If two roster
+  entries have the same address on the same command station, both show the same
+  holder. If a person types that address by hand, the throttle shows the same
+  holder too. A locomotive in a consist is shown as part of it and is taken
+  only with its whole consist.
 - **UI-27.** The layout can be split among any number of dispatchers, each
   with an area of any size, from most of the railroad down to one spot such
   as a yard or a junction. One person can hold several areas side by side
