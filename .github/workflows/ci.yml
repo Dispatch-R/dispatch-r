@@ -447,10 +447,15 @@ jobs:
         run: cargo test -p jmri-records --test other_layouts --locked -- --include-ignored
 
   # JMRI's words may not be copied (CONTRIBUTING.md, "JMRI: match it, never copy
-  # it"). Every night, this job downloads the current JMRI and looks for its
-  # sentences in our files.
+  # it"). This job downloads JMRI and looks for its sentences in our files. The
+  # nightly run and a manual run read JMRI's branch `master`, which has the
+  # newest code. Every run before a merge reads JMRI 5.18. A new version can add a
+  # sentence that one of our files already has. If every pull request used the
+  # newest code, that sentence would stop every merge. JMRI calls its finished
+  # versions production releases. When JMRI publishes a new one, change the
+  # version here and in docs/process/checks.md.
   copied-text:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -460,7 +465,9 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Clone JMRI
-        run: git clone --quiet --depth 1 https://github.com/JMRI/JMRI.git "$RUNNER_TEMP/JMRI"
+        env:
+          BRANCH_OR_TAG: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'master' || 'v5.18' }}
+        run: git clone --quiet --depth 1 --branch "$BRANCH_OR_TAG" https://github.com/JMRI/JMRI.git "$RUNNER_TEMP/JMRI"
       - name: No passage copied from JMRI
         run: python3 scripts/check-copied-text.py "$RUNNER_TEMP/JMRI"
 

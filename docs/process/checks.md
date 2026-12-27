@@ -182,9 +182,11 @@ on its own from the repository root:
   [DecoderPro](https://www.jmri.org/help/en/html/apps/DecoderPro/index.shtml),
   apart from the two crates made for JMRI, files in `docs/reference/`, and layout
   folders that end in `.jmri`.
-  `python3 scripts/check-copied-text.py <clone of JMRI>` runs every night. The
-  script fails if one of our files has ten or more words in a row that are also in
-  JMRI's code, sample scripts, help pages, or screen text.
+  `python3 scripts/check-copied-text.py <clone of JMRI>` runs with JMRI 5.18 on
+  every pull request and in the merge queue. Every night, it runs with the newest
+  code from JMRI's branch `master`. The script fails if one of our files has ten or
+  more words in a row that are also in JMRI's code, sample scripts, help pages, or
+  screen text.
 - Crate settings: `sh scripts/check-crate-lints.sh` checks the settings of each
   crate. Every crate has to take each setting under `[workspace.package]` in
   `Cargo.toml` from the workspace. Every crate also has to set its own

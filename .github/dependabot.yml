@@ -20,6 +20,8 @@
 # - the version of dx and its checksums in scripts/install-dx.sh
 # - the version and digest of the Playwright (https://playwright.dev/) image in
 #   .github/workflows/ci.yml and .github/workflows/screen-check-tests.yml
+# - the release of JMRI (https://www.jmri.org/) that the copied-text job in
+#   .github/workflows/ci.yml uses
 # - the package URLs in .vale.ini
 # - the packages under `additional_dependencies` in .pre-commit-config.yaml
 version: 2
