@@ -268,11 +268,19 @@ The inventory and shop requirements, INV-1 onward, are in
   straight to the command station.
 - **HW-5.** Programming includes an easy way to speed match locomotives,
   including against a chosen reference locomotive that others are matched to.
-  Each locomotive's speed curve and momentum settings are kept with its record.
-  The earlier settings are kept too, including the first settings that
-  Dispatch-R read. A person can then compare a change with the earlier settings,
-  or undo the change. The PurpleHat has a method for speed matching that needs a
-  special car. That method is worth investigating.
+  Speed matching has three steps: test the locomotive, match the speeds, and
+  save the speed curve. The speed matching screen shows all three steps. A
+  person can start a step once the earlier steps are finished. A person can also
+  go back and run the test again. The screen shows a message while Dispatch-R is
+  testing a locomotive. The screen also shows a message while Dispatch-R is
+  reading or writing a decoder. If there is an emergency stop (HW-10) during the
+  test, Dispatch-R cancels the test. If there is an emergency stop while
+  Dispatch-R is matching the speeds, Dispatch-R cancels the matching. Each
+  locomotive's speed curve and momentum settings are kept with its record. The
+  earlier settings are kept too, including the first settings that Dispatch-R
+  read. A person can then compare a change with the earlier settings, or undo
+  the change. The PurpleHat has a method for speed matching that needs a special
+  car. That method is worth investigating.
 - **HW-6.** Automatic updates and unattended reboots are allowed, with
   safeguards (section 17).
 - **HW-7.** Dispatch-R runs on Linux (a PC or a
@@ -313,10 +321,12 @@ The inventory and shop requirements, INV-1 onward, are in
   The stop also ends the hold that programs have on their locomotives. If an
   automation was driving a locomotive, its next speed change is refused. The
   automation has to ask for the locomotive again. If the stop has not been
-  cleared yet, Dispatch-R refuses. Clearing the stop is a deliberate act by a
-  person or a program that has been given the permission to clear it. For
-  example, a script that stopped everything because it detected a derailment can
-  clear the stop once the derailment is dealt with. An engineer with the
+  cleared yet, Dispatch-R refuses. If Dispatch-R is testing a locomotive for
+  speed matching (HW-5), the stop cancels the test. If Dispatch-R is matching
+  the speeds, the stop cancels the matching. Clearing the stop is a deliberate
+  act by a person or a program that has been given the permission to clear it.
+  For example, a script that stopped everything because it detected a derailment
+  can clear the stop once the derailment is dealt with. An engineer with the
   permission can clear the stop with a spoken command. The stop does nothing
   else. In particular it leaves track power as it was, wherever the command
   station allows, and a person at a throttle can still drive.

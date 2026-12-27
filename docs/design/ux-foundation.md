@@ -197,8 +197,12 @@ the first screen"; [record 0002](../architecture/0002-translation.md)):
   connected, neither the switch nor the key shows. On a phone the key stays
   pinned at the top edge while the rest of the top bar slides away, and the
   page leaves room for it.
-- On every screen size, the full bar is pinned to the bottom of the screen
-  and is as wide as the content. The Realistic look and the Friendly look
+- The full emergency stop bar is on the throttles, the dispatcher's screens, and
+  the local panels. The bar is also on the screen for running on the main and on
+  the screen for sending an automated train. The speed matching screen has a
+  stop button instead of the full bar. On every screen size, the full bar is
+  pinned to the bottom of the screen and is as wide as the content. The
+  Realistic look and the Friendly look
   each draw the bar in a different style. On the Friendly throttle, the
   bar looks like a key. On the control stand and the dispatcher's panel,
   the bar looks like a button. The bar is always visible and always in the
@@ -213,6 +217,13 @@ the first screen"; [record 0002](../architecture/0002-translation.md)):
   edge, the stop sits directly above that bar, so the navigation stays at the
   edge where it is on every other screen. It never covers another control: the
   page leaves room for it.
+- **On the speed matching screen,** the stop button is next to the buttons for
+  the three steps (`HW-5`). The stop button is the largest control on the screen
+  (`HW-10`). On a phone, the stop button is in a row below the step buttons and
+  fills the width of that row. A gap between the stop button and the step
+  buttons helps people avoid pressing the wrong one. The Realistic look draws
+  the stop button and the step buttons on one control box. The compact stop key
+  in the top bar follows the same rules as on any other screen.
 - The stop is never disabled and never asks "are you sure?".
 - **Clearing it** is offered and accepted only for people and programs with
   the permission to clear it (`HW-10`); a guest's throttle shows the stop but
