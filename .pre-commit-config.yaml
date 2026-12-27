@@ -141,6 +141,14 @@ repos:
 
   - repo: local
     hooks:
+      # We use this hook in a trial of the merge queue. It refuses a README
+      # with the repository's new address.
+      - id: queue-trial
+        name: the README has the old address (a trial of the merge queue)
+        language: pygrep
+        entry: github\.com/Dispatch-R/dispatch-r
+        files: ^README\.md$
+
       # Private notes, working files, and backup copies stay out even when
       # `git add -f` staged them.
       - id: check-ignored-files
