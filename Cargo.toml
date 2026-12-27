@@ -9,7 +9,7 @@ edition = "2024"
 # (https://www.rust-lang.org/) that the crate builds with.
 authors = ["The Dispatch-R contributors"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/Jay2645/dispatch-r"
+repository = "https://github.com/Dispatch-R/dispatch-r"
 categories = ["science::robotics", "games"]
 
 [workspace.metadata]
