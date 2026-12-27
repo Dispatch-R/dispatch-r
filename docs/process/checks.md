@@ -419,15 +419,21 @@ on its own from the repository root:
   The nightly run downloads them all, and fails if one is missing.
 - On a pull request: `git diff origin/main... > changes.diff` then
   `cargo mutants --in-diff changes.diff` mutates only the changed code.
+- Complicated code: first run
+  `cargo llvm-cov --workspace --locked --lcov --output-path lcov.info` (needs
+  [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)). Then run
+  `cargo crap --workspace --lcov lcov.info --fail-above --threshold 30` (needs
+  [cargo-crap](https://github.com/minikin/cargo-crap)). If a function is
+  complicated and poorly tested, the second command fails. Both commands run on
+  every pull request.
+- Security advisories: `cargo deny check advisories` looks for newly published
+  security advisories. If the check finds one at night, the nightly run fails. If
+  the check finds one on a pull request, the run still passes.
 - Nightly only: `cargo mutants --workspace` (needs
   [cargo-mutants](https://mutants.rs)) changes the code to see whether a test
-  fails, [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)'s `cargo llvm-cov --workspace --lcov --output-path lcov.info`
-  followed by `cargo crap --workspace --lcov lcov.info --fail-above --threshold 30`
-  ([cargo-crap](https://github.com/minikin/cargo-crap)) fails on complicated,
-  poorly tested functions, and `cargo deny check advisories` looks for newly
-  published security advisories. `sh scripts/save-sample-railroad.sh <JMRI
-  folder>`, followed by the tests, shows whether the newest
-  [JMRI](https://www.jmri.org/) still saves files that Dispatch-R can read.
+  fails. `sh scripts/save-sample-railroad.sh <JMRI folder>`, followed by the
+  tests, shows whether the newest [JMRI](https://www.jmri.org/) still saves files
+  that Dispatch-R can read.
   `sh scripts/check-mirror.sh <mirror address>` fails when a commit has been
   on the main branch for more than a day and the project's mirror still does not
   have it.

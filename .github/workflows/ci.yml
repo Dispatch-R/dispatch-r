@@ -10,12 +10,12 @@ on:
   # condition `if: github.event_name == 'pull_request'`. The condition skips the
   # job or the step in the queue.
   merge_group:
-  # The nightly run does only the slow jobs. It runs mutation testing, measures
-  # coverage, looks for known security problems in dependencies, and checks
-  # links to other sites. Its tests read a railroad saved by the newest JMRI
+  # The nightly run does the slow jobs. It runs mutation testing and checks links
+  # to other sites. Its tests read a railroad saved by the newest JMRI
   # (https://www.jmri.org/) and the railroads that modelers have shared online.
-  # It also compares the mirror with the main branch, and looks for text copied
-  # from JMRI.
+  # It also compares the mirror with the main branch. The run repeats some checks
+  # from pull requests. It measures coverage, looks for known security problems in
+  # dependencies, and looks for text copied from JMRI's newest code.
   schedule:
     - cron: "17 3 * * *"
   # A manual run starts the nightly checks and most of the checks that run on a
@@ -627,12 +627,13 @@ jobs:
       # --cap-lints=true as in the nightly mutants job above.
       - run: cargo mutants --in-diff changes.diff --cargo-arg=--locked --cap-lints=true
 
-  # Measures how much of the code the tests run, and finds the functions that
-  # are complicated and badly covered. The CRAP score from cargo-crap combines
-  # cyclomatic complexity with line coverage. A function scoring above 30 fails
-  # the job. See .cargo-crap.toml for the functions that are left out.
+  # This job measures how much of the code the tests run. It also finds the
+  # functions that are complicated and badly covered. cargo-crap gives each
+  # function a CRAP score. A function scores higher if it has more branches or if
+  # the tests run fewer of its lines. If a function scores above 30, the job
+  # fails. See .cargo-crap.toml for the functions that are left out.
   coverage:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
