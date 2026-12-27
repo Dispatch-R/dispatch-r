@@ -402,8 +402,8 @@ on its own from the repository root:
   does much more work than before on a railroad as large as Miniatur Wunderland.
   `cargo bench -p alias-search --bench search` fails when making or searching a
   list of 18,000 entries takes much more work than before.
-  `cargo bench -p dispatchrr-inventory --bench item_search` prepares a
-  list of 13,000 cars and 5,000 locomotives and then searches it. If either step
+  `cargo bench -p dispatchrr-inventory --bench item_search` reads and prepares a
+  list of 13,000 cars and 5,000 locomotives and then searches it. If one step
   takes much more work than before, the command fails.
   `python3 scripts/run-speed-checks.py origin/main` runs all three
   benchmarks. A benchmark then also fails if it needs over 3% more
