@@ -26,6 +26,21 @@ fn an_open_database_waits_until_each_change_is_on_the_disk() -> Result<(), Box<d
     Ok(())
 }
 
+// SQLite recommends these settings (https://sqlite.org/security.html).
+#[test]
+fn an_opened_copy_has_the_settings_for_files_from_an_unknown_source() -> Result<(), Box<dyn Error>>
+{
+    let folder = tempfile::tempdir()?;
+    let file = folder.path().join("copy.sqlite3");
+    let id = "3jzfcijpj2z2a".parse()?;
+    LayoutDatabase::create(&file, id)?.close()?;
+    let connection = LayoutDatabase::open_copy(&file, id)?.connection;
+    let setting = |name| connection.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
+    assert_eq!(setting("trusted_schema")?, 0);
+    assert_eq!(setting("cell_size_check")?, 1);
+    Ok(())
+}
+
 // If foreign keys are on, SQLite deletes the tracks of every yard when a
 // migration drops the yard table (https://sqlite.org/foreignkeys.html).
 #[test]

@@ -11,6 +11,11 @@ use rusqlite::ErrorCode;
 pub enum OpenError {
     /// SQLite could not read or write the file.
     Database(rusqlite::Error),
+    /// The file is damaged, or it is not a database. The error describes the
+    /// first mistake.
+    Damaged(String),
+    /// The tables differ from the tables that Dispatch-R makes.
+    WrongTables,
     /// Another program uses the database.
     InUse,
     /// The tables could not be brought up to date.
@@ -33,11 +38,13 @@ pub enum OpenError {
 
 impl From<rusqlite::Error> for OpenError {
     fn from(error: rusqlite::Error) -> Self {
-        if error.sqlite_error_code() == Some(ErrorCode::DatabaseBusy) {
-            return Self::InUse;
+        match error.sqlite_error_code() {
+            Some(ErrorCode::DatabaseBusy) => Self::InUse,
+            Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
+                Self::Damaged(error.to_string())
+            }
+            _ => Self::Database(error),
         }
-
-        Self::Database(error)
     }
 }
 
@@ -54,6 +61,10 @@ impl fmt::Display for OpenError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Database(error) => write!(f, "SQLite cannot use the database: {error}"),
+            Self::Damaged(mistake) => write!(f, "the database is damaged: {mistake}"),
+            Self::WrongTables => {
+                write!(f, "the tables differ from the tables that Dispatch-R makes")
+            }
             Self::InUse => write!(f, "another program uses the database"),
             Self::Tables(error) => write!(f, "the tables cannot be brought up to date: {error}"),
             Self::NewerProgram => write!(f, "a newer Dispatch-R wrote the database"),
@@ -75,7 +86,9 @@ impl std::error::Error for OpenError {
             Self::Database(error) => Some(error),
             Self::Tables(error) => Some(error),
             Self::LayoutId(error) => Some(error),
-            Self::InUse
+            Self::Damaged(_)
+            | Self::WrongTables
+            | Self::InUse
             | Self::NewerProgram
             | Self::OtherLayout(_)
             | Self::NoLayout
@@ -98,6 +111,14 @@ mod tests {
         let id: PermanentId = "3jzfcijpj2z2a".parse().unwrap();
 
         for (error, message) in [
+            (
+                OpenError::Damaged("Page 3: never used".to_owned()),
+                "the database is damaged: Page 3: never used",
+            ),
+            (
+                OpenError::WrongTables,
+                "the tables differ from the tables that Dispatch-R makes",
+            ),
             (OpenError::InUse, "another program uses the database"),
             (
                 OpenError::NewerProgram,

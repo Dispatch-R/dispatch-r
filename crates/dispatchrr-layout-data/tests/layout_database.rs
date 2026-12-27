@@ -110,7 +110,7 @@ fn a_file_that_is_no_database_is_refused_and_stays_the_same() -> TestResult {
     let text = "This file is a list of trains. ".repeat(100);
     fs::write(&file, &text)?;
     let answer = LayoutDatabase::create(&file, ID.parse()?);
-    assert!(matches!(answer, Err(OpenError::Database(_))), "{answer:?}");
+    assert!(matches!(answer, Err(OpenError::Damaged(_))), "{answer:?}");
     assert_eq!(fs::read_to_string(&file)?, text);
     Ok(())
 }

@@ -9,6 +9,7 @@ use rusqlite_migration::{M, Migrations};
 use crate::OpenError;
 
 mod copy;
+mod open_copy;
 mod requests;
 #[cfg(test)]
 mod tests;
@@ -17,9 +18,10 @@ pub use copy::CopyError;
 
 // Each migration changes the tables of an older database to the tables of a
 // newer Dispatch-R. Never change a migration after a release. People have
-// databases that the migration has already changed. Add a new migration to the
-// end. If the tables have foreign keys, call `foreign_key_check` on the new
-// migration.
+// databases that the migration has already changed. If even one space in the
+// text of a table changes, `open_copy` refuses every older copy. Add a new
+// migration to the end. If the tables have foreign keys, call
+// `foreign_key_check` on the new migration.
 //
 // TODO: Make a backup of a person's database before a new migration changes it.
 // Without the backup, a person cannot go back to the older Dispatch-R.
@@ -87,12 +89,12 @@ impl LayoutDatabase {
     ///
     /// Returns an [`OpenError`] if the file is missing or write-protected, if
     /// another program uses it, if it has no layout or another layout in it, or
-    /// if a newer Dispatch-R wrote it.
+    /// if a newer Dispatch-R wrote it. Returns [`OpenError::Damaged`] if
+    /// `SQLite` finds damage. This function does not look for damage in the
+    /// whole file.
     pub fn open(file: &Path, layout_id: PermanentId) -> Result<Self, OpenError> {
         let connection = connect(file, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        let connection = prepare_for(layout_id, connection)?;
-        read_layout_id(&connection)?.ok_or(OpenError::NoLayout)?;
-        Ok(Self { connection })
+        Self::with_layout(prepare_for(layout_id, connection)?)
     }
 
     /// Makes the database of a new layout in `file`. If an earlier call for the
@@ -122,6 +124,11 @@ impl LayoutDatabase {
         self.connection
             .close()
             .map_err(|(_, error)| OpenError::Database(error))
+    }
+
+    fn with_layout(connection: Connection) -> Result<Self, OpenError> {
+        read_layout_id(&connection)?.ok_or(OpenError::NoLayout)?;
+        Ok(Self { connection })
     }
 }
 

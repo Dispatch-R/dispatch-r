@@ -4,4 +4,5 @@
 
 mod copying;
 mod made_up_request;
+mod opening_a_copy;
 mod requests;
