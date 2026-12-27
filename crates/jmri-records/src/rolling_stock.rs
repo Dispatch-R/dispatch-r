@@ -212,7 +212,7 @@ pub(crate) fn joined_key(road_name: &str, road_number: &str) -> String {
     format!("{road_name}{road_number}")
 }
 
-fn road_name_and_number<'a>(element: Node<'a, '_>) -> (&'a str, &'a str) {
+pub(crate) fn road_name_and_number<'a>(element: Node<'a, '_>) -> (&'a str, &'a str) {
     (
         element.attribute("roadName").unwrap_or_default(),
         element.attribute("roadNumber").unwrap_or_default(),

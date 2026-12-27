@@ -7,11 +7,13 @@ use std::collections::{HashMap, HashSet};
 use roxmltree::Node;
 
 use super::name_lists::{NameList, add_names};
-use super::{ATTRIBUTE_ORDER, CarEditError, KEPT_WHEN_EMPTY, joined, ounces, value_of};
+use super::{
+    ATTRIBUTE_ORDER, CarEditError, KEPT_WHEN_EMPTY, first_after, joined, ounces, value_of, with_ids,
+};
 use crate::cars::{CAR_FILE, Car};
 use crate::edit::{EditError, Edits, NewElement};
 use crate::record_file::{children, is_true};
-use crate::rolling_stock::{RollingStock, joined_key};
+use crate::rolling_stock::{RollingStock, joined_key, road_name_and_number};
 
 /// The values that you can change on a car.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -127,20 +129,24 @@ pub fn delete_cars(contents: &[u8], keys: &[&str]) -> Result<String, CarEditErro
     let mut edits = Edits::new(&document);
     // The entry that JMRI loads for each deleted car.
     let mut loaded = Vec::new();
-    let mut removed = Vec::new();
 
     for key in keys {
         let car = cars
             .remove(*key)
             .ok_or_else(|| CarEditError::NoSuchCar((*key).to_owned()))?;
         loaded.push(car);
+    }
 
-        // If only the first of two entries for one car went, JMRI would load
-        // the second entry. Another car can have the same ID, and it stays.
-        for entry in originals(list).filter(|entry| same_car(*entry, car)) {
-            edits.remove(entry)?;
-            removed.push(entry);
-        }
+    // The file can have two entries for one car. If we deleted only the first
+    // entry, JMRI would load the second entry. A different car can have the
+    // same ID. We keep that car.
+    let deleted: HashSet<_> = loaded.iter().copied().map(road_name_and_number).collect();
+    let removed: HashSet<_> = originals(list)
+        .filter(|entry| deleted.contains(&road_name_and_number(*entry)))
+        .collect();
+
+    for entry in &removed {
+        edits.remove(*entry)?;
     }
 
     let leads = new_leads(list, &loaded, &removed)?;
@@ -148,18 +154,12 @@ pub fn delete_cars(contents: &[u8], keys: &[&str]) -> Result<String, CarEditErro
     Ok(edits.apply()?)
 }
 
-fn same_car(entry: Node<'_, '_>, other: Node<'_, '_>) -> bool {
-    ["roadName", "roadNumber"]
-        .iter()
-        .all(|name| value_of(entry, name) == value_of(other, name))
-}
-
 /// If the lead car of a kernel is deleted, JMRI makes the first car left in the
 /// kernel its lead.
 fn new_leads<'a, 'input>(
     list: Node<'a, 'input>,
     loaded: &[Node<'a, 'input>],
-    removed: &[Node<'a, 'input>],
+    removed: &HashSet<Node<'a, 'input>>,
 ) -> Result<Vec<Rewrite<'a, 'input>>, CarEditError> {
     let mut leaderless: HashSet<&str> = loaded
         .iter()
@@ -297,17 +297,15 @@ fn write_back(
     mut rewrites: Vec<Rewrite<'_, '_>>,
 ) -> Result<(), EditError> {
     rewrites.sort_by_cached_key(|rewrite| rewrite.get("id").to_owned());
-    let staying: Vec<_> = children(list, "car")
-        .filter(|car| !rewrites.iter().any(|rewrite| rewrite.car == *car))
-        .collect();
+    let rewritten: HashSet<_> = rewrites.iter().map(|rewrite| rewrite.car).collect();
+    let staying = children(list, "car").filter(|car| !rewritten.contains(car));
+    let mut staying = with_ids(staying).peekable();
 
     for rewrite in &rewrites {
         edits.remove(rewrite.car)?;
         let attributes = rewrite.borrowed();
         // A car with the same ID was after this one, and it stays after.
-        let after = staying
-            .iter()
-            .find(|car| *joined(**car) >= *rewrite.get("id"));
+        let after = first_after(&mut staying, |id| id >= rewrite.get("id"));
 
         let element = NewElement {
             name: "car",
@@ -315,7 +313,7 @@ fn write_back(
         };
 
         match after {
-            Some(after) => edits.insert_before(*after, &element)?,
+            Some(after) => edits.insert_before(after, &element)?,
             None => edits.append_child(list, &element)?,
         }
     }

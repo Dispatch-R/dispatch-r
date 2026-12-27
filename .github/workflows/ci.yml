@@ -579,7 +579,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
 
-  # This job reads the saved files of a railroad as large as Miniatur
+  # This job reads and edits the files of a railroad as large as Miniatur
   # Wunderland. Then it makes a list of 18,000 made-up entries for the
   # alias-search crate and searches the list. Last, it searches 13,000 cars and
   # 5,000 locomotives with the search that is made for the Find screen. The job
@@ -602,7 +602,7 @@ jobs:
       - uses: gungraun/setup-gungraun@c4b0ee72531e780f10f46002e9fbca5d2e31558b # v1.1.4
         with:
           valgrind-strategy: system
-      - name: Read a very large railroad within the limits
+      - name: Read and edit a very large railroad within the limits
         run: cargo bench -p jmri-records --bench mega --locked
       - name: Make and search a list of 18,000 entries within the limits
         run: cargo bench -p alias-search --bench search --locked

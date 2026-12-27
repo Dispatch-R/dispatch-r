@@ -259,6 +259,28 @@ fn an_out_of_date_id_in_the_file_does_not_decide_where_a_car_goes() {
 }
 
 #[test]
+fn in_a_file_out_of_order_a_new_car_goes_before_the_first_car_that_sorts_after_it() {
+    let file = FILE.replace(
+        "roadName=\"UP\" roadNumber=\"7\"",
+        "roadName=\"AA\" roadNumber=\"7\"",
+    );
+    let text = added(
+        &file,
+        &[
+            bare_car("BN", "1"),
+            bare_car("ATSF", "15"),
+            bare_car("AA", "1"),
+        ],
+    )
+    .unwrap();
+
+    assert_eq!(
+        car_ids(&text),
+        ["AA1", "ATSF1", "ATSF15", "ATSF2", "UP7", "BN1"]
+    );
+}
+
+#[test]
 fn each_error_says_what_is_wrong() {
     let twice = added(FILE, &[bare_car("ATSF", "1")]).unwrap_err();
     let no_file = added("", &[]).unwrap_err();

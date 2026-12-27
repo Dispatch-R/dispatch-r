@@ -172,6 +172,23 @@ fn new_locomotives_for_the_same_spot_are_written_in_the_order_of_their_ids() {
 }
 
 #[test]
+fn in_a_file_out_of_order_a_new_locomotive_goes_before_the_first_that_sorts_after_it() {
+    let file = ENGINE_FILE.replace("roadNumber=\"20\"", "roadNumber=\"05\"");
+    let new = [bare("30", "GP7"), bare("11", "GP7"), bare("01", "GP7")];
+    let files = add_locomotives(file.as_bytes(), NAMES_FILE.as_bytes(), &new).unwrap();
+
+    let lines = files.engine_file.lines().map(str::trim_start);
+    let ids: Vec<_> = lines
+        .filter_map(|line| line.strip_prefix("<engine id=\"PHW"))
+        .filter_map(|rest| rest.split('"').next())
+        .collect();
+
+    // The test changes road number 20 to 05 and leaves the `id` in the file as
+    // it was.
+    assert_eq!(ids, ["01", "10", "11", "12", "20", "30"]);
+}
+
+#[test]
 fn a_locomotive_of_a_known_model_takes_the_last_values_of_that_model() {
     let files = added(&[bare("14", "GP7")]).unwrap();
 

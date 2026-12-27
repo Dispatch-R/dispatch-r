@@ -386,8 +386,9 @@ on its own from the repository root:
   server or in git notes, after a change is committed. None of them can stop an
   agent from committing an unreviewed tree on its own machine, which is the one
   thing the gate is for.
-- Speed: `cargo bench -p jmri-records --bench mega` fails when a reader
-  does much more work than before on a railroad as large as Miniatur Wunderland.
+- Speed: `cargo bench -p jmri-records --bench mega` reads and edits
+  the files of a railroad as large as Miniatur Wunderland. If a step takes much
+  more work than before, the command fails.
   `cargo bench -p alias-search --bench search` fails when making or searching a
   list of 18,000 entries takes much more work than before.
   `cargo bench -p dispatchrr-inventory --bench item_search` prepares a
