@@ -8,12 +8,15 @@
     reason = "Gungraun's macros make public items without doc comments"
 )]
 
+#[path = "../../../tools/bench-limits/at_most.rs"]
+mod limits;
+
 use gungraun::prelude::*;
-use gungraun::{Callgrind, EventKind};
 use jmri_records::{
     Car, Location, Locomotive, RecordFileError, RollingStockList, RosterEntry, read_cars,
     read_locations, read_locomotives, read_roster,
 };
+use limits::at_most;
 
 const LOCATIONS: &[u8] =
     include_bytes!("../tests/layouts/mega.jmri/operations/OperationsLocationRoster.xml");
@@ -21,17 +24,6 @@ const CARS: &[u8] = include_bytes!("../tests/layouts/mega.jmri/operations/Operat
 const LOCOMOTIVES: &[u8] =
     include_bytes!("../tests/layouts/mega.jmri/operations/OperationsEngineRoster.xml");
 const ROSTER: &[u8] = include_bytes!("../tests/layouts/mega.jmri/roster.xml");
-
-/// Fails a benchmark that runs more instructions than its limit. The limit is
-/// in millions. A new compiler can change the number of instructions a little.
-/// The limits below leave about 25% to spare.
-fn at_most(million_instructions: u64) -> LibraryBenchmarkConfig {
-    let mut callgrind = Callgrind::default();
-    callgrind.hard_limits([(EventKind::Ir, million_instructions * 1_000_000)]);
-    let mut config = LibraryBenchmarkConfig::default();
-    config.tool(callgrind);
-    config
-}
 
 #[library_benchmark(config = at_most(560))]
 fn cars() -> Result<RollingStockList<Car>, RecordFileError> {

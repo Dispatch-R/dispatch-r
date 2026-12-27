@@ -581,20 +581,27 @@ jobs:
 
   # This job reads the saved files of a railroad as large as Miniatur
   # Wunderland. Then it makes a list of 18,000 made-up entries for the
-  # alias-search crate and searches the list. Last, it searches 13,000 cars and
-  # 5,000 locomotives with the search that is made for the Find screen. The job
-  # fails if one of these steps takes too many processor instructions.
+  # alias-search crate and searches the list. Last, it runs the Find screen's
+  # search on 13,000 cars and 5,000 locomotives. The job fails if one of these
+  # steps takes too many processor instructions. On a pull request, the job also
+  # fails if a step takes over 3% more instructions than on main.
   # The limits are in crates/jmri-records/benches/mega.rs,
   # crates/alias-search/benches/search.rs, and
   # crates/dispatchrr-inventory/benches/item_search.rs.
   speed:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # We compare with the code in the first parent of the checked-out
+          # commit.
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -602,12 +609,30 @@ jobs:
       - uses: gungraun/setup-gungraun@c4b0ee72531e780f10f46002e9fbca5d2e31558b # v1.1.4
         with:
           valgrind-strategy: system
-      - name: Read a very large railroad within the limits
-        run: cargo bench -p jmri-records --bench mega --locked
-      - name: Make and search a list of 18,000 entries within the limits
-        run: cargo bench -p alias-search --bench search --locked
-      - name: Search 13,000 cars and 5,000 locomotives within the limits
-        run: cargo bench -p dispatchrr-inventory --bench item_search --locked
+      # If the owner of the repository thinks a change is worth the extra
+      # instructions, the owner adds the label "slower is fine" to the pull
+      # request. To run this job again after that, choose "Re-run jobs" on
+      # GitHub (https://github.com/).
+      - name: Find the commit to compare with
+        id: main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          if gh api "$PULL" --jq '.labels[].name' | grep --quiet --line-regexp 'slower is fine'; then
+            echo "The label \"slower is fine\" is on this pull request."
+            exit 0
+          fi
+          echo "commit=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
+      - name: Run the speed benchmarks
+        env:
+          MAIN: ${{ steps.main.outputs.commit }}
+        run: python3 scripts/run-speed-checks.py $MAIN
+      - name: The speed checks' own tests
+        run: |
+          python3 scripts/tests/test-run-speed-checks.py
+          python3 scripts/tests/test-check-page-size.py
 
   # On a pull request, cargo-mutants breaks only the code that the pull request
   # changed. This job checks that a test fails each time.
@@ -686,10 +711,16 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # We compare with the page built from the first parent of the
+          # checked-out commit.
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -729,6 +760,36 @@ jobs:
             echo "::error::The web page is $size bytes compressed. The limit is 1,000,000 bytes. A larger page would load slowly on a phone."
             exit 1
           fi
+      # If the owner of the repository thinks a change is worth the bigger page,
+      # the owner adds the label "slower is fine" to the pull request. To run
+      # this job again after that, choose "Re-run jobs" on GitHub
+      # (https://github.com/).
+      - name: Find the commit to compare with
+        id: main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          if gh api "$PULL" --jq '.labels[].name' | grep --quiet --line-regexp 'slower is fine'; then
+            echo "The label \"slower is fine\" is on this pull request."
+            exit 0
+          fi
+          echo "commit=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
+      # Both builds use one build folder, to save time. Cargo builds main's code
+      # again because git writes main's files after the first build.
+      - name: Refuse a page that grew by over 3%
+        if: steps.main.outputs.commit != ''
+        env:
+          MAIN: ${{ steps.main.outputs.commit }}
+          TELEMETRY: "false"
+        run: |
+          git worktree add --quiet --detach "$RUNNER_TEMP/main" "$MAIN"
+          mv target/dx "$RUNNER_TEMP/new-dx"
+          (cd "$RUNNER_TEMP/main" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" "$RUNNER_TEMP/dx" bundle --package dispatchrr-web --profile web-page --debug-symbols false --locked)
+          python3 scripts/check-page-size.py target/dx/dispatchrr-web/release/web/public "$RUNNER_TEMP/new-dx/dispatchrr-web/release/web/public"
+          rm -rf target/dx
+          mv "$RUNNER_TEMP/new-dx" target/dx
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-page
