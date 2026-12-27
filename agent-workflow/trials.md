@@ -32,7 +32,7 @@ The list has only trials of the way our agents work. We wrote it on December 27,
 |---|---|---|---|
 | Write a [retro](retros.md) for each pull request | December 25 (we count from December 26) | Failed checks and findings for every 100 pull requests | not known |
 | Write the retro when the pull request opens | December 27 | Merged pull requests without a finished retro | not known |
-| Choose the model from a table | December 27 | The cost of each accepted pull request | not known |
+| [Choose the model](choose-a-model.md) from a table | December 27 | The cost of each accepted pull request | not known |
 
 ## Ideas that we changed or dropped
 
