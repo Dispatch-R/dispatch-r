@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use super::flush::flush_folder_of;
 use super::free_name::{exchange, move_to_free_name};
 use super::{AccessError, LayoutAccess, has_name_windows_trims, if_present, is_inside};
+use crate::mark_file::write_in_place;
 
 pub(crate) const EXTRAS_FOLDER: &str = "dispatch-r";
 
@@ -50,6 +51,22 @@ impl LayoutAccess {
     pub fn write_again(&self, file: &Path, contents: &[u8]) -> Result<(), AccessError> {
         let found = self.find_to_change(file)?.file;
         write_over(&found, contents).map_err(|error| unwritable(file, error))
+    }
+
+    /// Writes a small file that other computers read at any moment. If the file
+    /// is missing, this function makes the file. It does not make a folder.
+    pub(crate) fn write_in_place(&self, file: &Path, contents: &[u8]) -> Result<(), AccessError> {
+        let found = self.find_to_change(file)?.file;
+        write_in_place(&found, contents).map_err(|error| unwritable(file, error))
+    }
+
+    /// Makes the layout's `dispatch-r` folder if the folder is missing.
+    pub(crate) fn make_extras_folder(&self) -> Result<(), AccessError> {
+        let extras = self.extras_folder();
+        // `find_to_change` looks for a file. Nothing makes a file with this
+        // name.
+        let found = self.find_to_change(&extras.join("any file"))?;
+        make_folders(&found.folders).map_err(|error| unwritable(&extras, error))
     }
 
     /// Removes a file. If the file is already gone, this function succeeds.

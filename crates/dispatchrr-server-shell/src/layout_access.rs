@@ -24,6 +24,7 @@ use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::{fmt, fs, io, path};
 
+use crate::mark_file::read_latest;
 use crate::network_share::{NetworkShare, PathTarget};
 
 // Windows gives these errors if it cannot find a server or a share.
@@ -89,6 +90,19 @@ impl LayoutAccess {
     /// Returns an [`AccessError`] if the server shell refuses to open the file
     /// or fails to read it. This function opens only regular files.
     pub fn read(&self, file: &Path) -> Result<Option<Vec<u8>>, AccessError> {
+        self.read_with(file, |found| fs::read(found))
+    }
+
+    /// Reads a small file that another computer may have changed a moment ago.
+    pub(crate) fn read_latest(&self, file: &Path) -> Result<Option<Vec<u8>>, AccessError> {
+        self.read_with(file, read_latest)
+    }
+
+    fn read_with(
+        &self,
+        file: &Path,
+        read: impl Fn(&Path) -> io::Result<Vec<u8>>,
+    ) -> Result<Option<Vec<u8>>, AccessError> {
         let Some(found) = self.find(file)? else {
             return Ok(None);
         };
@@ -105,7 +119,7 @@ impl LayoutAccess {
             ));
         }
 
-        if_present(fs::read(found)).map_err(|error| unreadable(file, error))
+        if_present(read(&found)).map_err(|error| unreadable(file, error))
     }
 
     /// Lists the path of every file and folder directly inside a folder.

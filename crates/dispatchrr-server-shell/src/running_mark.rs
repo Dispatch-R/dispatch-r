@@ -14,16 +14,15 @@
 //! rules.
 
 use std::fs::{File, OpenOptions, TryLockError};
-use std::io::{self, ErrorKind, Write};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{error, fmt, thread};
 
-#[cfg(target_os = "linux")]
-use rustix::fs::{Advice, fadvise};
 use serde::{Deserialize, Serialize};
 
 use crate::data_folder::DataFolderPlace;
+use crate::mark_file::{read_latest, wait, write_in_place};
 
 const FILE_NAME: &str = "running.json";
 const LOCK_NAME: &str = "running.lock";
@@ -213,40 +212,16 @@ impl RunningMark {
     }
 
     fn read(&self) -> Result<Mark, RunningMarkError> {
-        let file = File::open(&self.file)?;
-        #[cfg(target_os = "linux")]
-        drop_cached_copy(&file)?;
-        let text = io::read_to_string(file)?;
-        Ok(serde_json::from_str(&text).map_err(io::Error::from)?)
+        let text = read_latest(&self.file)?;
+        Ok(serde_json::from_slice(&text).map_err(io::Error::from)?)
     }
 
-    // Dispatch-R saves most files under a temporary name and then renames them.
-    // A new mark is written into the same file. If the mark were renamed, a
-    // Linux computer could keep reading its cached copy of the earlier file.
-    // Another program can read the file at any moment. Every mark has the same
-    // length, so the file does not have to be emptied first.
+    // Another program can read the file at any moment. For that reason, every
+    // mark has the same length.
     fn write(&self, mark: &Mark) -> Result<(), RunningMarkError> {
         let text = serde_json::to_vec(mark).map_err(io::Error::from)?;
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(&self.file)?;
-        file.write_all(&text)?;
-        file.set_len(text.len().try_into().map_err(io::Error::other)?)?;
-        Ok(file.sync_all()?)
+        Ok(write_in_place(&self.file, &text)?)
     }
-}
-
-// A program on the file server itself can also change the mark. A Linux
-// computer that uses the share does not find out about that change. Without
-// this call, Linux keeps returning the cached copy.
-//
-// TODO: Find out if Windows and Macs need a call like this one too. Without
-// that call, two programs could use the same data folder.
-#[cfg(target_os = "linux")]
-fn drop_cached_copy(file: &File) -> io::Result<()> {
-    Ok(fadvise(file, 0, None, Advice::DontNeed)?)
 }
 
 // On Windows, other programs cannot read a locked file. For that reason, the
@@ -270,14 +245,6 @@ fn is_no_mark(error: &io::Error) -> bool {
         error.kind(),
         ErrorKind::NotFound | ErrorKind::InvalidData | ErrorKind::UnexpectedEof
     )
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a network share does not always report a change to a file"
-)]
-fn wait(time: Duration) {
-    thread::sleep(time);
 }
 
 impl From<io::Error> for RunningMarkError {
