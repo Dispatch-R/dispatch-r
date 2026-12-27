@@ -88,3 +88,61 @@ impl std::error::Error for OpenError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    use dispatchrr_core::PermanentId;
+
+    use super::OpenError;
+
+    #[test]
+    fn each_message_tells_a_person_what_is_wrong() {
+        let id: PermanentId = "3jzfcijpj2z2a".parse().unwrap();
+
+        for (error, message) in [
+            (OpenError::InUse, "another program uses the database"),
+            (
+                OpenError::NewerProgram,
+                "a newer Dispatch-R wrote the database",
+            ),
+            (
+                OpenError::OtherLayout(id),
+                "the database belongs to the layout 3jzfcijpj2z2a",
+            ),
+            (OpenError::NoLayout, "the database has no layout in it"),
+            (OpenError::ReadOnly, "the database is write-protected"),
+            (
+                OpenError::NoWriteAheadLog("delete".to_owned()),
+                "SQLite cannot use a write-ahead log in this folder; it uses the mode delete",
+            ),
+        ] {
+            assert_eq!(error.to_string(), message);
+            assert!(error.source().is_none(), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn a_message_ends_with_the_reason_from_the_other_crate() {
+        let not_an_id = "yard".parse::<PermanentId>().unwrap_err();
+
+        for (error, start) in [
+            (
+                OpenError::Database(rusqlite::Error::InvalidQuery),
+                "SQLite cannot use the database: ",
+            ),
+            (
+                OpenError::Tables(rusqlite_migration::Error::InvalidUserVersion),
+                "the tables cannot be brought up to date: ",
+            ),
+            (
+                OpenError::LayoutId(not_an_id),
+                "the ID of the layout cannot be read: ",
+            ),
+        ] {
+            let reason = error.source().unwrap().to_string();
+            assert_eq!(error.to_string(), format!("{start}{reason}"));
+        }
+    }
+}
