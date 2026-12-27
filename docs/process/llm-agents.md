@@ -42,9 +42,13 @@ tools/requirements-dev.txt` and `pre-commit install`. Install
 `git config dispatchr.agent true` in your clone too, whichever LLM tool you run
 on. That setting switches on the hooks that are only for agents.
 `docs/process/checks.md` lists the checks they run. Copy the local notes file
-into your clone, because git does not track that file. One of the hooks deletes
-old backups, even when they hold files that git never tracked. Another hook is
-the review gate. In [Claude Code](https://claude.com/product/claude-code), the
+into your clone, because git does not track that file. Ask the person who started
+you if they keep a private list of words. If they do, copy the list too. If they
+answer that they keep no list, run `git config dispatchr.noPrivateTerms true`.
+Never run that command only because you cannot find the list. If the clone has
+neither the list nor this setting, a hook refuses every commit. One of the hooks
+deletes old backups, even when they hold files that git never tracked. Another
+hook is the review gate. In [Claude Code](https://claude.com/product/claude-code), the
 gate switches itself on. It records verdicts only from Claude Code's reviewer
 subagents. If you work in a Claude project in the cloud, the reviewer has to
 record the verdict by running a command. The brief gives that command. If a
