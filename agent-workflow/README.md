@@ -15,6 +15,7 @@ that you need is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 | Your question | Page |
 |---|---|
 | How do we learn from each pull request? | [Retros](retros.md) |
+| Which experiments helped? | [Trials](trials.md) |
 | Which rules does an agent follow in this repository? | [Rules for LLM coding agents](../docs/process/llm-agents.md) |
 | How is the work of an agent reviewed? | [Reviews](../docs/process/review.md) |
 | Which programs check the work? | [Checks](../docs/process/checks.md) |
