@@ -805,12 +805,19 @@ The inventory and shop requirements, INV-1 onward, are in
   the contents of any other private working note. When a committed file mentions
   unfinished work, it uses plain English to describe the goal, and it never
   gives a phase number. A person who forks the project can then pick the work
-  up. Reviewers check this, and an automatic check helps.
+  up. Reviewers check this, and an automatic check helps. The folder
+  `agent-workflow/` describes how LLM agents work on this project, and it is an
+  exception to this requirement. A page there may mention plans, handoffs,
+  sessions, and the names of models. A page there may also give totals from
+  private notes. Each total has a date, and the page points out that a reader
+  cannot check the total.
 - **PROJ-8. Written for people.** Everything committed assumes that every LLM
   disappeared tomorrow and people had to carry the work on.
 - **PROJ-10. Say what is done, not what is not.** The documents describe what
-  the project does. They record what it is not doing only where a reader
-  would otherwise be left wondering why.
+  the project does. They record what it is not doing only where a reader would
+  otherwise be left wondering why. The folder `agent-workflow/` is an exception.
+  The pages there also describe trials that did not work, so that nobody has to
+  repeat them.
 - **PROJ-11.** The project has a comment policy. Comments are as detailed as the
   code needs and no more, so the project does not fill up with comments
   that nobody needs. As much of the policy as a program can judge is checked

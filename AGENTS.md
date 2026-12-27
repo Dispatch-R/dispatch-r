@@ -84,3 +84,4 @@ else](docs/process/llm-agents.md#the-project-and-the-person-you-are-working-for)
 | Update the [Tangled](https://tangled.org/) mirror, or push while GitHub is down | [The mirror](docs/process/llm-agents.md#the-mirror) |
 | Record a new direction from the owner | [When the project's direction changes](docs/process/llm-agents.md#when-the-projects-direction-changes) |
 | Write about LLMs | [AI_POLICY.md](AI_POLICY.md) |
+| Copy our methods to another project, or change a method that `agent-workflow/` describes | [agent-workflow/](agent-workflow/README.md) |
