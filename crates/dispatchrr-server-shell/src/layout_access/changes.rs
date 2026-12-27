@@ -19,6 +19,11 @@ use super::{AccessError, LayoutAccess, has_name_windows_trims, if_present, is_in
 const EXTRAS_FOLDER: &str = "dispatch-r";
 
 impl LayoutAccess {
+    /// Returns the path of the layout's `dispatch-r` folder.
+    pub fn extras_folder(&self) -> PathBuf {
+        self.layout_folder.join(EXTRAS_FOLDER)
+    }
+
     /// Writes a new file and flushes it to the disk. If a folder between the
     /// layout's folder and the file is missing, this function makes that folder
     /// first.
@@ -72,7 +77,8 @@ impl LayoutAccess {
     }
 
     /// Gives a file a new name. If another file already has the new name,
-    /// neither file changes.
+    /// neither file changes. If the new name is in a missing folder, this
+    /// function makes that folder first.
     ///
     /// # Errors
     ///
@@ -82,7 +88,7 @@ impl LayoutAccess {
     /// the old name and the new name.
     pub fn rename(&self, file: &Path, free_name: &Path) -> Result<(), AccessError> {
         let from = self.find_to_change(file)?.file;
-        let to = self.find_to_change(free_name)?.file;
+        let to = self.find_to_change(free_name)?;
         rename_and_flush(&from, &to).map_err(|error| unwritable(file, error))
     }
 
@@ -104,7 +110,7 @@ impl LayoutAccess {
     // link in `dispatch-r`. If this function finds a link there, it refuses the
     // link. The link could lead to one of the home program's files.
     fn find_to_change(&self, file: &Path) -> Result<FileToChange, AccessError> {
-        let extras = self.layout_folder.join(EXTRAS_FOLDER);
+        let extras = self.extras_folder();
 
         let Ok(inside) = file.strip_prefix(&extras) else {
             return Err(AccessError::NotOurs(file.to_owned()));
@@ -176,8 +182,8 @@ fn refuse_link(asked: &Path, path: &Path) -> Result<(), AccessError> {
     Ok(())
 }
 
-fn write_and_flush(found: &FileToChange, contents: &[u8]) -> io::Result<()> {
-    for folder in &found.folders {
+fn make_folders(folders: &[PathBuf]) -> io::Result<()> {
+    for folder in folders {
         let made = fs::create_dir(folder);
 
         if made.is_err() && !folder.is_dir() {
@@ -189,6 +195,11 @@ fn write_and_flush(found: &FileToChange, contents: &[u8]) -> io::Result<()> {
         flush_folder_of(folder)?;
     }
 
+    Ok(())
+}
+
+fn write_and_flush(found: &FileToChange, contents: &[u8]) -> io::Result<()> {
+    make_folders(&found.folders)?;
     let mut new_file = File::create_new(&found.file)?;
     new_file.write_all(contents)?;
     new_file.sync_all()?;
@@ -220,7 +231,9 @@ fn write_over(file: &Path, contents: &[u8]) -> io::Result<()> {
     opened.sync_all()
 }
 
-fn rename_and_flush(from: &Path, to: &Path) -> io::Result<()> {
+fn rename_and_flush(from: &Path, to: &FileToChange) -> io::Result<()> {
+    make_folders(&to.folders)?;
+    let to = &to.file;
     move_to_free_name(from, to)?;
     // Flush the folder with the new name first. If the power fails before the
     // other folder is flushed, the file still has at least one name.

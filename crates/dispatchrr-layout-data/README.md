@@ -31,6 +31,10 @@ To Corrupt An SQLite Database File](https://sqlite.org/howtocorrupt.html)).
 the new facts, and the save mark. If the step fails, nothing of the request is
 saved.
 
+`LayoutDatabase::copy_into` copies the whole database into one file and gives
+the copy a number. A newer copy always gets a higher number. The caller can
+write the copy into the layout's folder.
+
 TODO: Use this crate in the server. The server needs this crate to save a
 change.
 
@@ -38,9 +42,9 @@ TODO: Save the file list of each save. If the power fails during a save,
 Dispatch-R needs the list to finish the save. See section 2 of record 0007 for
 the contents of the list.
 
-TODO: Copy the database into the layout's folder. Without the copy, a layout
-that moves to another computer leaves its history and facts behind. See section
-7 of record 0007 for the rules.
+TODO: Read a copy from the layout's folder. If a layout moves to another
+computer, Dispatch-R on that computer needs the history and facts from the copy.
+See section 7 of record 0007 for the rules.
 
 TODO: Save the state of the layout. A layout can be handed over to another
 program, checked out to another computer, or read-only. Dispatch-R must still

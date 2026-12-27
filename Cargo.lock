@@ -1382,6 +1382,7 @@ dependencies = [
  "axum-server",
  "bytes",
  "dispatchrr-core",
+ "dispatchrr-layout-data",
  "dispatchrr-layout-save",
  "getrandom 0.4.4",
  "headers",

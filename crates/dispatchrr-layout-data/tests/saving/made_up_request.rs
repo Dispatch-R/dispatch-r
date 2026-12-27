@@ -1,0 +1,55 @@
+//! Makes the database of a made-up layout and requests that change the layout.
+//! The IDs and the type of the change come from the example in section 2 of
+//! `docs/architecture/0012-the-public-interface.md`.
+
+use std::collections::BTreeMap;
+use std::error::Error;
+
+use dispatchrr_core::RequestStamp;
+use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedChange, SavedRequest};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use time::macros::datetime;
+
+pub type TestResult = Result<(), Box<dyn Error>>;
+
+pub const LAYOUT: &str = "3lzy4tq2wsk2b";
+pub const CAR: &str = "3m2vhd6pcfs2e";
+pub const FIRST: &str = "3mbq2x5kz7c2a";
+pub const SECOND: &str = "3mbq2x5kz7c2b";
+
+pub fn database(folder: &TempDir) -> Result<LayoutDatabase, Box<dyn Error>> {
+    let file = folder.path().join("layout.sqlite3");
+    Ok(LayoutDatabase::create(&file, LAYOUT.parse()?)?)
+}
+
+pub fn person(id: &str) -> Result<RequestSender, Box<dyn Error>> {
+    Ok(RequestSender::Person(id.parse()?))
+}
+
+pub fn stamp(id: &str, place: &str) -> Result<RequestStamp, Box<dyn Error>> {
+    let request = json!({ "id": id, "changes": [{ "now": { "place": place } }] });
+    Ok(RequestStamp::of(&request)?)
+}
+
+pub fn move_car(id: &str, place: &str, mark: u8) -> Result<SavedRequest, Box<dyn Error>> {
+    let place_name = String::from("place");
+    Ok(SavedRequest {
+        stamp: stamp(id, place)?,
+        sender: person("3m2vhb7w5jq2e")?,
+        saved_at: datetime!(2026-12-24 12:30 -6),
+        save_mark: SaveMark([mark; 16]),
+        changes: vec![SavedChange {
+            type_name: "equipment/change_item".to_owned(),
+            record: CAR.parse()?,
+            was: Some(json!({ "place": "3m2vhcx4n7k2e", "shop_track": null })),
+            now: Some(json!({ "place": place })),
+            is_waiting: true,
+        }],
+        facts: BTreeMap::from([(CAR.parse()?, BTreeMap::from([(place_name, json!(place))]))]),
+    })
+}
+
+pub fn place_of_car(database: &LayoutDatabase) -> Result<Option<Value>, Box<dyn Error>> {
+    Ok(database.facts(CAR.parse()?)?.remove("place"))
+}

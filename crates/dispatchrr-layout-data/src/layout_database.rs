@@ -8,9 +8,12 @@ use rusqlite_migration::{M, Migrations};
 
 use crate::OpenError;
 
+mod copy;
 mod requests;
 #[cfg(test)]
 mod tests;
+
+pub use copy::CopyError;
 
 // Each migration changes the tables of an older database to the tables of a
 // newer Dispatch-R. Never change a migration after a release. People have
@@ -23,7 +26,9 @@ mod tests;
 const MIGRATIONS: &[M<'static>] = &[M::up(
     "CREATE TABLE layout (
         only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
-        id TEXT NOT NULL
+        id TEXT NOT NULL,
+        -- The program reads the number as a `u32`.
+        copy_number INTEGER NOT NULL DEFAULT 0 CHECK (copy_number <= 4294967295)
     ) STRICT;
 
     -- The number gives the order of the saves in this database. The number is
@@ -64,9 +69,9 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
 // database there. Some shares do not pass this lock on to other computers. See
 // this crate's README for what the caller does about it.
 #[cfg(unix)]
-const SYSTEM: &str = "unix-excl";
+const FILE_LOCK: &str = "unix-excl";
 #[cfg(windows)]
-const SYSTEM: &str = "win32";
+const FILE_LOCK: &str = "win32";
 
 /// The open database of one layout. While it is open, SQLite keeps every other
 /// program on this computer out of the file.
@@ -123,7 +128,7 @@ impl LayoutDatabase {
 // The write protection is checked before SQLite reads the file. Otherwise,
 // SQLite can leave other write-protected files beside the database.
 fn connect(file: &Path, flags: OpenFlags) -> Result<Connection, OpenError> {
-    let connection = Connection::open_with_flags_and_vfs(file, flags, SYSTEM)?;
+    let connection = Connection::open_with_flags_and_vfs(file, flags, FILE_LOCK)?;
     // SQLite takes the lock at the first read, and keeps it until the file is
     // closed.
     connection.pragma_update(None, "locking_mode", "EXCLUSIVE")?;

@@ -16,6 +16,7 @@ axum = { version = "0.8.9", default-features = false, features = ["tokio"] }
 axum-server = "0.9.2"
 bytes = "1"
 dispatchrr-core = { path = "../dispatchrr-core" }
+dispatchrr-layout-data = { path = "../dispatchrr-layout-data" }
 dispatchrr-layout-save = { path = "../dispatchrr-layout-save" }
 getrandom = { version = "0.4", features = ["std"] }
 headers = "0.4"
