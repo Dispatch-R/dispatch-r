@@ -1,0 +1,60 @@
+name: Risk of a pull request
+
+# When someone opens or updates a pull request, or edits its description, this
+# workflow puts a short text at the top of the description. The text shows how
+# risky the change is and what it edits. See scripts/describe-risk.py for how
+# the risk level is picked. You can merge a pull request before this workflow
+# finishes.
+#
+# GitHub (https://github.com/) does not let this workflow edit a pull request
+# from a fork or from Dependabot
+# (https://docs.github.com/code-security/dependabot). For those pull requests,
+# the workflow writes the text only on the summary page of its run. If this
+# workflow edits a description, GitHub does not start the workflow again.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  describe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+    steps:
+      # The checkout is a merge of the pull request into its base branch. HEAD^1
+      # is the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r tools/requirements-dev.txt
+      - name: Describe the change
+        run: python3 scripts/describe-risk.py HEAD^1 >> "$GITHUB_STEP_SUMMARY"
+      # Someone may have edited the description after this run started, so this
+      # step reads the current one. If someone pushed another commit in the
+      # meantime, the step changes nothing, because a newer run writes the text.
+      - name: Put the text at the top of the description
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" > pull-request.json
+          if [ "$(jq -r .head.sha pull-request.json)" != "$CHECKED" ]; then
+              echo "A newer commit was pushed. The run for that commit writes the text."
+              exit 0
+          fi
+          jq -r '.body // ""' pull-request.json > old.md
+          python3 scripts/describe-risk.py HEAD^1 --description old.md > new.md
+          if ! diff --strip-trailing-cr --ignore-blank-lines old.md new.md; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --silent -F body=@new.md
+          fi
