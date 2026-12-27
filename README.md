@@ -20,8 +20,8 @@ opening its web page.
 ## Building
 
 Building requires a recent stable Rust, installed via
-[rustup](https://rustup.rs/). `rust-toolchain.toml` picks the toolchain
-(the current stable) and its components.
+[rustup](https://rustup.rs/). `rust-toolchain.toml` names the version
+of Rust and its components, and rustup installs them.
 
 ```sh
 cargo build --workspace

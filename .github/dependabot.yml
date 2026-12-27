@@ -6,6 +6,7 @@
 # - the hooks in .pre-commit-config.yaml
 # - the packages in the requirements files under tools/
 # - the packages in tools/screen-check/lint/package.json
+# - the version of Rust (https://www.rust-lang.org/) in rust-toolchain.toml
 #
 # Dependabot waits until a release is a week old. Some bad releases are
 # withdrawn in their first week, and the wait keeps them out.
@@ -65,6 +66,13 @@ updates:
       # crates can be updated together.
       - dependency-name: syn
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: rust-toolchain
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: pre-commit
     directory: /
