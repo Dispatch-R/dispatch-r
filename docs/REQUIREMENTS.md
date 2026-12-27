@@ -192,8 +192,8 @@ The screens' requirements, UI-1 onward, are in
   stop (section 17).
 - **ACC-7.** Worth having, if it works out: a way for the assistant interface
   ([MCP](https://modelcontextprotocol.io/)) to authorize API tokens, so that
-  an AI agent can set up other connections by itself, such as connecting
-  Dispatch-R to Home Assistant with no one stepping in.
+  an AI agent can set up other connections by itself. For example, the agent can
+  connect Dispatch-R to Home Assistant, and no person has to help.
 - **ACC-8.** The [WiThrottle](https://withrottle.com/) server can run from
   startup when wanted, as JMRI's can.
 - **ACC-9.** A password can be typed on the local network, not only over

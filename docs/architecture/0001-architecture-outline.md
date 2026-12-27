@@ -277,22 +277,23 @@ section 7, for the one way to lose a change that waits.
   stops working unnoticed.
 - **What a module does by itself is part of the program.** Signal logic setting
   a signal, a route being locked, lights following the clock: each is a module
-  answering something it has observed, with nobody asking. Switching such a
-  module on is a request like any other. It needs every permission the module
-  declares that its own actions use, and the install records who made it. After
-  that those actions do not hang on that person's permissions, so signals do not
-  stop being set because a member has left or a role has changed. They are
-  limited to what the module declared, they are recorded under the module's name
-  like any other change, and they end when the module is switched off. They
-  never include moving a train or switching track power on. Anything that does
-  either runs as an automation, with someone's permissions behind it. A plugin
-  is a module in this as in everything else. A plugin runs for the whole
-  install. Once switched on, it is part of the program until someone switches it
-  off. The office always lists every module and plugin that is on. The list
-  shows who switched on each module or plugin, and every action the module or
-  plugin has declared. The actions a module takes by itself are interlocked like
-  any other change, so none throws a switch under a train (0004, section 11);
-  see [0010](0010-train-safety.md), section 5, for which of them may touch the
+  that answers something it has observed. The module does this without a
+  request from a person. Switching such a module on is a request like any
+  other. It needs every permission the module declares that its own actions
+  use, and the install records who made it. After that those actions do not
+  hang on that person's permissions, so signals do not stop being set because a
+  member has left or a role has changed. They are limited to what the module
+  declared, they are recorded under the module's name like any other change,
+  and they end when the module is switched off. They never include moving a
+  train or switching track power on. Anything that does either runs as an
+  automation, with someone's permissions behind it. A plugin is a module in
+  this as in everything else. A plugin runs for the whole install. Once
+  switched on, it is part of the program until someone switches it off. The
+  office always lists every module and plugin that is on. The list shows who
+  switched on each module or plugin, and every action the module or plugin has
+  declared. The actions a module takes by itself are interlocked like any other
+  change, so none throws a switch under a train (0004, section 11); see
+  [0010](0010-train-safety.md), section 5, for which of them may touch the
   track.
 - **An automation's or a script's permissions are kept with the install, not in
   the layout's folder,** beside a fingerprint of what it contained when they
@@ -508,19 +509,20 @@ other way it is the opposite.
   not empty when the program comes back, and the time limit below has not
   passed, the program stops the trains on the list before doing anything else.
   Nobody has to clear that stop. With an empty list it does nothing. Without the
-  list, a crash would leave a train running with nobody holding it and a fresh
-  server with no record of it. This only helps if the program comes back. It
-  does not replace a stop that works without Dispatch-R (a button on the command
-  station, a handheld throttle, the power switch), which every layout should
-  have within reach. The stopping is done as each hardware connection comes up,
-  before that connection accepts any request. A mark that an emergency stop is
-  standing is kept beside the list. The mark does not count as a train being
-  driven, and it keeps programs from driving after a restart until someone
-  clears the stop. If a program loses its train, Dispatch-R stops that train and
-  the trains that could reach it ([0010](0010-train-safety.md), section 3). A
-  mark for that stop is kept beside the list too. The trains that programs have
-  to wait for, because a person stopped them, are kept there too and do not
-  count as being driven ([0010](0010-train-safety.md), section 3).
+  list, a crash would leave a train running with no person in control of it, and
+  the server that starts next would have no record of the train. This only
+  helps if the program comes back. It does not replace a stop that works
+  without Dispatch-R (a button on the command station, a handheld throttle, the
+  power switch), which every layout should have within reach. The stopping is
+  done as each hardware connection comes up, before that connection accepts any
+  request. A mark that an emergency stop is standing is kept beside the list.
+  The mark does not count as a train being driven, and it keeps programs from
+  driving after a restart until someone clears the stop. If a program loses its
+  train, Dispatch-R stops that train and the trains that could reach it
+  ([0010](0010-train-safety.md), section 3). A mark for that stop is kept
+  beside the list too. The trains that programs have to wait for, because a
+  person stopped them, are kept there too and do not count as being driven
+  ([0010](0010-train-safety.md), section 3).
 - **If Dispatch-R cannot read one of these notes after a restart, it goes on
   without that note.** The mark for an emergency stop is the one exception. If
   Dispatch-R cannot read that mark, the emergency stop still stands. The notes

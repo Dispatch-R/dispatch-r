@@ -634,11 +634,21 @@ one of them:
 - `JMRI may be saving the file now. Or someone may have reset Operations.`
 - `Returns the cars and then the locomotives. The ones with only a DCC record come last.`
 - `If a page feels slow, a person needs to know which function takes the time.`
+- `Copies a layout's database into the layout's folder without anyone asking.`
+- `The copies are made on a separate thread, because a network drive can take a long time to answer.`
 - `The role of an item comes from the smallest place around it that has a role.`
 - `The check then reported the setting as lost, on a page that works.`
 - `Test a setting that was already chosen by leaving it first`
 - `A click on a choice that is already picked changes nothing, and a page has no reason to save anything.`
 - `If every item has a label, the screen hides the button. But if the button is on, or if a person has clicked it, the screen still shows it.`
+
+If a sentence is about work that a program does, ask three more questions. If
+the program starts the work by itself, can you tell when the program starts it?
+If the sentence does not name who does the work, can you still tell which part
+of the program does the work? If the sentence gives a reason to prevent a problem,
+does the reason name the problem? If an answer is no, mark the sentence. A
+sentence such as `Returns the cars` or `Lists every found problem` passes,
+because a caller starts the work, and the item that the comment is on does the work.
 
 Before you suggest a sentence, check it against both lists above.
 

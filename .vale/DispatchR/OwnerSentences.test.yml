@@ -300,3 +300,117 @@
     The page loads. Or is the train at St. Louis still running?
   want: |
     1:17:DispatchR.OpensWithOr:The sentence that opens with 'Or is the train' finishes the thought of the sentence before it. Join the two sentences with a comma and 'or'. You can also rewrite the second sentence so that it makes sense by itself.
+- name: the two sentences about database copies that the owner sent back
+  format: md
+  input: |
+    Copies a layout's database into the layout's folder without anyone asking.
+
+    The train left.
+
+    The copies are made on a separate thread, because a network drive can take a
+    long time to answer.
+  want: |
+    1:53:DispatchR.NobodyActing:'without anyone asking' names what no person does. Write what the program does and when, as in 'the server copies the file after each change'.
+    5:12:DispatchR.UnnamedWorker:'are made on a separate thread' leaves out the part of the program that does the work. Name it, as in 'the server makes the copies on a separate thread'.
+- name: new versions of the sentences about database copies
+  format: md
+  input: |
+    After each change, the server copies the layout's database into the layout's
+    folder.
+
+    The copier makes the copies on a separate thread. A network drive can answer
+    slowly, and the server must not wait for it.
+  want: ""
+- name: sentences that the rule about nobody acting lets through
+  format: md
+  input: |
+    A layout can run without anyone at the screen.
+
+    We cannot start without something to read, such as a roster.
+
+    The yard stays quiet with nobody there.
+  want: ""
+- name: other ways to write that nobody acts
+  format: md
+  input: |
+    The file changes with nobody asking.
+
+    The page reloads without someone even clicking.
+  want: |
+    1:18:DispatchR.NobodyActing:'with nobody asking' names what no person does. Write what the program does and when, as in 'the server copies the file after each change'.
+    3:18:DispatchR.NobodyActing:'without someone even clicking' names what no person does. Write what the program does and when, as in 'the server copies the file after each change'.
+- name: a sentence that names the worker after the thread, or with "by"
+  format: md
+  input: |
+    The copies are made on a separate thread the server starts.
+
+    The copies are made on a thread that the server starts.
+
+    The copies are made on a separate thread by the server.
+  want: ""
+- name: words after nobody that end in ing and are not actions
+  format: md
+  input: |
+    The server was left alone with nobody during the night.
+
+    A mockup with no one thing to try is not finished.
+
+    Nobody watching the screen, the server copies the file.
+  want: ""
+- name: sentences where somebody does act, or a rule forbids the lack of one
+  format: md
+  input: |
+    The server saves the file with someone watching the screen.
+
+    A train can run with someone driving it.
+
+    A decoder is never written without someone asking for it.
+
+    You may not run a train without somebody watching.
+  want: ""
+- name: work made in another program, or done as part of a process
+  format: md
+  input: |
+    A roster file is made in a program such as PanelPro.
+
+    A little waste is made in the process.
+  want: ""
+- name: a later "by" does not name the part that does the work
+  format: md
+  input: |
+    The copies are made on a separate thread, one by one.
+  want: |
+    1:12:DispatchR.UnnamedWorker:'are made on a separate thread' leaves out the part of the program that does the work. Name it, as in 'the server makes the copies on a separate thread'.
+- name: a "not" in another part of the sentence does not excuse the phrase
+  format: md
+  input: |
+    The server does not wait, and it copies the file without anyone asking.
+  want: |
+    1:50:DispatchR.NobodyActing:'without anyone asking' names what no person does. Write what the program does and when, as in 'the server copies the file after each change'.
+- name: a rule that forbids the lack of a person, in other words
+  format: md
+  input: |
+    The server cannot delete a file without someone asking.
+
+    The server doesn't delete a file without someone asking.
+
+    No file is deleted without someone asking.
+
+    The train left.
+  want: ""
+- name: other verbs for work on a thread
+  format: md
+  input: |
+    The database is copied on a separate thread.
+
+    The copies are being made on another thread.
+  want: |
+    1:14:DispatchR.UnnamedWorker:'is copied on a separate thread' leaves out the part of the program that does the work. Name it, as in 'the server makes the copies on a separate thread'.
+    3:12:DispatchR.UnnamedWorker:'are being made on another thread' leaves out the part of the program that does the work. Name it, as in 'the server makes the copies on a separate thread'.
+- name: a thread that a part of the program started, and a design based on threads
+  format: md
+  input: |
+    The copies are made on a thread that the server started.
+
+    The design is based on a thread for each request.
+  want: ""

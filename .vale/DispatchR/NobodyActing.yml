@@ -1,0 +1,20 @@
+# A phrase may name what no person does, in place of what the program does. An
+# example is "The server copies the file without anyone asking." To fix the
+# example, write what the program does and when: "The server copies the file
+# after each change."
+#
+# The rule reports "without anyone", "with nobody", or a phrase like them, if a
+# word that ends in "ing" comes next. Words such as "something" and "during" end
+# in "ing" but name no action, so the rule skips them. "A layout can run without
+# anyone at the screen" passes.
+#
+# "With someone watching" passes, because somebody does act. A phrase passes if
+# a word such as "not", "never", or "cannot" comes before it with no comma in
+# between. An example is "A file is never deleted without someone asking."
+extends: existence
+message: "'%s' names what no person does. Write what the program does and when, as in 'the server copies the file after each change'."
+level: error
+ignorecase: true
+nonword: true
+tokens:
+  - '(?<!(?:\b(?:not|never|cannot|no|refuses?\s+to)\b|n[''’]t\b)[^.!?,;:]{0,80})\b(?:without\s+(?:anyone|anybody|someone|somebody)|with\s+(?:nobody|no\s+one))\s+(?:(?:else|even|ever)\s+)?(?!(?:anything|everything|nothing|something|thing|during)\b)\w{2,}ing\b'
