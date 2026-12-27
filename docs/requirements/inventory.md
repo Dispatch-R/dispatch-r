@@ -318,9 +318,9 @@ this file" there covers this file too.
   box carrying it starts with the maker and catalog number filled in.
 - **INV-34.** An optional module takes locations from tag readers: an RFID or
   NFC tag on a car, read as it passes a reader on the layout or sits on a
-  shelf, updates where the car is without anyone typing it. It only reads tags
-  whoever owns the model has chosen to fit. Dispatch-R never asks anyone to
-  fit one, or to change a model in any other way.
+  shelf, updates where the car is. No person has to type the new place. It only
+  reads tags whoever owns the model has chosen to fit. Dispatch-R never asks
+  anyone to fit one, or to change a model in any other way.
 - **INV-35.** An insurance report lists the collection with what each piece
   cost and is worth, its condition, and photos, in a form a person can hand to
   an insurer.

@@ -1,0 +1,22 @@
+# If a sentence leaves out which part of a program does some work, this rule may
+# catch the sentence. An example is "The copies are made on a separate thread."
+# To fix the example, name the part of the program that does the work: "The
+# server makes the copies on a separate thread."
+#
+# If "by" comes right after the thread, the sentence has named the part of the
+# program, and the rule lets the sentence through. Words such as "the server
+# starts" after the thread do the same.
+#
+# The rule looks for "is", "are", "was", or "were", then one of these words:
+# "made", "done", "run", "copied", "written", "read", "saved", "loaded", or
+# "sent". A thread has to come next, or a separate, second, or background task
+# or process. The rule lets every other sentence through. For example, it misses
+# "The copies are made at night." A reviewer has to look for such sentences.
+extends: existence
+message: "'%s' leaves out the part of the program that does the work. Name it, as in 'the server makes the copies on a separate thread'."
+level: error
+ignorecase: true
+nonword: true
+scope: sentence
+tokens:
+  - '\b(?:is|are|was|were)\s+(?:being\s+)?(?:made|done|run|copied|written|read|saved|loaded|sent)\s+(?:on|in)\s+(?:a|an|its|the|another)\s+(?:(?:(?!by\b)[\w-]+\s+)?thread(?!-)|(?:separate|second|background)\s+(?:task|process))\b(?!\s+by\s)(?!\s+(?:that\s+)?(?:a|an|the|its)\s+[\w-]+\s+\w+(?:s|ed)\b)'

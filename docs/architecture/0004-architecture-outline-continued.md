@@ -150,8 +150,8 @@ assistants connect.
   stops working when someone revokes the token or when the token runs out.
 - **A token may be allowed to make other tokens.** If someone gives an assistant
   the permission "Make API tokens", the assistant can set up another connection
-  by itself. It can join Dispatch-R to Home Assistant, for one, with nobody
-  copying a key by hand. These limits apply:
+  by itself. For example, it can join Dispatch-R to Home Assistant. Then no
+  person has to copy a key by hand. These limits apply:
   - it can pass on only permissions it holds itself, never more;
   - a token it makes can be used in no more places than it can, and lasts no
     longer. A token that works only on the local network can never make one
@@ -200,8 +200,8 @@ as its protocol allows, and it turns what it receives into requests for the
 permission check. It has no abilities of its own.
 
 **An adapter can start with the program.** For example, the WiThrottle
-server can be set to start by itself whenever Dispatch-R starts. Throttle apps
-then find the server without anyone opening a screen.
+server can be set to start by itself whenever Dispatch-R starts. No person has
+to open a screen before throttle apps can find the server.
 [JMRI](https://www.jmri.org/) has a similar setting. In JMRI, a person can add
 the WiThrottle server to the list of things that run at startup.
 
@@ -590,8 +590,8 @@ detail:
   has no comments.
 - **What starts with the program is a setting.** Any module can be set to
   start by itself, which is how the WiThrottle server and the hardware
-  connections come up without anyone opening a screen. Dispatch-R itself can
-  be set to start when the computer does.
+  connections come up. The connections need no
+  open screen. Dispatch-R itself can be set to start when the computer does.
 - **One server runs one layout.** A second layout on the same computer is a
   second copy of the program with its own two folders. The railroads one layout
   models share its server. One server for each layout keeps sign-ins, entry

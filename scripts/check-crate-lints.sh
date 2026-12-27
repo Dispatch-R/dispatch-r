@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks that the workspace still forbids `unsafe`, and that every crate takes
 # its lint settings from the workspace. If a crate did not take them, it could
-# break the rule against `unsafe` without anyone noticing. The script also
+# break the rule against `unsafe`, and nobody would notice. The script also
 # checks that every crate takes its shared settings from the workspace. Those
 # are the settings under [workspace.package], such as the license. Each crate
 # also has to give a `rust-version` of its own.
