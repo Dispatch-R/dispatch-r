@@ -84,6 +84,23 @@ impl LayoutDatabase {
             .optional()
     }
 
+    /// Returns the changes of a saved request in the order of the request. To
+    /// undo the request, the caller starts with the last change. If no saved
+    /// request has the ID, the list is empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `SQLite` cannot read the database.
+    pub fn changes_of(&self, request: PermanentId) -> rusqlite::Result<Vec<SavedChange>> {
+        self.connection
+            .prepare(
+                "SELECT type, record, was, now, is_waiting
+                 FROM change WHERE request = ?1 ORDER BY position",
+            )?
+            .query_map([request.to_string()], read_change)?
+            .collect()
+    }
+
     /// Returns every change that the home program's files do not have yet. The
     /// oldest change comes first. After a join, the changes from the other
     /// install come last.
@@ -107,7 +124,13 @@ impl LayoutDatabase {
                  WHERE is_waiting
                  ORDER BY number, request, position",
             )?
-            .query_map([], read_change)?
+            .query_map([], |row| {
+                Ok(WaitingChange {
+                    request: read_id(row, "request")?,
+                    position: row.get("position")?,
+                    change: read_change(row)?,
+                })
+            })?
             .collect()
     }
 }
@@ -196,17 +219,13 @@ fn save_request(transaction: &Transaction<'_>, request: &SavedRequest) -> rusqli
     Ok(())
 }
 
-fn read_change(row: &Row<'_>) -> rusqlite::Result<WaitingChange> {
-    Ok(WaitingChange {
-        request: read_id(row, "request")?,
-        position: row.get("position")?,
-        change: SavedChange {
-            type_name: row.get("type")?,
-            record: read_id(row, "record")?,
-            was: row.get("was")?,
-            now: row.get("now")?,
-            is_waiting: row.get("is_waiting")?,
-        },
+fn read_change(row: &Row<'_>) -> rusqlite::Result<SavedChange> {
+    Ok(SavedChange {
+        type_name: row.get("type")?,
+        record: read_id(row, "record")?,
+        was: row.get("was")?,
+        now: row.get("now")?,
+        is_waiting: row.get("is_waiting")?,
     })
 }
 

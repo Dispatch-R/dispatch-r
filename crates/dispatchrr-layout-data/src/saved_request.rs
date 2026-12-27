@@ -74,6 +74,44 @@ pub struct SavedChange {
     pub is_waiting: bool,
 }
 
+impl SavedChange {
+    /// Returns the values for a new request that undoes this change. Returns
+    /// `None` if the log does not have both the old and the new values. The
+    /// caller refuses to undo a value that was written to a decoder.
+    ///
+    /// TODO: undo the changes that have only old or only new values. A person
+    /// can add or delete a car by mistake too. Undoing an addition deletes the
+    /// car. Undoing a deletion brings the car back from the trash.
+    #[must_use]
+    pub fn undo(&self) -> Option<UndoValues> {
+        let was = self.was.as_ref()?.as_object()?;
+        let now = self.now.as_ref()?.as_object()?;
+
+        if !now.keys().all(|name| was.contains_key(name)) {
+            return None;
+        }
+
+        // Some old values stayed the same. The new request still needs them. To
+        // take a car off a shop track, a request also gives the car's place.
+        let mut current = was.clone();
+        current.extend(now.clone());
+        Some(UndoValues {
+            was: current.into(),
+            now: was.clone().into(),
+        })
+    }
+}
+
+/// The values that a request needs to undo a change. If the layout no longer
+/// has the values in `was`, the answer to the request is a conflict.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndoValues {
+    /// The values that the layout must still have.
+    pub was: Value,
+    /// The values that the layout gets back.
+    pub now: Value,
+}
+
 /// A change that the home program's files do not have yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WaitingChange {

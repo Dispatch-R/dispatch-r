@@ -1,4 +1,4 @@
-//! See sections 2, 7, and 8 of
+//! See sections 2, 5, 7, and 8 of
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules that
 //! these tests check.
 
@@ -7,3 +7,4 @@ mod joining;
 mod made_up_request;
 mod opening_a_copy;
 mod requests;
+mod undoing;

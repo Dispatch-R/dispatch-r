@@ -31,6 +31,12 @@ To Corrupt An SQLite Database File](https://sqlite.org/howtocorrupt.html)).
 the new facts, and the save mark. If the step fails, nothing of the request is
 saved.
 
+`LayoutDatabase::changes_of` returns the changes of a saved request.
+`SavedChange::undo` returns the values for a new request that undoes a change.
+The caller checks and saves that request in the same way as every other request.
+If a value was written to a decoder, the change cannot be undone. The caller
+then refuses to undo it.
+
 `LayoutDatabase::copy_into` copies the whole database into one file and gives
 the copy a number. A newer copy always gets a higher number. The caller can
 write the copy into the layout's folder.
