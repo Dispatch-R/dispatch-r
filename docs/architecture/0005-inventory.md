@@ -88,7 +88,10 @@ proposal already filled in, costs the person a minute.
   follow it (`12345-0042-1`). In the comment field, it is a code of that form at
   the start of the comment.
 - **The still-to-label list** shows only items in places where codes are in
-  use. Elsewhere an item with no code is simply an item.
+  use. Elsewhere an item with no code is simply an item. If JMRI's Operations
+  list has any locomotives, the still-to-label list leaves out every unpaired
+  roster entry. Such an entry may be a second record of a locomotive that
+  Dispatch-R already shows.
 - Moving an item between places with different code settings never
   rewrites its JMRI road number or comment.
 - These settings travel with the folder, in the extras (0001 section 5), and

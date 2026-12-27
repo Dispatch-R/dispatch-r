@@ -312,7 +312,10 @@ async fn the_server_checks_the_layouts_settings_and_uses_them() -> TestResult {
     // One locomotive has both an equipment record and a DCC record. The list
     // has that locomotive only once.
     assert_eq!(items.len(), 6 + 7);
-    assert!(items.iter().all(|item| item.needs_label_code));
+    // This layout has equipment records of locomotives. A locomotive with only
+    // a DCC record then needs no label code. The layout has two of them.
+    let needs_code = items.iter().filter(|item| item.needs_label_code);
+    assert_eq!(needs_code.count(), items.len() - 2);
 
     Ok(())
 }

@@ -22,7 +22,8 @@ pub struct InventoryItem {
     pub road_number: RoadNumber,
     /// The label code from the road number or the comment.
     pub label_code: Option<String>,
-    /// True if the item should have a label code and does not have one. If
+    /// True if the item is on the still-to-label list. The rules for the list
+    /// are in section 1 of `docs/architecture/0005-inventory.md`. If
     /// `dcc_unreadable` is true, the value is always false.
     pub needs_label_code: bool,
     /// The place where a person can find the item. For an item on a shop track,

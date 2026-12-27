@@ -674,7 +674,15 @@ fn the_inventory_list_uses_the_settings() {
     let items = layout
         .inventory_items(Some(&codes_after_road_number()))
         .unwrap();
-    assert!(items.iter().all(|item| item.needs_label_code));
+    // If a locomotive has only a DCC record, it needs no label code. Other
+    // locomotives on this layout have an equipment record.
+    let only_dcc = |item: &InventoryItem| item.is_unpaired() && item.dcc_key().is_some();
+    assert_eq!(items.iter().filter(|item| only_dcc(item)).count(), 2);
+    assert!(
+        items
+            .iter()
+            .all(|item| item.needs_label_code != only_dcc(item))
+    );
 }
 
 // In the changed roster, PHW 10 and C&E 1701 both have the address 10. The
