@@ -97,6 +97,12 @@ on its own from the repository root:
   first wording check. The copy of Vale that the commit hooks install works only
   inside the hooks. In an LLM agent's clone, the hooks run both commands on
   every message. The agent switches them on with `git config dispatchr.agent true`.
+  The form check also reads the staged change. If a Cargo manifest, an
+  npm manifest, or a requirements file asks for a package that is new to the
+  repository, the message has to name the package. If the change edits an
+  `at_most` limit of a benchmark, the message has to give a figure. With Python
+  3.10, the check needs tomli, which `tools/requirements-dev.txt` installs. If
+  you amend a commit, the check reads only the changes that you newly staged.
   An agent's message must also end with a paragraph of credits. One of the
   credits must be a line such as `Assisted-by: LLM`.
 - Personal details: `python3 scripts/check-personal-details.py` refuses an e-mail

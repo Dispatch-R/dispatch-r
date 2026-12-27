@@ -77,6 +77,71 @@ expect_exactly 1 'Merge commit checks into the roster\n\nA locomotive is picked 
 expect_exactly 0 'fixup! Add the roster\n'
 expect_exactly 0 'squash! Add the roster\n'
 
+# The tests below stage files. The repository needs a first commit, because the
+# check compares the staged files with it.
+mkdir -p app/benches
+printf '[package]\nname = "app"\n\n[dependencies]\nserde = "1"\n' >app/Cargo.toml
+printf '#[library_benchmark(config = at_most(50))]\nfn search() {}\n' >app/benches/search.rs
+git add app
+git -c user.name=Test -c user.email=test@example.com commit -q --no-verify -m 'Start'
+
+# `expect_staged STATUS MESSAGE` runs `expect` and then puts the files back.
+expect_staged() {
+    git add -A app
+    expect "$1" "$2"
+    git reset -q HEAD -- app
+    git checkout -q -- app
+    git clean -qfd app
+}
+
+add_package() {
+    printf 'serde_json = "1"\n' >>app/Cargo.toml
+}
+add_package
+expect_staged 1 'Read the plan\n\nA plan is read from a file.\n'
+add_package
+expect_staged 0 'Read the plan\n\nThe crate serde_json reads the file.\n'
+add_package
+expect_staged 0 'Read the plan\n\nThe crate serde-json reads the file.\n'
+# The check ignores the comment lines that git adds.
+add_package
+expect_staged 1 'Read the plan\n\nA plan is read from a file.\n# serde_json\n'
+mkdir app/other
+printf '[package]\nname = "other"\n\n[dependencies]\nserde = "1"\napp = { path = ".." }\n' >app/other/Cargo.toml
+expect_staged 0 'Add a second crate\n\nIt uses what the first one uses.\n'
+
+add_npm_package() {
+    printf '{"devDependencies": {"stylelint": "16"}}\n' >app/package.json
+}
+add_npm_package
+expect_staged 1 'Check the styles\n\nThe styles had mistakes.\n'
+add_npm_package
+expect_staged 0 'Check the styles\n\nThe tool stylelint finds mistakes.\n'
+add_requirement() {
+    printf 'vulture==2.16\n' >app/requirements.txt
+}
+add_requirement
+expect_staged 1 'Find dead code\n\nSome code is never run.\n'
+add_requirement
+expect_staged 0 'Find dead code\n\nThe tool vulture finds it.\n'
+# The message of the undone commit has already named the package.
+add_package
+expect_staged 0 'Revert "Drop the plan"\n\nThis reverts commit 0123456789abcdef.\n'
+
+raise_limit() {
+    sed -i 's/at_most(50)/at_most(70)/' app/benches/search.rs
+}
+raise_limit
+expect_staged 1 'Let the search run longer\n\nThe search does more work now.\n'
+raise_limit
+expect_staged 1 'Let the search run longer\n\nPERF-3 and #12 ask for this.\n'
+raise_limit
+expect_staged 0 'Let the search run longer\n\nIt now runs 55 million instructions.\n'
+raise_limit
+expect_staged 0 'Let the search run longer\n\nThe count changed by -12%.\n'
+printf '#[library_benchmark(config = at_most(90))]\nfn sort() {}\n' >>app/benches/search.rs
+expect_staged 0 'Time the sort\n\nThe sort was not timed.\n'
+
 # If a person runs check-commit-form.py by hand without --agent, the script
 # accepts a message with no `Assisted-by:` line.
 printf 'Add the roster\n\nThe list was empty.\n' >message
