@@ -108,6 +108,9 @@ inventory-out-of-service = Out of service
 # decoder's address.
 inventory-dcc-unreadable = DCC record cannot be read
 inventory-no-dcc-record = No matching DCC record
+# $record is the ID of the DCC record, such as Santa Fe 2650. If the row already
+# shows that ID, the Remarks column shows the shorter message below.
+inventory-only-dcc-record-named = Only a DCC record: { $record }
 inventory-only-dcc-record = Only a DCC record
 
 # These two buttons are below the list. The page number is between them.
