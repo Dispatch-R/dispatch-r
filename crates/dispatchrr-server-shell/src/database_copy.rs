@@ -1,10 +1,9 @@
 //! Writes a copy of a layout's database into the layout's folder. See section 7
 //! of `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 //!
-//! TODO: make a copy a few seconds after each change and when Dispatch-R quits.
-//! If the disk of this computer fails, a person loses each change that was
-//! never copied. After each copy, also call [`delete_old_backups`]. The backups
-//! would otherwise fill the disk over time.
+//! TODO: also make a copy before Dispatch-R saves the home program's files,
+//! hands the layout over, checks the layout out, or issues a track warrant. The
+//! copy has to be in the folder before the next step starts.
 
 use std::error::Error;
 use std::io::ErrorKind;
