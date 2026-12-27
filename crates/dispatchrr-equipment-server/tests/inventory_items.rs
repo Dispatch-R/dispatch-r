@@ -423,11 +423,22 @@ fn a_label_code_can_be_in_the_comment_of_an_equipment_or_dcc_record() {
 }
 
 #[test]
-fn a_display_model_with_only_a_dcc_record_needs_a_label_code() {
+fn an_unpaired_dcc_record_needs_no_label_code_beside_an_equipment_record() {
     let items = with_dcc().items(Some(&confirmed()));
     let display_model = items.last().unwrap();
     assert_eq!(display_model.dcc_key(), Some("Display model"));
-    assert!(display_model.needs_label_code);
+    assert!(!display_model.needs_label_code);
+    // PHW 12 has only an equipment record.
+    assert!(items[3].needs_label_code);
+}
+
+#[test]
+fn locomotives_need_label_codes_if_all_of_them_have_only_a_dcc_record() {
+    let cars = vec![equipment("PHW13", "PHW", "13")];
+    let dcc = vec![dcc("Old 10", "PHW", "10"), dcc("Display model", "", "")];
+    let items = records(cars, vec![], dcc).items(Some(&confirmed()));
+    assert_eq!(items.len(), 3);
+    assert!(items.iter().all(|item| item.needs_label_code));
 }
 
 // Returns the DCC key of each locomotive with an equipment record. The road

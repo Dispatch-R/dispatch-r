@@ -47,6 +47,7 @@ impl InventoryRecords {
             locomotives.iter_mut().for_each(mark_dcc_unreadable);
         }
 
+        let has_locomotives = !locomotives.is_empty();
         items.extend(locomotives);
         let dcc_was_read = self.dcc_was_read && self.dcc.is_some();
         let dcc = self.dcc.unwrap_or_default();
@@ -54,7 +55,15 @@ impl InventoryRecords {
         let to_link = dcc_items(to_link, &places, settings);
         let links = link_items(&items, &dcc_keys, &to_link, dcc_was_read);
         add_dcc_records(&mut items, &dcc_keys, &to_link, &links);
-        items.extend(unlinked_items(dcc_items(dcc, &places, settings), &links));
+        let mut only_dcc = unlinked_items(dcc_items(dcc, &places, settings), &links);
+
+        for item in &mut only_dcc {
+            // If the layout has equipment records of locomotives, this DCC
+            // record may be a second record of one of them.
+            item.needs_label_code &= !has_locomotives;
+        }
+
+        items.extend(only_dcc);
         items
     }
 
