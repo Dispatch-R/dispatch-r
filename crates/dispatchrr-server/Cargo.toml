@@ -21,7 +21,8 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 
 [features]
-# Logs the time that each marked function takes. See docs/process/profiling.md.
+# Writes a line in the log after each call of a marked function. The line shows
+# how long the call took. See docs/process/profiling.md.
 markers = []
 
 [dev-dependencies]
