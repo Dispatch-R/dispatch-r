@@ -15,7 +15,21 @@ use dispatchrr_web_shell::words::{self, date_and_time};
 const JOBS: &[Job] = &[SHOP];
 
 fn main() {
+    #[cfg(feature = "markers")]
+    show_markers();
     dioxus::launch(page);
+}
+
+#[cfg(feature = "markers")]
+fn show_markers() {
+    use tracing_subscriber::filter::filter_fn;
+    use tracing_subscriber::prelude::*;
+
+    // [Dioxus](https://dioxuslabs.com/) has markers of its own. If the page
+    // recorded them, it would slow down.
+    let is_ours = filter_fn(|marker| marker.target().starts_with("dispatchrr"));
+    let markers = tracing_web::performance_layer().with_filter(is_ours);
+    tracing_subscriber::registry().with(markers).init();
 }
 
 fn page() -> Element {

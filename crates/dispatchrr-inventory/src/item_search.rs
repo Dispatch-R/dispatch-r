@@ -85,6 +85,7 @@ impl ItemSearch {
     /// Searches for `query` and returns one page of the items found. The first
     /// page is 1. An empty query finds every item. If `still_to_label` is true,
     /// only items that need a label code are found.
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn find(&self, query: &str, still_to_label: bool, page: usize) -> FoundItems<'_> {
         let positions = if words(query).is_empty() {
             (0..self.items.len()).collect()
@@ -233,6 +234,7 @@ fn spaced_words(name: &str) -> String {
 }
 
 // If several items have the same road, the road's names are looked up once.
+#[tracing::instrument(level = "trace", skip_all)]
 fn search_list(
     items: &[InventoryItem],
     layout_railroads: &[Vec<String>],

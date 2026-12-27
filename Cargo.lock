@@ -1295,6 +1295,7 @@ dependencies = [
  "railroad-names",
  "serde",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -1313,6 +1314,7 @@ dependencies = [
  "futures-util",
  "serde_json",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1321,6 +1323,7 @@ version = "0.0.1"
 dependencies = [
  "dispatchrr-equipment",
  "jmri-records",
+ "tracing",
 ]
 
 [[package]]
@@ -1414,6 +1417,8 @@ dependencies = [
  "dispatchrr-inventory-screens",
  "dispatchrr-look-friendly",
  "dispatchrr-web-shell",
+ "tracing-subscriber",
+ "tracing-web",
 ]
 
 [[package]]
@@ -4191,6 +4196,19 @@ dependencies = [
  "thread_local",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "tracing-web"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad1b385bc34748a00827cfaf5862756937e6738d6df2c9921a1a01ee39fd9bdb"
+dependencies = [
+ "js-sys",
+ "tracing-core",
+ "tracing-subscriber",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

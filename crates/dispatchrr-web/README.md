@@ -24,3 +24,7 @@ dx serve --web --package dispatchrr-web-shell --example every_job
 
 [docs/install.md](../../docs/install.md) builds the small version that a phone
 downloads and puts it in the server.
+
+If the page is slow, see
+[docs/process/profiling.md](../../docs/process/profiling.md) to find the slow
+function.

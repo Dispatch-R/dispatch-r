@@ -36,7 +36,7 @@ struct Page;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    tracing_subscriber::fmt().init();
+    start_log();
 
     if let Err(problem) = run().await {
         tracing::error!("{problem}");
@@ -44,6 +44,15 @@ async fn main() -> ExitCode {
     }
 
     ExitCode::SUCCESS
+}
+
+fn start_log() {
+    let log = tracing_subscriber::fmt();
+    #[cfg(feature = "markers")]
+    let log = log
+        .with_max_level(tracing::Level::TRACE)
+        .with_span_events(tracing_subscriber::fmt::format::FmtSpan::CLOSE);
+    log.init();
 }
 
 async fn run() -> Result<(), Box<dyn Error>> {

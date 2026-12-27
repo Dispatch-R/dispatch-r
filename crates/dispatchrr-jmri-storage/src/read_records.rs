@@ -74,6 +74,7 @@ fn map_records<T, U>(result: ReadResult<T>, change: impl FnOnce(T) -> U) -> Read
     result.map(|records| records.map(change))
 }
 
+#[tracing::instrument(level = "trace", skip(files, parse))]
 fn read_file<T>(
     files: &dyn LayoutFiles,
     path: &Path,
