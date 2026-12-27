@@ -542,6 +542,8 @@ A few things JMRI does are done differently here, or left to JMRI:
   Layout Editor, though the blocks and signals behind it are written back.
 - A program that talks to JMRI's web or JSON interface still needs JMRI.
   Throttle apps are not affected.
+- With JMRI, a throttle app can let go of a moving locomotive and leave it
+  running. Dispatch-R stops the train instead.
 - Command stations other than DCC-EX and LocoNet come later, as people ask.
 
 The intention is that Dispatch-R is fully moddable and supports user plugins,

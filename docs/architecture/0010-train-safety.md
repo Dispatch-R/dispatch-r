@@ -90,7 +90,7 @@ section 17. It fills in section 11 of
 | Holder | The lease lasts while |
 |---|---|
 | A throttle page | the page keeps its connection to the server open, or has sent the notice that it went to sleep. If the page uses a game controller, the controller also has to stay connected |
-| A throttle app | the app keeps its connection open. If the app has turned its heartbeat on, the heartbeat also has to keep coming |
+| A throttle app | the app keeps its connection open and has not let go of the train. If the app has turned its heartbeat on, the heartbeat also has to keep coming |
 | A program with a token of its own | it holds the event stream open, or renews the lease every few seconds |
 | A flow or a script | its token is good, and the link it works through is up. A script that Dispatch-R runs also loses its lease when it fails |
 | An assistant | the assistant interface is running, and its token is good |

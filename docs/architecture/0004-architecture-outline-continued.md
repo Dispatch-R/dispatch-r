@@ -335,12 +335,15 @@ and the work of a helper machine.
   phone, a remote operator, and a running automation each hold a lease on their
   trains. A lease ends when the controller's connection goes away (for a
   throttle page driven with a game controller, also when that controller is
-  unplugged, runs flat, or switches itself off), or when the requester loses the
-  permission to drive: a token is taken away or runs out, its parent token is
-  taken away, or the person behind a token or an automation loses that
-  permission. If a train's lease ends and nobody has taken the train over,
-  Dispatch-R stops the train. If a phone goes to sleep, the lease of its
-  throttle page does not end ([0010](0010-train-safety.md), section 2).
+  unplugged, runs flat, or switches itself off), or when the requester loses
+  the permission to drive: a token is taken away or runs out, its parent token
+  is taken away, or the person behind a token or an automation loses that
+  permission. A lease also ends when a throttle lets go of the train. A
+  throttle page can let go of a train only once the train has stopped. A
+  throttle app can let go of a moving train (UI-25). If a train's lease ends
+  and nobody has taken the train over, Dispatch-R stops the train. If a phone
+  goes to sleep, the lease of its throttle page does not end
+  ([0010](0010-train-safety.md), section 2).
 - **A locomotive can be taken over.** One held on another of Dispatch-R's
   throttles (a throttle page or a throttle app) can be taken over by the
   dispatcher or stolen by another throttle. The locomotive keeps the speed and
@@ -420,8 +423,9 @@ and the work of a helper machine.
   cannot tell why the power is off, it treats the cause as a short circuit.
 - **Bad-ordering a locomotive that is being driven never takes it off its
   throttle.** The bad order is recorded at once, and the locomotive stays on
-  the throttle until it has stopped. Only then can it be released, and no
-  other locomotive is put on the throttle unless the person picks one (HW-16).
+  the throttle until it has stopped. Only then can it be released, and no other
+  locomotive is put on the throttle unless the person picks one (HW-16). A
+  throttle app can let go of the locomotive earlier (UI-25).
 - **A throttle's brake has an emergency position of its own,** which stops at
   once every locomotive the throttle drives together as this train and
   sets this throttle's speed to zero. Moving the handle out of it then

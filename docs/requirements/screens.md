@@ -232,11 +232,15 @@ this file" there covers this file too.
   and whistle overhead in a steam locomotive's cab. The Friendly
   look is the plainer, standardized version, for those who prefer it. No
   touch is taken out of the Realistic look unless something requires it.
-- **UI-25.** One throttle can hold several locomotives and switch between
-  them with one tap. Each locomotive keeps the speed, direction, and functions
-  it was given, and the throttle always shows which of them are moving. The
-  locomotives are separate, and do not run together as a consist does. Any
-  of them can be released once it has stopped.
+- **UI-25.** One throttle can hold several locomotives and switch between them
+  with one tap. Each locomotive keeps the speed, direction, and functions it
+  was given, and the throttle always shows which of them are moving. The
+  locomotives are separate, and do not run together as a consist does. On a
+  throttle page, any of them can be released once it has stopped. If a throttle
+  app lets go of a train that it holds while the train is moving, Dispatch-R
+  stops that train. A throttle app may drive the locomotives on one of its
+  throttles together. If the app lets go of one of them while they are moving,
+  Dispatch-R stops them all.
 - **UI-26.** A throttle takes a locomotive by searching the roster (road,
   number, or name), from the person's recent locomotives, from their own
   locomotives, or by typing any address. A typed address need not be on the
