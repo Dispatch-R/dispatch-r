@@ -914,7 +914,8 @@ Like the core, the shells leave trains, cars, and track to the modules.
   requires them: a way to bring every train on that command station to zero,
   whoever is driving it, leaving track power as it was wherever the command
   station offers a way to; and a way to stop one thing it has been handed.
-  If someone presses the emergency stop button, Dispatch-R stops every train.
+  If someone presses Dispatch-R's emergency stop button, or a program asks
+  for that stop, Dispatch-R stops every train.
   Section 11 of [0004](0004-architecture-outline-continued.md) lists the other
   reasons for stopping every train. When Dispatch-R stops every train, the
   connection also throws away the movement commands that are still waiting to be

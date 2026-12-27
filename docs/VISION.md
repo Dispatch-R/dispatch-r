@@ -344,19 +344,20 @@ can also come earlier if wanted.
 - Dispatch-R is potentially exposed to the open internet. It uses secure
   practices to keep the hosted server as safe from attackers as possible, and to
   keep devices and data safe.
-- Emergency stop is on every screen that can move a train through Dispatch-R,
-  such as a throttle, the dispatcher's desk, a local panel, speed matching, or
-  sending an automated train. Emergency stop is one button that sets the speed
-  of every train to zero. The emergency-stop button in a throttle app does the
-  same. Any other screen that can switch track power on has a compact stop key
-  beside the power switch while power is on or its state is unknown. If a
-  handheld throttle talks straight to the command station, the command station
-  decides what the stop button on that throttle does. When Dispatch-R makes an
-  emergency stop, every screen and every program connected to Dispatch-R is
-  told. If an automation was driving a train, the automation has to ask for the
-  locomotive again before it can move the train. The automation gets the
-  locomotive back only once the stop has been cleared by a person or a program
-  you have given the permission to clear it.
+- Emergency stop is on every Dispatch-R screen that can move a train, such as a
+  throttle, the dispatcher's desk, a local panel, speed matching, or sending an
+  automated train. Emergency stop is one button that sets the speed of every
+  train to zero. A throttle app has an emergency-stop button of its own. If
+  someone presses that button, Dispatch-R stops only the trains that the app
+  asks to stop. Any other screen that can switch track power on has a compact
+  stop key beside the power switch while power is on or its state is unknown.
+  If a handheld throttle talks straight to the command station, the command
+  station decides what the stop button on that throttle does. When Dispatch-R
+  makes an emergency stop, every screen and every program connected to
+  Dispatch-R is told. If an automation was driving a train, the automation has
+  to ask for the locomotive again before it can move the train. The automation
+  gets the locomotive back only once the stop has been cleared by a person or a
+  program you have given the permission to clear it.
 - Every way of moving a train through Dispatch-R, whether a screen, a throttle
   app, Home Assistant, a flow, a script, or an assistant, goes through the same
   permission check.
