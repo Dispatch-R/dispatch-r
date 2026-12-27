@@ -8,6 +8,7 @@ use rusqlite_migration::{M, Migrations};
 
 use crate::OpenError;
 
+mod compare;
 mod copy;
 mod join;
 mod open_copy;
@@ -15,6 +16,7 @@ mod requests;
 #[cfg(test)]
 mod tests;
 
+pub use compare::CopyState;
 pub use copy::CopyError;
 pub use join::Clash;
 

@@ -8,7 +8,8 @@ use dispatchrr_core::PermanentId;
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 use rusqlite_migration::{Migrations, SchemaVersion};
 
-use super::{LayoutDatabase, MIGRATIONS, connect, copy::find_mistake, prepare_for};
+use super::copy::{find_mistake, sql_text};
+use super::{LayoutDatabase, MIGRATIONS, connect, prepare_for, read_layout_id};
 use crate::OpenError;
 
 impl LayoutDatabase {
@@ -23,6 +24,24 @@ impl LayoutDatabase {
     /// Dispatch-R makes. Returns the errors of [`LayoutDatabase::open`] too.
     pub fn open_copy(file: &Path, layout_id: PermanentId) -> Result<Self, OpenError> {
         Self::check_and_open(file, layout_id).map_err(find_damage)
+    }
+
+    /// Checks the copy, and opens it beside the database under the name `copy`.
+    pub(super) fn with_copy<T>(
+        &self,
+        copy: &Path,
+        work: impl FnOnce(&Connection) -> rusqlite::Result<T>,
+    ) -> Result<T, OpenError> {
+        let layout_id = read_layout_id(&self.connection)?.ok_or(OpenError::NoLayout)?;
+        Self::open_copy(copy, layout_id)?.close()?;
+
+        self.connection
+            .execute("ATTACH ?1 AS copy", [sql_text(copy)])?;
+        let result = work(&self.connection);
+        let detached = self.connection.execute("DETACH copy", []);
+        let result = result?;
+        detached?;
+        Ok(result)
     }
 
     fn check_and_open(file: &Path, layout_id: PermanentId) -> Result<Self, OpenError> {

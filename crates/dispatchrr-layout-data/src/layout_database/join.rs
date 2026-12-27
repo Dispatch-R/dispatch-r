@@ -7,7 +7,7 @@ use dispatchrr_core::PermanentId;
 use rusqlite::Transaction;
 use serde_json::Value;
 
-use super::{LayoutDatabase, copy::sql_text, read_layout_id, requests::read_id};
+use super::{LayoutDatabase, requests::read_id};
 use crate::OpenError;
 
 /// A fact that two installs changed in different ways. If a value is `None`,
@@ -29,21 +29,18 @@ impl LayoutDatabase {
     /// same fact, the fact gets the value from `copy`. The caller first makes a
     /// backup of both databases, because this function changes `copy` too.
     ///
+    /// TODO: add a new save mark. After a join, the newest save mark can come
+    /// from the other install. If a person then puts the other install's old
+    /// folder back, `compare` finds that mark in the folder and does not ask.
+    ///
     /// # Errors
     ///
     /// Returns the errors of [`LayoutDatabase::open_copy`]. If joining fails,
     /// this database stays as it was.
     pub fn join(&mut self, copy: &Path) -> Result<(), OpenError> {
-        let layout_id = read_layout_id(&self.connection)?.ok_or(OpenError::NoLayout)?;
-        Self::open_copy(copy, layout_id)?.close()?;
-
-        self.connection
-            .execute("ATTACH ?1 AS copy", [sql_text(copy)])?;
-        let joined = self.connection.transaction().and_then(join_copy);
-        let detached = self.connection.execute("DETACH copy", []);
-        joined?;
-        detached?;
-        Ok(())
+        self.with_copy(copy, |connection| {
+            connection.unchecked_transaction().and_then(join_copy)
+        })
     }
 
     /// Returns each fact that two installs changed in different ways. If a
