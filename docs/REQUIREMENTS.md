@@ -384,9 +384,10 @@ The inventory and shop requirements, INV-1 onward, are in
   Dispatch-R then lets them go on. A handheld throttle on the command station
   itself is outside this (HW-4).
 - **HW-16.** If a locomotive is bad-ordered while someone is driving it,
-  Dispatch-R records the bad order at once. The locomotive stays on the throttle
-  until it has stopped, and then it can be released. No other locomotive is put
-  on the throttle unless the person driving picks one.
+  Dispatch-R records the bad order at once. The locomotive stays on the
+  throttle until it has stopped, and then it can be released. A throttle app
+  can let go of the locomotive earlier (UI-25). No other locomotive is put on
+  the throttle unless the person driving picks one.
 - **HW-17.** One layout can use many command-station and bus connections at
   once, some reached through helper machines on the network (such as a small
   computer beside a section of the layout), while one server keeps the layout.
@@ -1133,4 +1134,6 @@ once plugins can be loaded, anyone may build one that fills one of these gaps.
 - Programs that talk to JMRI's web and JSON interface need JMRI. Existing
   throttle apps are not affected: they use the WiThrottle protocol, which
   Dispatch-R speaks.
+- With JMRI, a throttle app can let go of a locomotive and leave the locomotive
+  running. Dispatch-R stops the train instead (UI-25).
 - Command stations other than DCC-EX and LocoNet come later, as people ask.
