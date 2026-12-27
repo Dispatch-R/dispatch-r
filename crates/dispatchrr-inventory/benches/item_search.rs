@@ -1,8 +1,9 @@
 //! Measures the work it takes to search 13,000 made-up cars and 5,000 made-up
-//! locomotives. One benchmark measures `ItemSearch::prepare`, and the other
-//! measures one search. ARCH-8 in `docs/REQUIREMENTS.md` gives the numbers of
-//! cars and locomotives. [Gungraun](https://github.com/gungraun/gungraun)
-//! counts the instructions that the processor runs.
+//! locomotives. One benchmark reads the list, one measures
+//! `ItemSearch::prepare`, and one measures one search. ARCH-8 in
+//! `docs/REQUIREMENTS.md` gives the numbers of cars and locomotives.
+//! [Gungraun](https://github.com/gungraun/gungraun) counts the instructions
+//! that the processor runs.
 #![expect(
     missing_docs,
     reason = "Gungraun's macros make public items without doc comments"
@@ -15,7 +16,7 @@ use dispatchrr_equipment::{
     CommonDetails, InventoryItem, ItemKeys, ItemPlace, ModelDetails, NamedPlace, RecordKeys,
     RoadNumber,
 };
-use dispatchrr_inventory::ItemSearch;
+use dispatchrr_inventory::{ItemList, ItemSearch};
 use gungraun::prelude::*;
 use limits::at_most;
 
@@ -110,8 +111,32 @@ fn find_three_words_with_a_mistake(search: ItemSearch) -> (ItemSearch, usize) {
     (search, found)
 }
 
+// If the answer could not be read, the benchmark would count almost no work and
+// pass. The setup reads the answer once to make sure that it can be read.
+fn made_up_list() -> String {
+    let list = ItemList {
+        items: Some(made_up_items()),
+        unreadable: Vec::new(),
+    };
+    let answer = serde_json::to_string(&list).unwrap_or_default();
+    let read = serde_json::from_str::<ItemList>(&answer).ok();
+    assert_eq!(read, Some(list));
+    answer
+}
+
+// When the server's answer arrives, the Find page reads the answer and makes
+// the list that it searches. This benchmark counts those two steps. The count
+// leaves out the translated names of the car types.
+#[library_benchmark(config = at_most(400))]
+#[bench::largest_layout(made_up_list())]
+fn read_the_list(answer: String) -> (String, Option<ItemSearch>) {
+    let list = serde_json::from_str::<ItemList>(&answer).ok();
+    let items = list.and_then(|list| list.items);
+    (answer, items.map(|items| ItemSearch::new(items, &[])))
+}
+
 library_benchmark_group!(
     name = items;
-    benchmarks = prepare_the_search, find_three_words_with_a_mistake
+    benchmarks = read_the_list, prepare_the_search, find_three_words_with_a_mistake
 );
 main!(library_benchmark_groups = items);
