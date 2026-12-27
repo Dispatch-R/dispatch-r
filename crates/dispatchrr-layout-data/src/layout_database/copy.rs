@@ -48,7 +48,7 @@ impl LayoutDatabase {
 // On Linux, the name of a folder can have bytes that are not UTF-8. SQLite
 // takes those bytes as they are. If the path were changed to a `String`, such a
 // folder could not be used.
-fn sql_text(path: &Path) -> ToSqlOutput<'_> {
+pub(super) fn sql_text(path: &Path) -> ToSqlOutput<'_> {
     ToSqlOutput::Borrowed(ValueRef::Text(path.as_os_str().as_encoded_bytes()))
 }
 

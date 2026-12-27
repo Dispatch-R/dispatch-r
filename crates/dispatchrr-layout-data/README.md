@@ -41,6 +41,13 @@ that Dispatch-R makes. It then checks the whole file. If the copy fails one of
 these checks, the function returns an error. The function also changes the copy.
 The caller first brings the copy from the layout's folder into the data folder.
 
+`LayoutDatabase::join` adds the changes from another install to the database.
+The caller first makes a backup of both databases. The function takes a copy of
+the other database. If both installs changed the same fact, the value from the
+copy stays, and `LayoutDatabase::clashes` lists both values. If a person picks a
+value, the caller saves a request that sets the fact. The fact is then off the
+list.
+
 TODO: Use this crate in the server. The server needs this crate to save a
 change.
 

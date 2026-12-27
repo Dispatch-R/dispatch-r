@@ -37,8 +37,8 @@ impl LayoutDatabase {
             RequestState::IdTaken => return Err(SaveError::IdTaken),
         }
 
-        save_facts(&transaction, &request.facts)?;
         save_request(&transaction, request)?;
+        save_facts(&transaction, request)?;
         transaction.commit()?;
         Ok(())
     }
@@ -64,7 +64,7 @@ impl LayoutDatabase {
     /// Returns an error if `SQLite` cannot read the database.
     pub fn facts(&self, record: PermanentId) -> rusqlite::Result<BTreeMap<String, Value>> {
         self.connection
-            .prepare_cached("SELECT name, value FROM fact WHERE record = ?1")?
+            .prepare_cached("SELECT name, value FROM fact WHERE record = ?1 AND value IS NOT NULL")?
             .query_map([record.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect()
     }
@@ -85,10 +85,16 @@ impl LayoutDatabase {
     }
 
     /// Returns every change that the home program's files do not have yet. The
-    /// oldest change comes first.
+    /// oldest change comes first. After a join, the changes from the other
+    /// install come last.
+    ///
+    /// TODO: compare each change with the value that Dispatch-R has now before
+    /// writing it to the home program's files. After a join, the newest change
+    /// to a value may come before an older change to the same value.
     ///
     /// TODO: take a change off this list once the home program's files have it.
-    /// Until then, every change stays on the list.
+    /// Until then, every change stays on the list. `join` must then also remove
+    /// each change that the other database no longer lists.
     ///
     /// # Errors
     ///
@@ -134,26 +140,23 @@ fn to_json(value: impl Serialize) -> rusqlite::Result<Value> {
         .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
 }
 
-fn save_facts(
-    transaction: &Transaction<'_>,
-    facts: &BTreeMap<PermanentId, BTreeMap<String, Value>>,
-) -> rusqlite::Result<()> {
-    let mut remove =
-        transaction.prepare_cached("DELETE FROM fact WHERE record = ?1 AND name = ?2")?;
+fn save_facts(transaction: &Transaction<'_>, request: &SavedRequest) -> rusqlite::Result<()> {
+    let id = request.stamp.id.to_string();
     let mut set = transaction.prepare_cached(
-        "INSERT INTO fact (record, name, value) VALUES (?1, ?2, ?3)
-         ON CONFLICT DO UPDATE SET value = excluded.value",
+        "INSERT INTO fact (record, name, value, request) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT DO UPDATE SET value = excluded.value, request = excluded.request",
     )?;
 
-    for (record, facts) in facts {
+    let mut answer_clash = transaction.prepare_cached(
+        "UPDATE clash SET answer = ?3 WHERE record = ?1 AND name = ?2 AND answer IS NULL",
+    )?;
+
+    for (record, facts) in &request.facts {
         let record = record.to_string();
 
         for (name, value) in facts {
-            if value.is_null() {
-                remove.execute(params![record, name])?;
-            } else {
-                set.execute(params![record, name, value])?;
-            }
+            set.execute(params![record, name, value, id])?;
+            answer_clash.execute(params![record, name, id])?;
         }
     }
 
@@ -207,7 +210,7 @@ fn read_change(row: &Row<'_>) -> rusqlite::Result<WaitingChange> {
     })
 }
 
-fn read_id(row: &Row<'_>, column: &str) -> rusqlite::Result<PermanentId> {
+pub(super) fn read_id(row: &Row<'_>, column: &str) -> rusqlite::Result<PermanentId> {
     let text: String = row.get(column)?;
     text.parse()
         .map_err(|error| FromSqlError::other(error).into())
