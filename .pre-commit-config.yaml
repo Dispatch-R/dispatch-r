@@ -223,8 +223,10 @@ repos:
 
       - id: commit-form
         name: the summary and body of an LLM agent's commit message
-        entry: sh scripts/run-for-agents.sh python3 scripts/check-commit-form.py --agent
-        language: unsupported
+        entry: sh scripts/run-for-agents.sh python scripts/check-commit-form.py --agent
+        language: python
+        # Python 3.10 has no tomllib of its own.
+        additional_dependencies: [tomli==2.5.0]
         stages: [commit-msg]
 
       - id: check-personal-details
