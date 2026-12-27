@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A merge queue on GitHub (https://github.com/) tests each pull request on top
+  # of the newest main branch. A run in the queue does not have the details of
+  # the pull request. If a job or a step needs those details, it also needs the
+  # condition `if: github.event_name == 'pull_request'`. The condition skips the
+  # job or the step in the queue.
+  merge_group:
   # The nightly run does only the slow jobs. It runs mutation testing, measures
   # coverage, looks for known security problems in dependencies, and checks
   # links to other sites. Its tests read a railroad saved by the newest JMRI
@@ -18,10 +24,9 @@ on:
   # and protected files.
   workflow_dispatch:
 
-# A newer push to the same pull request makes the older run pointless, so it
-# is cancelled. Every other run (a push to main, the nightly run, a manual
-# run) gets a group of its own, so none waits for or cancels another, and
-# every commit on main is checked.
+# If someone pushes to a pull request again, GitHub cancels the older run. A push
+# to main, a run in the merge queue, the nightly run, and a manual run never
+# wait for or cancel each other. As a result, every commit on main is checked.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -528,15 +533,14 @@ jobs:
         run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner .'
 
   # This job looks for known security problems in dependencies. On a pull
-  # request, the job reports them because the change may add or update a crate
-  # that has a known problem. The report does not fail the run. A new advisory
-  # for a crate already in use can come out at any time, and it must not hold up
-  # an unrelated change. The nightly run and a manual run fail if they find a
-  # problem.
+  # request and in the merge queue, the job reports the problems, and the run
+  # still passes. A new advisory for a crate already in use can come out at any
+  # time, and it must not hold up an unrelated change. The nightly run and a
+  # manual run fail if they find a problem.
   advisories:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    continue-on-error: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
