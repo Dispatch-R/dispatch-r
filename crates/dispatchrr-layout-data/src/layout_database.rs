@@ -8,6 +8,7 @@ use rusqlite_migration::{M, Migrations};
 
 use crate::OpenError;
 
+mod requests;
 #[cfg(test)]
 mod tests;
 
@@ -23,7 +24,39 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
     "CREATE TABLE layout (
         only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
         id TEXT NOT NULL
-    ) STRICT;",
+    ) STRICT;
+
+    -- The number gives the order of the saves in this database. The number is
+    -- not the key, because another install can give the same number to a
+    -- different request.
+    CREATE TABLE request (
+        id TEXT PRIMARY KEY,
+        number INTEGER NOT NULL,
+        fingerprint TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        saved_at TEXT NOT NULL,
+        save_mark BLOB NOT NULL UNIQUE
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX request_by_number ON request (number);
+
+    CREATE TABLE change (
+        request TEXT NOT NULL REFERENCES request (id),
+        position INTEGER NOT NULL,
+        type TEXT NOT NULL,
+        record TEXT NOT NULL,
+        was TEXT,
+        now TEXT,
+        is_waiting INTEGER NOT NULL,
+        PRIMARY KEY (request, position)
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX waiting_change ON change (request) WHERE is_waiting;
+
+    CREATE TABLE fact (
+        record TEXT NOT NULL,
+        name TEXT NOT NULL,
+        value ANY NOT NULL,
+        PRIMARY KEY (record, name)
+    ) STRICT, WITHOUT ROWID;",
 )];
 
 // SQLite cannot open a database on many network shares with its usual lock.

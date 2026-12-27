@@ -1330,7 +1330,10 @@ dependencies = [
  "dispatchrr-core",
  "rusqlite",
  "rusqlite_migration",
+ "serde",
+ "serde_json",
  "tempfile",
+ "time",
 ]
 
 [[package]]
@@ -3344,8 +3347,10 @@ dependencies = [
  "fallible-streaming-iterator",
  "hashlink",
  "libsqlite3-sys",
+ "serde_json",
  "smallvec",
  "sqlite-wasm-rs",
+ "time",
 ]
 
 [[package]]
@@ -3929,6 +3934,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
 dependencies = [
  "deranged",
+ "js-sys",
  "num-conv",
  "powerfmt",
  "serde_core",
