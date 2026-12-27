@@ -52,24 +52,12 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .ok_or("usage: dispatchrr-server DATA_FOLDER")?;
     let data_folder = PathBuf::from(data_folder);
 
-    // TODO: Show this warning and the messages of `claim_data_folder` on the
-    // screen too. Put their words in the translation files. A person who opens
-    // Dispatch-R from an icon does not read the log.
-    if let Some(warning) = data_folder_warning(&data_folder, DataFolderPlace::of(&data_folder)) {
-        tracing::warn!("{warning}");
-    }
-
     claim_data_folder(&data_folder)?;
 
     let settings = read_file(&data_folder.join("install.toml"), read_install_settings)?;
     let layout_settings = read_layout_settings(&data_folder.join("layout.toml"))?;
 
-    // TODO: Listen on IPv6 too. Some networks have only IPv6 addresses.
-    let port = settings.port;
-    let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port))
-        .map_err(|error| format!("Dispatch-R cannot use port {port}: {error}"))?;
-    // If the settings have port 0, the computer picks a free port.
-    let port = listener.local_addr()?.port();
+    let listener = listen(settings.port)?;
 
     if Page::iter().next().is_none() {
         tracing::warn!(
@@ -77,9 +65,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
         );
     }
 
-    for address in &settings.plain_http.own_addresses {
-        tracing::info!("open http://{address}:{port} in a browser");
-    }
+    log_addresses(&listener, &settings.plain_http.own_addresses)?;
 
     // TODO: Let a person approve a network share. See section 2 of
     // `docs/architecture/0006-reading-and-saving-a-layout.md`.
@@ -102,13 +88,38 @@ async fn run() -> Result<(), Box<dyn Error>> {
 //
 // TODO: Check the mark before each save. If there is no mark, refuse the save.
 // The server saves nothing in the data folder yet.
+//
+// TODO: Show the messages of this function on the screen too. Put their words
+// in the translation files. A person who opens Dispatch-R from an icon does not
+// read the log.
 fn claim_data_folder(folder: &Path) -> Result<(), Box<dyn Error>> {
+    if let Some(warning) = data_folder_warning(folder, DataFolderPlace::of(folder)) {
+        tracing::warn!("{warning}");
+    }
+
     match RunningMark::claim(folder) {
         Ok(mark) => mark.keep_checking()?,
         Err(RunningMarkError::File(error)) => {
             tracing::warn!("{}", RunningMarkError::File(error));
         }
         Err(error) => return Err(error.into()),
+    }
+
+    Ok(())
+}
+
+// TODO: Listen on IPv6 too. Some networks have only IPv6 addresses.
+fn listen(port: u16) -> Result<TcpListener, String> {
+    TcpListener::bind((Ipv4Addr::UNSPECIFIED, port))
+        .map_err(|error| format!("Dispatch-R cannot use port {port}: {error}"))
+}
+
+fn log_addresses(listener: &TcpListener, addresses: &[String]) -> io::Result<()> {
+    // If the settings have port 0, the computer picks a free port.
+    let port = listener.local_addr()?.port();
+
+    for address in addresses {
+        tracing::info!("open http://{address}:{port} in a browser");
     }
 
     Ok(())
