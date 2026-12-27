@@ -85,7 +85,10 @@ file, with no comments of your own. The file is never committed. The review
 brief gives a copy of the list to each reviewer. If your change would reverse a
 decision or go against a requirement, ask the project's owner before you write
 the draft. If your change would make any other passage false, edit that passage
-in the same change.
+in the same change. After the first draft, run
+`python3 scripts/find-related-passages.py` and read each passage that it lists.
+The script can miss a passage that uses different words from your change. Think
+of other words for the same idea, and search for them yourself.
 
 ## Matching JMRI
 
