@@ -37,13 +37,13 @@ each of these.
   sentences of a language choose their articles and endings by the attributes of
   a term, such as its grammatical gender, so swapping a term keeps the grammar
   right.
-- **The crates are the reference implementation.** `fluent-bundle` and
-  `fluent-pseudo` come from the Project Fluent organization and are licensed
-  `Apache-2.0 OR MIT`. They are pure Rust and are used widely. They build for
-  the browser (`wasm32-unknown-unknown`). They also build with the oldest Rust
-  that `dispatchrr-core` supports. Using them follows the rule to lean on what already
+- **The crate is the reference implementation.** `fluent-bundle` comes from the
+  Project Fluent organization and is licensed `Apache-2.0 OR MIT`. The crate is
+  pure Rust and is used widely. It builds for the browser
+  (`wasm32-unknown-unknown`). It also builds with the oldest Rust that
+  `dispatchrr-core` supports. Using it follows the rule to lean on what already
   exists.
-- **What they bring in passes the license check.** Their dependencies come
+- **What it brings in passes the license check.** Its dependencies come
   from several authors, and each has a license on the list in `deny.toml`.
   One of them, `self_cell`, offers `Apache-2.0` as one choice beside a GPL
   one, and the project takes it under `Apache-2.0`. `self_cell` also uses
@@ -167,9 +167,10 @@ crates/dispatchrr-web-shell/
   and British English are the first two.
 - **A missing message is never shown in English.** A plugin can still be missing
   a message when the program runs. Every build then shows the message as
-  gibberish, so that people notice the gap. `fluent-pseudo` makes the gibberish
-  from any language that has the message. The lookup puts brackets around the
-  gibberish. `fluent-pseudo` can change only Latin letters, so Russian text
+  gibberish, so that people notice the gap.
+  [`pseudolocalize`](https://github.com/joeljpresent/pseudolocalize) makes the
+  gibberish from any language that has the message, and puts brackets around the
+  gibberish. `pseudolocalize` can change only Latin letters, so Russian text
   would look normal without the brackets. A message counts as missing if it uses
   a term that its language does not define.
 - **Safety labels stay readable.** Each control that stops trains or cuts track
@@ -279,14 +280,15 @@ crates/dispatchrr-web-shell/
 
 ### The make-believe language
 
-- `fluent-pseudo`, from the same organization, turns the American English
-  text into an accented, lengthened imitation of it ("Ŧħee ƞeeẋŧ ŀȧȧƀeeŀ ƈooḓee").
-  The imitation has no files of its own, because `fluent-pseudo` is applied to
-  the English set as it is shown. Development builds offer the imitation as one
-  more language.
+- `pseudolocalize` turns the American English text into an accented, lengthened
+  imitation of it ("Ŧℏë ñëẍț łάƃëł çøďëłøñǧł"). The imitation has no files of
+  its own, because `pseudolocalize` is applied to the English set as it is
+  shown. Development builds offer the imitation as one more language.
+- `pseudolocalize` is licensed `MIT`.
 - If a screen in this imitation still shows plain English, someone wrote those
-  words into the code instead of the translation files. The lengthening also
-  shows where a screen assumes how long a word is.
+  words into the code instead of the translation files. The extra letters make
+  the last word longer. They also show where a screen assumes how long a word
+  is.
 - Every crate with screens has a test that draws each screen in the make-believe
   language. If any plain English is left on a screen, the test fails. The test
   runs without a browser. Dispatch-R puts the make-believe text in square
