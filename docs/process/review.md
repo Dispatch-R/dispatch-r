@@ -53,8 +53,36 @@ reviewers too. The reviewer gets nothing else.
 
 ### If you are an AI agent
 
-- **Every command at the top of [checks.md](checks.md) must pass before the
-  review.**
+- **Every check that `scripts/run-checks.sh` runs must pass before you ask for a
+  comment read or a review.** Stage your change, and then run the script. If
+  every check passes, the script records that the staged files passed. If
+  `write-review-brief.py` finds no such record for the staged files, it does not
+  write the brief. If you stage another edit, run the checks again. Before
+  `write-review-brief.py` writes a brief, it runs the commit hooks on each
+  commit message. If a hook refuses a message, the script stops.
+  [checks.md](checks.md) lists the checks that `run-checks.sh` leaves out. If
+  one of those checks tests something that you changed, and your computer can
+  run the check, run it before the review too.
+  - If you stage a change on top of another staged change, run the checks for the
+    new change in a separate folder. Prepare the folder once:
+
+    ```sh
+    git worktree add --detach ../FOLDER
+    npm ci --prefix ../FOLDER/tools/screen-check/lint
+    ```
+
+    For each change, run these commands in your clone. INDEX is the index file
+    of the new change:
+
+    ```sh
+    tree=$(GIT_INDEX_FILE=INDEX git write-tree)
+    git -C ../FOLDER reset --soft "$(git rev-parse HEAD)"
+    git -C ../FOLDER read-tree --reset -u "$tree"
+    ```
+
+    Then run the checks in the separate folder. If you were given a private list
+    of words, set `DISPATCH_R_PRIVATE_TERMS` to the full path of the list first.
+    Git does not copy that list to the folder.
 - **Three rounds, each on the work as the last round left it.** After every
   round, make the changes, then start the next round. The only way to stop early
   is a round in which the reviewer gives the verdict "nothing needs changing".

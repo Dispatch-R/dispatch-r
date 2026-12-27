@@ -25,6 +25,12 @@ value is the path of a file, or the word "none". See AGENTS.md for how an agent
 makes that file. See scripts/run-for-agents.sh for how the script recognizes an
 agent.
 
+If the checks in scripts/run-checks.sh have not passed on the staged files, an
+agent gets no brief for the change. For an agent, the script also runs the
+commit hooks on each commit message. If a hook refuses a message, the script
+stops. If a person asks before the checks have passed, the script writes the
+brief and prints a note about the checks.
+
 GitHub (https://github.com/) and Gerrit (https://www.gerritcodereview.com/) have
 review tools that show a change to a reviewer. This project also needs a brief
 for each review, and this script writes the brief.
@@ -35,6 +41,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 GUIDE = "docs/process/review.md"
@@ -57,6 +64,39 @@ def who_did_it():
     script = Path(__file__).with_name("run-for-agents.sh")
     command = ["sh", script, "echo", " An AI agent did this work."]
     return subprocess.run(command, capture_output=True, text=True, check=True).stdout.rstrip()
+
+
+def advice_about_checks(index):
+    """If every check passed on the staged files, returns an empty string. Otherwise, returns a message with the command to run."""
+    script = Path(__file__).with_name("run-checks.sh")
+    command = ["sh", script, "--has-passed", git("write-tree", index=index)]
+    answer = subprocess.run(command, capture_output=True, text=True, check=False)
+    if answer.returncode not in (0, 1):
+        sys.exit(f"{answer.stdout}{answer.stderr}")
+
+    return answer.stdout.strip()
+
+
+def commit_messages(args):
+    if args.review == "comments":
+        return args.message
+
+    return [Path(args.message).read_text(encoding="utf-8")] if args.message else []
+
+
+def check_message(message):
+    """Runs the commit hooks on the text of a commit message. If a hook refuses the message, the script exits."""
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "message.txt"
+        file.write_text(message, encoding="utf-8")
+        command = ["pre-commit", "run", "--all-files", "--hook-stage", "commit-msg", "--commit-msg-filename", str(file)]
+        checks = subprocess.run(command, capture_output=True, text=True, check=False)
+
+    if checks.returncode != 0:
+        summary = message.strip().partition("\n")[0]
+        sys.exit(
+            f'{checks.stdout}{checks.stderr}\nA check refused the commit message "{summary}". After you fix the message, run this script again.'
+        )
 
 
 def copied_briefs():
@@ -392,8 +432,18 @@ def main():
             brief, message = comment_brief(args), ""
         else:
             brief, message = review_brief(args), OPENING + " "
+
+        advice = "" if args.review == "file" else advice_about_checks(args.index)
+        if advice and who_did_it():
+            sys.exit(advice)
+
+        if args.review != "file" and who_did_it():
+            for text in commit_messages(args):
+                check_message(text)
     except subprocess.CalledProcessError as error:
         sys.exit(error.stderr.strip())
+    except FileNotFoundError as error:
+        sys.exit(f"{error.filename} was not found.")
 
     if args.dry_run:
         print(brief)
@@ -408,6 +458,8 @@ def main():
         " the reviewer may run on the same model as you.",
         file=sys.stderr,
     )
+    if advice:
+        print(f"\n{advice}", file=sys.stderr)
 
 
 if __name__ == "__main__":
