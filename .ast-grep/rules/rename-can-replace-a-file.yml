@@ -9,6 +9,8 @@ files: ['crates/dispatchrr-server-shell/src/**']
 ignores:
   # This module checks that the new name is free first.
   - 'crates/dispatchrr-server-shell/src/layout_access/free_name/unix.rs'
+  # This module replaces only files that Dispatch-R made in its data folder.
+  - 'crates/dispatchrr-server-shell/src/data_folder/replace_file.rs'
 rule:
   any:
     # The next line finds `fs::rename` in a call and in a `use` line.

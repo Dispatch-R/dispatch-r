@@ -17,6 +17,7 @@ mod flush;
 mod free_name;
 
 pub(crate) use changes::{EXTRAS_FOLDER, make_folders, move_and_flush, write_new_file};
+pub(crate) use flush::flush_folder_of;
 
 use std::error::Error;
 use std::ffi::OsStr;

@@ -18,7 +18,7 @@ use windows::{is_unsupported, open_folder};
 
 /// Flushes the folder of a file. A power cut before the flush can lose a new
 /// file or bring back a removed file.
-pub(super) fn flush_folder_of(file: &Path) -> io::Result<()> {
+pub(crate) fn flush_folder_of(file: &Path) -> io::Result<()> {
     let folder = file.parent().unwrap_or(file);
     let flushed = open_folder(folder).and_then(|folder| folder.sync_all());
     skip_if_unsupported(flushed)
