@@ -4,7 +4,7 @@
 The script writes the brief to a file and prints a message for the reviewer. The
 message holds the path of that file. Do not add anything to the message. A
 reviewer should not hear about the work from its author. Run the script from
-the repository root:
+the top folder of the clone that holds your change:
 
     python3 scripts/write-review-brief.py change --type "..." --comment-read REPORT --out FILE
     python3 scripts/write-review-brief.py file PATH --type "..." --out FILE
@@ -75,6 +75,17 @@ def advice_about_checks(index):
         sys.exit(f"{answer.stdout}{answer.stderr}")
 
     return answer.stdout.strip()
+
+
+def check_folder():
+    """If someone runs the script outside the top folder of its own clone, the script exits."""
+    clone = Path(__file__).resolve().parents[1]
+    folder = Path.cwd().resolve()
+    if folder != clone:
+        sys.exit(
+            f"You are in the folder {folder}. This script belongs to the clone in {clone}. Find the clone that holds your"
+            " change. Run `python3 scripts/write-review-brief.py` in the top folder of that clone."
+        )
 
 
 def commit_messages(args):
@@ -153,6 +164,7 @@ def review_brief(args):
         show_entries = f"diff {base} {staged} -- {SEPARATE_TYPES}"
         entries = f"To see the entries, run `git {show_entries}`." if git(*show_entries.split()) else ""
 
+    work += f" Run every command from the folder `{Path.cwd()}`."
     work += by_agent
     texts = [Path(source).read_text(encoding="utf-8").strip() for source in args.source]
     sources = "".join(f"{text}\n" if text.startswith("- ") else f"- {text}\n" for text in texts)
@@ -241,6 +253,7 @@ def comment_brief(args):
         paragraphs = [p for p in paragraphs if not p.startswith("These are the changed passages")]
 
     tree = f"The tree is printed by `{command(args.index, 'write-tree')}`."
+    tree += f" Run every command from the folder `{Path.cwd()}`."
     # Fill in the commit messages and the description last. They can quote a blank from docs/process/review.md.
     return fill("\n\n".join([tree, *paragraphs]), "the commit messages and the description", texts)
 
@@ -309,11 +322,15 @@ def list_of_passages(value):
     return f"\n\n{passages}"
 
 
-def text_of_file(value):
+def existing_file(value):
     if not os.path.isfile(value):
         raise argparse.ArgumentTypeError(f"{value} is not a file.")
 
-    text = Path(value).read_text(encoding="utf-8").strip()
+    return value
+
+
+def text_of_file(value):
+    text = Path(existing_file(value)).read_text(encoding="utf-8").strip()
     if not text:
         raise argparse.ArgumentTypeError(f"{value} is empty.")
 
@@ -356,7 +373,7 @@ def arguments():
     change = reviews.add_parser("change", help="a full review of the staged change")
     file = reviews.add_parser("file", help="a full review of a file that is never committed")
     comments = reviews.add_parser("comments", help="a review of only the wording in comments and documents")
-    file.add_argument("path")
+    file.add_argument("path", type=existing_file)
     change.add_argument(
         "--comment-read",
         required=True,
@@ -372,7 +389,7 @@ def arguments():
         ' "Decision:" under each quote. On that line, say what you did with the sentence, and give your reason. The'
         " full reviewer does not get the file",
     )
-    change.add_argument("--message", help="the file that holds the commit message")
+    change.add_argument("--message", type=existing_file, help="the file that holds the commit message")
     change.add_argument(
         "--base",
         default="HEAD",
@@ -406,13 +423,22 @@ def arguments():
             help='the word "none", or the path of a file that lists the passages about the subject of your work.'
             " If an LLM agent works in this clone, the script needs this option",
         )
-        review.add_argument("--source", action="append", default=[], help="a file of further primary sources")
-        review.add_argument("--note", action="append", default=[], help="a private note or plan that the work follows")
-        review.add_argument("--private-terms", help="the private list of words to search for")
+        review.add_argument(
+            "--source", type=existing_file, action="append", default=[], help="a file of further primary sources"
+        )
+        review.add_argument(
+            "--note",
+            type=existing_file,
+            action="append",
+            default=[],
+            help="a private note or plan that the work follows",
+        )
+        review.add_argument("--private-terms", type=existing_file, help="the private list of words to search for")
 
     for review in (change, comments):
         review.add_argument(
             "--index",
+            type=existing_file,
             help="if you staged your change on top of another staged change, the git index file that you used",
         )
 
@@ -422,11 +448,19 @@ def arguments():
             "--dry-run", action="store_true", help="show the brief on the screen instead of saving it to a file"
         )
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.review == "change" and args.after_third:
+        report, _, decision = args.after_third
+        for file in (report, decision):
+            if not os.path.isfile(file):
+                parser.error(f"argument --after-third: {file} is not a file.")
+
+    return args
 
 
 def main():
     args = arguments()
+    check_folder()
     try:
         if args.review == "comments":
             brief, message = comment_brief(args), ""

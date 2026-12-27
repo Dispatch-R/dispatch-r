@@ -1,7 +1,7 @@
 #!/bin/sh
-# Tests scripts/write-review-brief.py on a throwaway repository that holds a
-# copy of this repository's docs/process/review.md. Run the test from the
-# repository root:
+# Tests scripts/write-review-brief.py on a throwaway repository. The test copies
+# docs/process/review.md into that repository. The test also copies the scripts
+# that write a brief. Run the test from the top folder of your clone:
 #
 #     sh scripts/tests/test-write-review-brief.sh
 
@@ -26,7 +26,7 @@ fail() {
 # Runs the script. If the script reports an error, the test fails. The test saves the
 # brief and the message for the reviewer in the folder $out.
 brief() {
-    python3 "$root/scripts/write-review-brief.py" "$@" --out "$out/brief.md" >"$out/message" 2>&1 && return
+    python3 scripts/write-review-brief.py "$@" --out "$out/brief.md" >"$out/message" 2>&1 && return
     said=$(cat "$out/message")
     fail "$*: $said"
 }
@@ -46,8 +46,9 @@ git init -q -b main .
 git config user.name test
 git config user.email test@example.invalid
 git config dispatchr.agent false
-mkdir -p docs/process
+mkdir -p docs/process scripts
 cp "$root/docs/process/review.md" docs/process
+cp "$root/scripts/write-review-brief.py" "$root/scripts/run-for-agents.sh" "$root/scripts/run-checks.sh" scripts
 echo one >notes.md
 git add . && git commit -q -m base
 base=$(git rev-parse HEAD)
@@ -58,12 +59,16 @@ opening="You are reviewing work for the Dispatch-R project."
 by_agent="An AI agent did this work."
 echo "The owner's words: a stop is never refused." >"$out/words"
 echo "Add a line" >"$out/commit"
+echo "The plan" >"$out/plan.md"
+echo "The private words" >"$out/terms.md"
+echo "The report of the third round" >"$out/report"
+echo "The decision about each open finding" >"$out/call"
 echo "Comment read: every sentence passes (tree $tree)" >"$out/passed"
 printf '> The cars are\n> moved.\nWhich cars?\n\nComment read: changes needed (tree %s)\n' "$tree" >"$out/marked"
 printf '> The cars are moved.\n\nDecision: rebuilt, because the sentence did not name the cars.\n' >"$out/decisions"
 
 brief change --type "a note" --comment-read "$out/marked" --comment-read "$out/passed" --comment-decisions "$out/decisions" \
-    --message "$out/commit" --source "$out/words" --note /tmp/plan.md --private-terms /tmp/terms.md
+    --message "$out/commit" --source "$out/words" --note "$out/plan.md" --private-terms "$out/terms.md"
 no_blank
 has "changes needed (tree $tree), with the report in \`$out/marked\`" brief.md
 has "every sentence passes (tree $tree), with the report in \`$out/passed\`" brief.md
@@ -78,11 +83,12 @@ has "git diff $base $tree" brief.md
 has "$out/commit" brief.md
 has "compared with $base" brief.md
 has "a stop is never refused" brief.md
-has "/tmp/plan.md" brief.md
-has "/tmp/terms.md" brief.md
+has "$out/plan.md" brief.md
+has "$out/terms.md" brief.md
 has "$opening Your whole brief is the file $out/brief.md." message
 has "Choose the reviewer's model yourself." message
 lacks "Choose the reviewer's model" brief.md
+has "Run every command from the folder \`$(pwd)\`." brief.md
 head -n 1 "$out/message" >"$out/first"
 has "Your whole brief is the file" first
 
@@ -99,7 +105,7 @@ printf '> The cars are moved.\nDecision:\n' >"$out/empty-decision"
 refused() {
     words=$1
     shift
-    said=$(python3 "$root/scripts/write-review-brief.py" change --type x "$@" --out "$out/refused.md" 2>&1) &&
+    said=$(python3 scripts/write-review-brief.py change --type x "$@" --out "$out/refused.md" 2>&1) &&
         fail "The script accepted $*"
     case $said in
     *"$words"*) ;;
@@ -120,9 +126,31 @@ refused "The trains are late." --comment-read "$out/two" --comment-decisions "$o
 brief change --type "a note" --comment-read "$out/two" --comment-read "$out/marked" --comment-decisions "$out/both"
 refused "The trains are late." --comment-read "$out/marked" --comment-read "$out/two" --comment-decisions "$out/decisions"
 
+# If an option names a file that does not exist, the script writes no brief.
+for option in --message --source --note --private-terms --index; do
+    refused "$out/no-such-file is not a file" --comment-read "$out/passed" "$option" "$out/no-such-file"
+    refused "$out is not a file" --comment-read "$out/passed" "$option" "$out"
+done
+refused "$out/no-such-file is not a file" --comment-read "$out/passed" --after-third "$out/no-such-file" "$base" "$out/call"
+refused "$out/no-such-file is not a file" --comment-read "$out/passed" --after-third "$out/report" "$base" "$out/no-such-file"
+said=$(python3 scripts/write-review-brief.py file no-such-file --type "a plan" --out "$out/refused.md" 2>&1) &&
+    fail "The script wrote a brief for a file that does not exist: $said"
+
+[ ! -e "$out/refused.md" ] || fail "The script refused an option and still wrote a brief"
+
+# The script works only in the top folder of its own clone.
+for folder in docs "$root"; do
+    said=$(cd "$folder" && python3 "$repo/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --out "$out/refused.md" 2>&1) &&
+        fail "The script wrote a brief in the folder $folder"
+    case $said in
+    *"the clone in $(pwd -P)"*) ;;
+    *) fail "The script does not name its own clone. The script printed: $said" ;;
+    esac
+done
+
 # The author explains the change in the description, so a full
 # reviewer must not get it.
-said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --description "$out/words" --out "$out/unwritten.md" 2>&1) &&
+said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --description "$out/words" --out "$out/unwritten.md" 2>&1) &&
     fail "The script gave the description to a full reviewer: $said"
 
 brief change --type "a note" --comment-read "a person made this change without an LLM"
@@ -137,7 +165,6 @@ brief change --type "a note" --comment-read "$out/passed" --base "$tree" --index
 has "git diff $tree $stacked" brief.md
 has "GIT_INDEX_FILE=$out/index git" brief.md
 
-mkdir scripts
 echo '[[separate]]' >scripts/separate-types.toml
 cp .git/index "$out/index"
 GIT_INDEX_FILE="$out/index" git add scripts/separate-types.toml
@@ -173,6 +200,7 @@ printf 'Sort the notes\n\n[what the first command prints] is not a blank here.\n
 echo "This pull request adds a line to the notes." >"$out/description"
 
 brief comments --message "$out/message-1" --message "$out/message-2" --description "$out/description"
+has "Run every command from the folder \`$(pwd)\`." brief.md
 has "Add a second line to the notes" brief.md
 has "Sort the notes" brief.md
 has "[what the first command prints] is not a blank here." brief.md
@@ -187,7 +215,7 @@ lacks "[the commit messages and the description" brief.md
 refused() {
     words=$1
     shift
-    said=$(python3 "$root/scripts/write-review-brief.py" comments "$@" --out "$out/unwritten.md" 2>&1) &&
+    said=$(python3 scripts/write-review-brief.py comments "$@" --out "$out/unwritten.md" 2>&1) &&
         fail "comments $*: the script did not stop: $said"
     echo "$said" >"$out/message"
     has "$words" message
@@ -201,6 +229,7 @@ refused "not allowed with" --message "$out/message-1" --description "$out/descri
 refused "is empty" --message "$out/empty-text" --no-description
 refused "is empty" --message "$out/message-1" --description "$out/empty-text"
 refused "is not a file" --message "$out/missing" --no-description
+refused "is not a file" --message "$out/message-1" --no-description --index "$out/missing"
 
 brief comments --message "$out/message-1" --no-description
 no_blank
@@ -238,7 +267,7 @@ has "run \`sh scripts/run-checks.sh\`" message
 
 git config dispatchr.agent true
 # The checks have not passed on the staged files, so an agent gets no brief.
-said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --passages none --out "$out/unwritten.md" 2>&1) &&
+said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --passages none --out "$out/unwritten.md" 2>&1) &&
     fail "The script wrote a full brief for an agent before the checks passed: $said"
 echo "$said" >"$out/message"
 has "run \`sh scripts/run-checks.sh\`" message
@@ -259,41 +288,41 @@ repos:
 END
 git add .
 sh "$root/scripts/run-checks.sh" >"$out/checks.txt" 2>&1 || fail "run-checks.sh failed: $(cat "$out/checks.txt")"
-said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --passages none --message "$out/no-such-file" --out "$out/unwritten.md" 2>&1)
+said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --passages none --message "$out/no-such-file" --out "$out/unwritten.md" 2>&1)
 echo "$said" >"$out/message"
-has "$out/no-such-file was not found" message
+has "$out/no-such-file is not a file" message
 lacks "Traceback" message
 brief comments --message "$out/message-1" --no-description
 refused "summary" --message "$out/message-1" --message "$out/message-2" --no-description
-said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --passages none --message "$out/message-2" --out "$out/unwritten.md" 2>&1) &&
+said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --passages none --message "$out/message-2" --out "$out/unwritten.md" 2>&1) &&
     fail "A check refused the commit message, but the script still wrote a full brief for an agent: $said"
 
 echo '- notes.md: "one"' >"$out/passages"
 echo '- docs/process/review.md: "[The git command that shows the entries. If the"' >>"$out/passages"
 brief change --type "a note" --comment-read "$out/passed" --message "$out/commit" --passages "$out/passages"
 has "[The git command that shows the entries" brief.md
-has "the commit message in \`$out/commit\`. $by_agent" brief.md
+has "the commit message in \`$out/commit\`. Run every command from the folder \`$(pwd)\`. $by_agent" brief.md
 has '- notes.md: "one"' brief.md
 has "Search the project's Markdown files yourself" brief.md
 brief file notes.md --type "a plan" --passages none
 no_blank
-has "the file \`notes.md\`. $by_agent" brief.md
+has "the file \`notes.md\`. Run every command from the folder \`$(pwd)\`. $by_agent" brief.md
 has "Passages about the subject of the work:** none" brief.md
 
-said=$(python3 "$root/scripts/write-review-brief.py" file notes.md --type "a plan" --out "$out/unwritten.md" 2>&1) &&
+said=$(python3 scripts/write-review-brief.py file notes.md --type "a plan" --out "$out/unwritten.md" 2>&1) &&
     fail "An agent left out --passages, and the script did not report it: $said"
 echo "$said" >"$out/message"
 has "--passages" message
 : >"$out/empty"
 for passages in "$out/empty" "$out/missing"; do
-    said=$(python3 "$root/scripts/write-review-brief.py" file notes.md --type "a plan" --passages "$passages" --out "$out/unwritten.md" 2>&1) &&
+    said=$(python3 scripts/write-review-brief.py file notes.md --type "a plan" --passages "$passages" --out "$out/unwritten.md" 2>&1) &&
         fail "\"$passages\" holds no list, but the script accepted it: $said"
 done
 
 [ ! -e "$out/unwritten.md" ] || fail "The script wrote a brief without a list of passages"
 
 git config dispatchr.agent maybe
-said=$(python3 "$root/scripts/write-review-brief.py" file notes.md --type "a plan" --out "$out/unwritten.md" 2>&1) &&
+said=$(python3 scripts/write-review-brief.py file notes.md --type "a plan" --out "$out/unwritten.md" 2>&1) &&
     fail "Git cannot read dispatchr.agent as true or false, and the script did not report it: $said"
 echo "$said" >"$out/message"
 has "dispatchr.agent" message
@@ -301,23 +330,23 @@ has "dispatchr.agent" message
 
 git config dispatchr.agent false
 CLAUDE_CODE_CHILD_SESSION=1 brief file notes.md --type "a plan" --passages none
-has "the file \`notes.md\`. $by_agent" brief.md
+has "the file \`notes.md\`. Run every command from the folder \`$(pwd)\`. $by_agent" brief.md
 CLAUDE_CODE_CHILD_SESSION=0 brief file notes.md --type "a plan"
 lacks "$by_agent" brief.md
 
-said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --after-third "$out/report" "$base" --out "$out/brief.md" 2>&1) &&
+said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --after-third "$out/report" "$base" --out "$out/brief.md" 2>&1) &&
     fail "--after-third needs three values. The test gave it only two, and the script did not report an error: $said"
 
-said=$(python3 "$root/scripts/write-review-brief.py" change --type "two
+said=$(python3 scripts/write-review-brief.py change --type "two
 lines" --comment-read "$out/passed" --out "$out/brief.md" 2>&1) && fail "The script accepted a --type with two lines in it: $said"
 
 for report in "Comment read: changes needed (tree $tree)" "$out/words"; do
-    said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$report" --out "$out/brief.md" 2>&1) &&
+    said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$report" --out "$out/brief.md" 2>&1) &&
         fail "The script accepted --comment-read \"$report\", which is not the report of a comment read: $said"
 done
 
 sed -i.old 's/\[one line, for example/[a line, for example/' docs/process/review.md
-said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --out "$out/brief.md" 2>&1) &&
+said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --out "$out/brief.md" 2>&1) &&
     fail "Someone reworded a blank in review.md, and the script did not report it: $said"
 
 [ "$failures" -eq 0 ] || exit 1
