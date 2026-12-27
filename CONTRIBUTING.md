@@ -270,8 +270,9 @@ used to check files we write in JMRI's formats.
   that Dispatch-R leaves out is the usual case.
 - **One current answer.** When something changes, edit the text that states
   it, in every document that states it, so that no two passages disagree.
-  Git history keeps the old text, so delete it rather than leave it beside a
-  note that it was replaced.
+  To look for the other passages, run
+  `python3 scripts/find-related-passages.py`. Git history keeps the old text, so
+  delete it rather than leave it beside a note that it was replaced.
 
 ### Write for accessibility
 

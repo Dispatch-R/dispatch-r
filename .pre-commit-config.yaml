@@ -463,6 +463,13 @@ repos:
         pass_filenames: false
         files: ^scripts/(check-roadmap\.py|tests/test-check-roadmap\.py)$
 
+      - id: related-passages-tests
+        name: the tests of find-related-passages.py
+        entry: python3 scripts/tests/test-find-related-passages.py
+        language: unsupported
+        pass_filenames: false
+        files: ^scripts/(find-related-passages\.py|tests/test-find-related-passages\.py)$
+
       - id: check-architecture
         name: stand-alone crates stay stand-alone
         entry: python3 scripts/check-architecture.py
