@@ -6,29 +6,38 @@ the rest by hand. Most of the rules that the checks enforce are in
 [CONTRIBUTING.md](../../CONTRIBUTING.md) and [CODE_QUALITY.md](../../CODE_QUALITY.md).
 The rest are stated below.
 
-[GitHub](https://github.com/) runs these commands on every pull request. The run
-on GitHub also fails if the compiler gives any warning while it builds the code
-or the tests. You can run any of the commands earlier on your own machine, but
-you do not have to. If you keep a private word list, do run
-`python3 scripts/check-private-terms.py` yourself, because GitHub does not have
-the list.
+[GitHub](https://github.com/) runs the automatic checks on every pull request.
+The run on GitHub also fails if the compiler gives any warning while it builds
+the code or the tests. You can run the checks earlier on your own machine, but
+you do not have to. If you keep a private word list, run the checks yourself.
+GitHub does not have your list.
+
+First install [pre-commit](https://pre-commit.com) and a few other tools with
+`pip install -r tools/requirements-dev.txt`. Then run the command below. It
+builds the code, runs the tests, and runs most of the other checks:
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build -p dispatchrr-web -p dispatchrr-equipment -p dispatchrr-inventory --target wasm32-unknown-unknown
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-sh scripts/check-comments.sh
-python3 scripts/check-change-size.py origin/main
-sh scripts/check-plain-text.sh
-python3 scripts/check-private-terms.py
-sh scripts/check-crate-lints.sh
-python3 scripts/check-comment-density.py
-python3 scripts/check-comment-wrap.py
-cargo deny check bans sources licenses
-pre-commit run --all-files
+sh scripts/run-checks.sh
 ```
+
+To check a commit message too, save the message in a file and add the name of
+the file to the command. If you have not installed the tool for a check, the
+check fails. The output then names the tool. The other checks still run. The
+descriptions below link to the tools. Do not edit files during the run. If a
+file changes while a check runs, pre-commit reports that the check failed.
+
+The command leaves out these checks of a pull request:
+
+- the checks that need a browser, a container, or another operating system
+- the size of the web page, and the WebAssembly features that the page uses
+- the check that [JMRI](https://www.jmri.org/) can open a layout that
+  Dispatch-R saved
+- the mutation tests, the speed tests, and the builds with older versions of
+  [Rust](https://www.rust-lang.org/)
+
+The command also measures the size of your branch, starting from the main
+branch. If your branch starts from another pull request, or if the owner
+approved a large change, run the command with `SKIP=check-branch-size` in front.
 
 If you change a screen, also run the
 [screen check](../../tools/screen-check/README.md). It needs
@@ -37,7 +46,7 @@ If you change a screen, also run the
 The automatic checks also keep the code easy to read. Each of these can be run
 on its own from the repository root:
 
-- [Rust](https://www.rust-lang.org/): `cargo clippy --workspace --all-targets` also warns about functions
+- Rust: `cargo clippy --workspace --all-targets` also warns about functions
   that are too long, too tangled, or nested too deeply (limits in `clippy.toml`),
   about names that would fit any variable, such as `tmp`, about errors that are dropped, about
   a `sleep`, and about leftover `dbg!` and `println!` in library code.
@@ -345,13 +354,12 @@ on its own from the repository root:
   `.pre-commit-config.yaml`, and `scripts/tests/review-gate-callers.txt`) uses
   an option the gate no longer has.
 - Editors: `.editorconfig` sets encoding, line ends, and indentation.
-- Before a commit: the [pre-commit](https://pre-commit.com) framework runs
-  the fast checks on what is staged (`.pre-commit-config.yaml`).
-  `pre-commit run --all-files` runs them on everything, and
-  `pre-commit install` makes git run them for you, before each commit,
-  before each push, on each commit message, and after each commit. Add `-f` to
-  replace hooks installed some other way, and run it again when the types of
-  hook in `default_install_hook_types` change.
+- Before a commit: pre-commit runs the fast checks on what is staged
+  (`.pre-commit-config.yaml`). `pre-commit run --all-files` runs the fast checks
+  on everything, and `pre-commit install` makes git run them for you, before
+  each commit, before each push, on each commit message, and after each commit.
+  Add `-f` to replace hooks installed some other way, and run it again when the
+  types of hook in `default_install_hook_types` change.
 - Review gate, for LLM agents: after you run `pre-commit install`, Claude Code
   cannot commit a change until a reviewer has passed it. The review covers every
   change made since the last commit. The steps of a review are in
