@@ -51,7 +51,7 @@
    goes to the trash.
 
 The requirements this answers are INV-8 to INV-10, INV-12 to INV-15, INV-18, INV-23, INV-24,
-INV-38, INV-40, INV-48, and INV-53, within records
+INV-26, INV-38, INV-40, INV-48, and INV-53, within records
 [0001](0001-architecture-outline.md) (section 5) and
 [0003](0003-label-codes-layouts-and-licenses.md). What JMRI's files hold is
 described in [jmri-inventory-files](../reference/jmri-inventory-files.md).
@@ -87,6 +87,22 @@ proposal already filled in, costs the person a minute.
   is the part after the first hyphen that has that form. An item number may
   follow it (`12345-0042-1`). In the comment field, it is a code of that form at
   the start of the comment.
+- **Name and description:** Dispatch-R saves both in JMRI's comment field and
+  puts straight double quotes around the name. Dispatch-R does this on every
+  layout. An example of a comment is `"C.K. Holliday" Tender needs new wheels`.
+  If the comment also holds a label code, the code comes before the name.
+  Dispatch-R reads the label code first and then looks for a name in quotes. If
+  there is no name in quotes, Dispatch-R reads the remaining text as the
+  description. If the closing quote is missing, Dispatch-R treats the name as
+  part of the description. If a person types a straight double quote inside a
+  name or at the start of a description, the screen changes that quote to a
+  curly quote (“ or ”). Dispatch-R never saves a description that it would read
+  back as a label code. If nobody changes the name, the description, or the
+  label code of an item, Dispatch-R leaves the comment as it is.
+- **Nameplate:** a nameplate has a style and three colors (plate, trim, and
+  letters). Dispatch-R saves them in the extras because JMRI has no fields for
+  them. If nobody has picked a nameplate for a car or a locomotive, Dispatch-R
+  picks one that suits its type.
 - **The still-to-label list** shows only items in places where codes are in
   use. Elsewhere an item with no code is simply an item. If JMRI's Operations
   list has any locomotives, the still-to-label list leaves out every unpaired
@@ -232,6 +248,11 @@ proposal already filled in, costs the person a minute.
   Operations. If Operations has no model, Dispatch-R uses the model from the
   roster. The list of rolling stock shows the model in place of the type. If a
   locomotive has no model, the list shows the type.
+- Both lists can have a comment for a locomotive. Dispatch-R reads the name and
+  the description from the comment in Operations. If that comment is empty,
+  Dispatch-R uses the comment from the roster. If a person clears the name or
+  the description, it stays empty. If Dispatch-R enters a locomotive from the
+  roster in Operations, Dispatch-R copies the comment too.
 - **A person can add, change, or delete a locomotive while the roster cannot be
   written.** The change waits ([0007](0007-saving-changes-to-a-layout.md),
   section 7). A changed value, such as a DCC address, is shown with the roster's

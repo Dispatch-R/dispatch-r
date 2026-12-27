@@ -23,6 +23,9 @@ NCE = "NCE"
 # BCK is a railroad's initials in the techline test layout. JMRI
 # (https://www.jmri.org/) saved that layout.
 BCK = "BCK"
+# C.K. Holliday is a steam locomotive at Disneyland. The documents use its name as
+# an example.
+Holliday = "Holliday"
 # sawp-modbus is a published crate, one of the comparable crates for comment density.
 sawp = "sawp"
 

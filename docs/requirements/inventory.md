@@ -221,16 +221,26 @@ this file" there covers this file too.
   never labels anything, the rest of the app still works. A person can mark a
   box some other way, such as with a sticky note or with writing on its end.
   That marking can be recorded, and a search then finds the box.
-- **INV-26.** A record starts small and grows. Beyond the basics, a person can
-  switch on groups of fields as they need them: buying and selling (where,
+- **INV-26.** A record starts small and grows. A person can give any car or
+  locomotive a name (such as "C.K. Holliday") and a description (such as "SP
+  Heritage unit"). The name and the description are both optional. Each card in
+  a list shows the name and the description below the road number. The record of
+  a car or locomotive shows them in the same place. A search finds a car or
+  locomotive by name or by description. The Friendly look puts the name in
+  quotation marks. Dispatch-R uses the quotation marks of the person's language.
+  The Realistic look shows the name on a nameplate. A person can pick a
+  ready-made nameplate. A person can also design one by choosing a style and the
+  colors of the plate, the trim, and the letters. The letters always have enough
+  contrast with the plate (UI-22). Beyond the basics, a person
+  can switch on groups of fields as they need them: buying and selling (where,
   when, price, condition when bought, the condition of the model, who owns it
   where a collection is shared, past owners, original box kept, whether it
   is a special run or limited edition, its number in the run, the series it
   belongs to (a club's car of the year), what it is worth now, for sale, sold,
   when and for how much); the prototype (builder, class, wheel arrangement,
   era, paint scheme, AAR car type, capacity, load limit, light weight, reweigh
-  date, special markings, and a name for a car that carries one, such as a
-  sleeper) apart from the model; equipment (couplers, wheels, a resistor axle
+  date, and special markings) apart from the model; equipment (couplers,
+  wheels, a resistor axle
   for detection, weight (with its removable load and without it), lighting,
   sound, paint (painted and lettered, painted but not lettered, or
   undecorated, where road and number can stay empty), weathering, whether it
@@ -354,7 +364,9 @@ this file" there covers this file too.
   folder that uses JMRI tracks for spots or bad-order reasons, locations for
   storage places, or label codes and notes written into the comment field, is
   understood as it is, and saving keeps those conventions, so JMRI reads the
-  folder as it did before.
+  folder as it did before. Dispatch-R saves the name and the description
+  (INV-26) in JMRI's comment field. A person can read and edit both of them in
+  JMRI too.
 - **INV-41.** A storage planner helps someone set up or reorganize. The planner
   proposes a place for everything the person owns, once it has a list of their
   containers and the size of each one. Full boxes and empty ones are kept
