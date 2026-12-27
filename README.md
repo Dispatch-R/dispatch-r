@@ -44,7 +44,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md)
 first, and open an issue before writing anything large.
 
-The project's main home is [GitHub](https://github.com/Jay2645/dispatch-r).
+The project's main home is [GitHub](https://github.com/Dispatch-R/dispatch-r).
 [Tangled](https://tangled.org/jaystevens.me/Dispatch-R) has a copy of the
 project. If GitHub is down, use that copy. For the steps, see "If GitHub is down" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
