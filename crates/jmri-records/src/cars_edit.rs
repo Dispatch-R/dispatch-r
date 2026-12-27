@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
+use std::iter::Peekable;
 
 use roxmltree::Node;
 
@@ -146,6 +147,7 @@ pub fn add_cars(contents: &[u8], scale: u32, cars: &[NewCar<'_>]) -> Result<Stri
     // the file, this order is the order they are written in.
     let mut cars: Vec<_> = cars.iter().map(|car| (car.common.key(), car)).collect();
     cars.sort_by(|(id, _), (other, _)| id.cmp(other));
+    let mut listed = with_ids(children(list, "car")).peekable();
 
     for (id, car) in cars {
         if !ids.insert(id.clone()) {
@@ -167,7 +169,7 @@ pub fn add_cars(contents: &[u8], scale: u32, cars: &[NewCar<'_>]) -> Result<Stri
         };
         // The road name and number of each car in the file decide where the new
         // car goes. A stored `id` may be out of date, and JMRI rebuilds it.
-        let after = children(list, "car").find(|car| joined(*car) > id);
+        let after = first_after(&mut listed, |other| other > id.as_str());
 
         match after {
             Some(sibling) => edits.insert_before(sibling, &new)?,
@@ -223,6 +225,26 @@ pub(crate) fn value_of<'a>(element: Node<'a, '_>, name: &str) -> &'a str {
 
 pub(crate) fn joined(car: Node<'_, '_>) -> String {
     joined_key(value_of(car, "roadName"), value_of(car, "roadNumber"))
+}
+
+/// Pairs each car or locomotive with its ID. The ID is the road name and the
+/// road number put together.
+pub(crate) fn with_ids<'a, 'input: 'a>(
+    entries: impl Iterator<Item = Node<'a, 'input>>,
+) -> impl Iterator<Item = (String, Node<'a, 'input>)> {
+    entries.map(|entry| (joined(entry), entry))
+}
+
+/// Searches forward for the next entry that `sorts_after` accepts. The search
+/// starts at the entry that the last call found. Look up new IDs in ascending
+/// order, because the search never goes back.
+pub(crate) fn first_after<'a, 'input>(
+    entries: &mut Peekable<impl Iterator<Item = (String, Node<'a, 'input>)>>,
+    sorts_after: impl Fn(&str) -> bool,
+) -> Option<Node<'a, 'input>> {
+    while entries.next_if(|(id, _)| !sorts_after(id)).is_some() {}
+
+    entries.peek().map(|(_, entry)| *entry)
 }
 
 /// The attributes of a new car, in the order JMRI writes them.

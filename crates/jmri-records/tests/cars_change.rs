@@ -207,6 +207,20 @@ fn an_id_is_free_again_after_its_car_is_renamed() {
 }
 
 #[test]
+fn changed_cars_go_where_their_new_ids_sort() {
+    let [first, second] = ["ATSF1", "ATSF2"].map(|key| read(FILE, key).unwrap());
+    let mut last_in_file = first.clone();
+    last_in_file.common.road_name = "ZZ".to_owned();
+    let mut first_in_file = second.clone();
+    first_in_file.common.road_name = "AA".to_owned();
+    let changes = [(&first, &last_in_file), (&second, &first_in_file)]
+        .map(|(before, after)| CarChange { before, after });
+
+    let text = change_cars(FILE.as_bytes(), &changes).unwrap();
+    assert_eq!(car_ids(&text), ["AA2", "UP7", "ZZ1"]);
+}
+
+#[test]
 fn a_new_weight_that_is_not_a_number_is_refused() {
     let result = changed("UP7", |car| car.weight = String::from("-2"));
 

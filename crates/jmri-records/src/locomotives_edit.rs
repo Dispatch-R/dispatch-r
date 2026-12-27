@@ -15,7 +15,7 @@ use roxmltree::Node;
 
 use crate::cars::CAR_FILE;
 use crate::cars_edit::name_lists::{NameList, add_names};
-use crate::cars_edit::{joined, value_of};
+use crate::cars_edit::{first_after, joined, value_of, with_ids};
 use crate::edit::{EditError, Edits, NewElement};
 use crate::locomotives::LOCOMOTIVE_FILE;
 use crate::record_file::{RecordFileError, children, flag};
@@ -144,6 +144,7 @@ pub fn add_locomotives(
     CAR_FILE.find_list(&car_document)?;
 
     let given = given_by_model(locomotives)?;
+    let in_file = in_file_by_model(list);
     let mut engine_edits = Edits::new(&engine_document);
 
     let mut ids: HashSet<String> = children(list, "engine").map(joined).collect();
@@ -157,13 +158,14 @@ pub fn add_locomotives(
         .map(|new| (new.common.key(), new))
         .collect();
     locomotives.sort_by(|(id, _), (other, _)| id.cmp(other));
+    let mut listed_engines = with_ids(children(list, "engine")).peekable();
 
     for (id, new) in locomotives {
         if !ids.insert(id.clone()) {
             return Err(LocomotiveEditError::IdInUse(id));
         }
 
-        let values = values_of(new, list, &given)?;
+        let values = values_of(new, &in_file, &given)?;
         let attributes = attributes(&id, new, &values);
         let element = NewElement {
             name: "engine",
@@ -171,7 +173,7 @@ pub fn add_locomotives(
         };
         // To place a new locomotive, this code compares road names and numbers,
         // because a stored `id` may be out of date.
-        let after = children(list, "engine").find(|engine| joined(*engine) > id);
+        let after = first_after(&mut listed_engines, |other| other > id.as_str());
 
         match after {
             Some(sibling) => engine_edits.insert_before(sibling, &element)?,
@@ -251,6 +253,23 @@ fn given_by_model<'a>(
     Ok(models)
 }
 
+/// Reads the values of each model from the locomotive file.
+fn in_file_by_model<'a>(list: Node<'a, '_>) -> HashMap<&'a str, ModelValues> {
+    let mut models: HashMap<&str, ModelValues> = HashMap::new();
+
+    // If two locomotives have the same model, JMRI uses the values of the later
+    // one.
+    for engine in children(list, "engine") {
+        let values = models.entry(value_of(engine, "model")).or_default();
+
+        for name in MODEL_ATTRIBUTES {
+            values.extend(engine.attribute(name).map(|value| (name, value.to_owned())));
+        }
+    }
+
+    models
+}
+
 /// If a locomotive has no model, JMRI ignores these settings.
 fn check_no_model(new: &NewLocomotive<'_>) -> Result<(), LocomotiveEditError> {
     let dropped = new.horsepower.is_some() || new.weight_tons.is_some() || new.b_unit == Some(true);
@@ -268,7 +287,7 @@ fn check_no_model(new: &NewLocomotive<'_>) -> Result<(), LocomotiveEditError> {
 /// different value is an error, because JMRI would change the whole model.
 fn values_of(
     new: &NewLocomotive<'_>,
-    list: Node<'_, '_>,
+    in_file: &HashMap<&str, ModelValues>,
     given: &HashMap<&str, ModelValues>,
 ) -> Result<ModelValues, LocomotiveEditError> {
     if new.model.is_empty() {
@@ -278,21 +297,10 @@ fn values_of(
     }
 
     let given = given.get(new.model).cloned().unwrap_or_default();
-    let same_model = |engine: &Node<'_, '_>| value_of(*engine, "model") == new.model;
-    let mut engines = children(list, "engine").filter(same_model).peekable();
 
-    if engines.peek().is_none() {
+    let Some(values) = in_file.get(new.model) else {
         return Ok(given);
-    }
-
-    let mut values = ModelValues::new();
-
-    // A later entry replaces an earlier one, as in JMRI.
-    for engine in engines {
-        for name in MODEL_ATTRIBUTES {
-            values.extend(engine.attribute(name).map(|value| (name, value.to_owned())));
-        }
-    }
+    };
 
     if given
         .iter()
@@ -301,7 +309,7 @@ fn values_of(
         return Err(LocomotiveEditError::ChangesModel(new.model.to_owned()));
     }
 
-    Ok(values)
+    Ok(values.clone())
 }
 
 fn value<'a>(values: &'a ModelValues, name: &str) -> &'a str {
