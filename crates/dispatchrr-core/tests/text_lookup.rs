@@ -118,11 +118,11 @@ fn a_message_writes_a_number_the_way_its_language_does() -> TestResult {
 
 #[test]
 fn a_message_that_is_not_translated_is_gibberish() -> TestResult {
-    assert_eq!(count_cars("de", 3)?, "[ẇaaɠooƞóẇ]");
-    assert_eq!(shop_title("fr")?, "[Ẇeeřķşŧaaŧŧ]");
-    assert_eq!(shop_title("en-GB en-US")?, "[Ẇeeřķşŧaaŧŧ]");
+    assert_eq!(count_cars("de", 3)?, "[ẅάǧøñóẅłø]");
+    assert_eq!(shop_title("fr")?, "[Ŵëŕķŝțάțțłø]");
+    assert_eq!(shop_title("en-GB en-US")?, "[Ŵëŕķŝțάțțłø]");
     let only_german = message("fr en-US", "yard-title", &FluentArgs::new())?;
-    assert_eq!(only_german, "[Řaaƞɠieeřƀaaħƞħooƒ]");
+    assert_eq!(only_german, "[Ŗάñǧíëŕƃάℏñℏøƒłøñǧ]");
     Ok(())
 }
 
@@ -135,7 +135,7 @@ fn gibberish_stands_out_in_every_alphabet() -> TestResult {
     };
     let texts = TextLookup::new(&[russian])?;
     let text = texts.message(&["fr".parse()?], "shop-title", &FluentArgs::new())?;
-    assert_eq!(text, "[Мастерская]");
+    assert_eq!(text, "[Мастерскаяłøñ]");
     Ok(())
 }
 
@@ -175,7 +175,7 @@ fn a_message_with_a_term_its_language_lacks_is_gibberish() -> TestResult {
     args.set("car", "ATSF 2650");
 
     // Fluent adds an invisible character before and after each value.
-    let expected = "[Ḿaařķ ]\u{2068}ATSF 2650\u{2069}[ aaş aa ][ƀaaḓ oořḓeeř]";
+    let expected = "[Ṃάŕķł] \u{2068}ATSF 2650\u{2069}[ άŝ άł] [ƃάď øŕďëŕłø]";
     assert_eq!(message("pl", "shop-mark", &args)?, expected);
     Ok(())
 }

@@ -27,6 +27,7 @@ use icu_decimal::options::DecimalFormatterOptions;
 use icu_locale_core::Locale;
 use intl_memoizer::Memoizable;
 use intl_memoizer::concurrent::IntlLangMemoizer;
+use pseudolocalize::Pseudolocalizer;
 use unic_langid::LanguageIdentifier;
 
 type Messages = FluentBundle<FluentResource>;
@@ -135,12 +136,20 @@ impl fmt::Debug for TextLookup {
 }
 
 fn imitate(text: &str) -> Cow<'_, str> {
-    let upside_down = false;
-    let lengthen = true;
-    let gibberish = fluent_pseudo::transform(text, upside_down, lengthen);
-    // `fluent_pseudo` cannot change Russian letters. Brackets around the text
-    // tell people that a translation is missing.
-    format!("[{gibberish}]").into()
+    // Long text is often about 30% longer in other languages than in English.
+    // We add the extra letters to the last word, because a long word is the
+    // hardest thing to fit on a small screen. A space at the end of the text
+    // goes after the extra letters.
+    let (words, last_spaces) = text.split_at(text.trim_end().len());
+    let gibberish = Pseudolocalizer::new()
+        .with_increase_percentage(30)
+        .with_extension_string("łøñǧ")
+        // `pseudolocalize` cannot change Russian letters. The brackets show
+        // people that a translation is missing.
+        .with_prefix("[")
+        .with_suffix("]")
+        .transform(words);
+    format!("{gibberish}{last_spaces}").into()
 }
 
 fn load(files: &[TextFile]) -> Result<BTreeMap<LanguageIdentifier, Messages>, TextFileError> {
