@@ -91,6 +91,25 @@ fn a_name_that_is_in_use_keeps_its_contents() {
 }
 
 #[test]
+fn a_file_can_move_into_a_folder_that_is_missing() {
+    let (_folder, access) = made_up_layout().unwrap();
+    let extras = access.layout_folder().join("dispatch-r");
+    let file = extras.join("layout.json");
+    access.write_new(&file, b"{}").unwrap();
+
+    let outside = access.layout_folder().join("new/layout.json");
+    let error = access.rename(&file, &outside).unwrap_err();
+    assert!(matches!(error, AccessError::NotOurs(_)), "{error}");
+    assert!(!access.layout_folder().join("new").exists());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{}");
+
+    let backup = extras.join("backups/2026-12-24/layout.json");
+    access.rename(&file, &backup).unwrap();
+    assert_eq!(fs::read_to_string(&backup).unwrap(), "{}");
+    assert!(!file.exists());
+}
+
+#[test]
 fn removing_a_file_that_is_already_gone_succeeds() {
     let (_folder, access) = made_up_layout().unwrap();
     let extras = access.layout_folder().join("dispatch-r");

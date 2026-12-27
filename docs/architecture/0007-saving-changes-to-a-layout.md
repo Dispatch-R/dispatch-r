@@ -338,13 +338,20 @@ has no place for. Section 7 lists its contents.
   (section 2), before a hand-over or a check-out, and when it quits. If the
   folder cannot be written, Dispatch-R writes the copy when the folder can be
   written again.
-- **Dispatch-R never writes over a copy.** It writes the new copy under a
-  temporary name, flushes it, and gives it a name with the next number. That
-  number is higher than every number in the folder and in the database, so the
-  number always goes up. Dispatch-R opens the new copy and checks it. Then it
-  moves the older copies to the backups. If Dispatch-R stops in the middle, the
-  next start deletes each file that still has a temporary name. If several
-  copies are left, the copy with the highest number is the newest.
+- **Dispatch-R never writes over a copy.** It first makes the new copy in its
+  data folder, opens it, and checks it. It then writes the copy into the
+  layout's folder under a temporary name, flushes it, and reads it back. If the
+  file in the layout's folder matches the copy in the data folder, Dispatch-R
+  gives the file a name with the next number. It then moves the older copies to
+  the backups. If the file does not match, the older copies stay where they are.
+  The database keeps the number of the last copy. The next number is higher than
+  the number in the database and the number of each copy in the folder. While
+  Dispatch-R looks for the next number, it ignores each number above
+  1,000,000,000. A stranger may have put a file with the highest possible number
+  in the layout's folder. Such a file could use up the numbers for new copies.
+  If Dispatch-R stops in the middle, the next start deletes each file that still
+  has a temporary name. If several copies are left, the newest copy has the
+  highest number that Dispatch-R does not ignore.
 - **Dispatch-R does not trust a copy that it did not write.** A layout can come
   from a stranger. Dispatch-R reads such a copy with the settings that SQLite
   has for [files from an unknown source](https://sqlite.org/security.html), and

@@ -6,6 +6,8 @@
 //! during a save. [`network_share`] finds out if a path leads to another
 //! computer. [`data_folder`] warns about a data folder on another computer.
 //! [`running_mark`] keeps two running programs out of the same data folder.
+//! [`database_copy`] writes a copy of the layout's database into the layout's
+//! folder.
 //!
 //! [`prepared_answer`] sends the browser an answer that a module prepared.
 //! [`web_page`] finds the file that a browser asks for. [`web_server`] sends
@@ -21,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 pub mod data_folder;
+pub mod database_copy;
 pub mod entry_point;
 pub mod install_settings;
 pub mod last_good_copy;
