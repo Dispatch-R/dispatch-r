@@ -8,6 +8,7 @@
 //! [`running_mark`] keeps two running programs out of the same data folder.
 //! [`database_copy`] writes a copy of the layout's database into the layout's
 //! folder. [`database_copier`] makes these copies while Dispatch-R runs.
+//! [`database_restore`] replaces a damaged database with one of the copies.
 //! [`backups`] names the folders of the backups and chooses which old versions
 //! to delete.
 //!
@@ -28,6 +29,7 @@ pub mod backups;
 pub mod data_folder;
 pub mod database_copier;
 pub mod database_copy;
+pub mod database_restore;
 pub mod entry_point;
 pub mod install_settings;
 pub mod last_good_copy;

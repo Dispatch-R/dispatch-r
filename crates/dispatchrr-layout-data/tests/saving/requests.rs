@@ -32,6 +32,27 @@ fn a_saved_request_is_still_there_after_a_restart() -> TestResult {
     Ok(())
 }
 
+// The clock of a computer can be wrong. The save with the highest number is the
+// newest one.
+#[test]
+fn the_newest_save_gives_its_time() -> TestResult {
+    let folder = tempdir()?;
+    let mut database = database(&folder)?;
+    assert_eq!(database.last_saved_at()?, None);
+
+    for (id, time) in [
+        (FIRST, utc_datetime!(2026-12-24 18:30)),
+        (SECOND, utc_datetime!(2026-12-23 9:15)),
+    ] {
+        let mut request = move_car(id, "yard", id.as_bytes()[12])?;
+        request.saved_at = time;
+        database.save(&request)?;
+        assert_eq!(database.last_saved_at()?, Some(time));
+    }
+
+    Ok(())
+}
+
 #[test]
 fn the_time_of_a_save_is_kept_in_utc() -> TestResult {
     let folder = tempdir()?;

@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use dispatchrr_core::PermanentId;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, ErrorCode, OpenFlags};
 use rusqlite_migration::{Migrations, SchemaVersion};
 
 use super::{LayoutDatabase, MIGRATIONS, connect, copy::find_mistake, prepare_for};
@@ -22,6 +22,10 @@ impl LayoutDatabase {
     /// [`OpenError::WrongTables`] if its tables differ from the tables that
     /// Dispatch-R makes. Returns the errors of [`LayoutDatabase::open`] too.
     pub fn open_copy(file: &Path, layout_id: PermanentId) -> Result<Self, OpenError> {
+        Self::check_and_open(file, layout_id).map_err(find_damage)
+    }
+
+    fn check_and_open(file: &Path, layout_id: PermanentId) -> Result<Self, OpenError> {
         let connection = connect(file, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         // SQLite recommends these settings for a file from an unknown source
         // (https://sqlite.org/security.html).
@@ -33,6 +37,21 @@ impl LayoutDatabase {
         }
 
         Self::with_layout(prepare_for(layout_id, connection)?)
+    }
+}
+
+// The first bytes of the file describe the file format. If one of them is
+// damaged, SQLite returns its general error code or reports a read-only
+// database. SQLite calls the general code `SQLITE_ERROR`, and rusqlite calls it
+// `Unknown`.
+fn find_damage(error: OpenError) -> OpenError {
+    let OpenError::Database(cause) = &error else {
+        return error;
+    };
+
+    match cause.sqlite_error_code() {
+        Some(ErrorCode::Unknown | ErrorCode::ReadOnly) => OpenError::Damaged(cause.to_string()),
+        _ => error,
     }
 }
 

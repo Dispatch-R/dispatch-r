@@ -61,11 +61,6 @@ TODO: Save the file list of each save. If the power fails during a save,
 Dispatch-R needs the list to finish the save. See section 2 of record 0007 for
 the contents of the list.
 
-TODO: Find the newest copy in the layout's folder and open it. If a layout moves
-to another computer, Dispatch-R on that computer needs the history and facts
-from the copy. If the database is damaged, Dispatch-R needs the copy too. See
-section 7 of record 0007 for the rules.
-
 TODO: Save the state of the layout. A layout can be handed over to another
 program, checked out to another computer, or read-only. Dispatch-R must still
 have this information after a restart. In each of these states, Dispatch-R must
