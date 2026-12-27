@@ -620,7 +620,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
         run: |
-          if gh api "$PULL" --jq '.labels[].name' | grep --quiet --line-regexp 'slower is fine'; then
+          labels=$(gh api "$PULL" --jq '.labels[].name')
+          if grep --quiet --line-regexp 'slower is fine' <<< "$labels"; then
             echo "The label \"slower is fine\" is on this pull request."
             exit 0
           fi
@@ -628,7 +629,7 @@ jobs:
       - name: Run the speed benchmarks
         env:
           MAIN: ${{ steps.main.outputs.commit }}
-        run: python3 scripts/run-speed-checks.py $MAIN
+        run: python3 scripts/run-speed-checks.py ${MAIN:+"$MAIN"}
       - name: The speed checks' own tests
         run: |
           python3 scripts/tests/test-run-speed-checks.py
@@ -771,7 +772,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
         run: |
-          if gh api "$PULL" --jq '.labels[].name' | grep --quiet --line-regexp 'slower is fine'; then
+          labels=$(gh api "$PULL" --jq '.labels[].name')
+          if grep --quiet --line-regexp 'slower is fine' <<< "$labels"; then
             echo "The label \"slower is fine\" is on this pull request."
             exit 0
           fi
