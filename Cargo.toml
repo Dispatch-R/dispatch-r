@@ -68,10 +68,11 @@ print_stderr = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 
-# Builds the web page as small as possible, because a phone downloads it.
+# A phone downloads the web page. The page runs faster with `opt-level = "s"`
+# than with `opt-level = "z"`. The download is a little larger.
 [profile.web-page]
 inherits = "release"
-opt-level = "z"
+opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
