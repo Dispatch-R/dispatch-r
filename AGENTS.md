@@ -151,8 +151,10 @@ What follows from the difference:
   ends with that line, or if Claude Code wrote the description, a job on
   [GitHub](https://github.com/) repeats the check. If a pull request is over the
   size limit in CONTRIBUTING.md, split it. Never waive the limit yourself. Do
-  not skip `check-change-size`, and do not add the "large change" label. Pull
-  requests may be stacked, each on the branch of the pull request before it.
+  not skip `check-change-size`. Do not add the "large change" label. Do not add
+  the "slower is fine" label, which turns off the comparison of speed with the
+  main branch. Pull requests may be stacked, each on the branch of
+  the pull request before it.
   Never push to the main branch on GitHub, and never force a push. Never merge a
   pull request, with one exception. If you work for the project's owner, and
   every commit in a pull request is from
