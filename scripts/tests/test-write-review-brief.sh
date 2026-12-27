@@ -59,9 +59,10 @@ by_agent="An AI agent did this work."
 echo "The owner's words: a stop is never refused." >"$out/words"
 echo "Add a line" >"$out/commit"
 echo "Comment read: every sentence passes (tree $tree)" >"$out/passed"
-printf 'Which one?\n\nComment read: changes needed (tree %s)\n' "$tree" >"$out/marked"
+printf '> The cars are\n> moved.\nWhich cars?\n\nComment read: changes needed (tree %s)\n' "$tree" >"$out/marked"
+printf '> The cars are moved.\n\nDecision: rebuilt, because the sentence did not name the cars.\n' >"$out/decisions"
 
-brief change --type "a note" --comment-read "$out/marked" --comment-read "$out/passed" \
+brief change --type "a note" --comment-read "$out/marked" --comment-read "$out/passed" --comment-decisions "$out/decisions" \
     --message "$out/commit" --source "$out/words" --note /tmp/plan.md --private-terms /tmp/terms.md
 no_blank
 has "changes needed (tree $tree), with the report in \`$out/marked\`" brief.md
@@ -84,6 +85,40 @@ has "Choose the reviewer's model yourself." message
 lacks "Choose the reviewer's model" brief.md
 head -n 1 "$out/message" >"$out/first"
 has "Your whole brief is the file" first
+
+# A full reviewer must not get the decisions, because they hold the author's
+# reasons.
+lacks "did not name the cars" brief.md
+
+# A report that marks sentences has to quote them, and the author has to give a
+# decision for each quoted sentence.
+printf 'Line 3 is unclear.\n\nComment read: changes needed (tree %s)\n' "$tree" >"$out/unquoted"
+printf '> The cars are moved.\nThe cars are fine.\n' >"$out/undecided"
+printf '> Another sentence.\nDecision: rebuilt.\n' >"$out/elsewhere"
+printf '> The cars are moved.\nDecision:\n' >"$out/empty-decision"
+refused() {
+    words=$1
+    shift
+    said=$(python3 "$root/scripts/write-review-brief.py" change --type x "$@" --out "$out/refused.md" 2>&1) &&
+        fail "The script accepted $*"
+    case $said in
+    *"$words"*) ;;
+    *) fail "The script refused $*. Its message should hold \"$words\". The script printed: $said" ;;
+    esac
+}
+refused "quotes no sentence" --comment-read "$out/unquoted" --comment-decisions "$out/decisions"
+refused "--comment-decisions" --comment-read "$out/marked"
+for decisions in undecided elsewhere empty-decision; do
+    refused "The cars are moved." --comment-read "$out/marked" --comment-decisions "$out/$decisions"
+done
+
+# A line that holds only ">" ends a quote, so two sentences need two decisions.
+printf '> The cars are moved.\n>\n> The trains are late.\n\nComment read: changes needed (tree %s)\n' "$tree" >"$out/two"
+printf '> The cars are moved. The trains are late.\nDecision: rebuilt.\n' >"$out/joined"
+printf '> The cars are moved.\nDecision: rebuilt.\n> The trains are late.\nDecision: kept.\n' >"$out/both"
+refused "The trains are late." --comment-read "$out/two" --comment-decisions "$out/joined"
+brief change --type "a note" --comment-read "$out/two" --comment-read "$out/marked" --comment-decisions "$out/both"
+refused "The trains are late." --comment-read "$out/marked" --comment-read "$out/two" --comment-decisions "$out/decisions"
 
 # The author explains the change in the description, so a full
 # reviewer must not get it.

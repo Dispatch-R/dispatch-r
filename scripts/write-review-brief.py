@@ -10,6 +10,11 @@ the repository root:
     python3 scripts/write-review-brief.py file PATH --type "..." --out FILE
     python3 scripts/write-review-brief.py comments --message MESSAGE --description DESCRIPTION --out FILE
 
+If the comment reader marked any sentences, add --comment-decisions and the path
+of a decisions file to the command for the full review. The file holds each
+marked sentence and the author's decision about it.
+See "The comment read" in docs/process/review.md.
+
 The comments brief holds each commit message and the description of the pull
 request. Give --message once for each planned commit. If you have not written a
 description, give --no-description in place of --description.
@@ -103,7 +108,8 @@ def review_brief(args):
         work = f"`git diff {base} {staged}`"
         work += f", and the commit message in `{args.message}`." if args.message else "."
         tree = f"{staged}. To print this hash, run `{command(args.index, 'write-tree')}`. The change is compared with {base}."
-        comment_read = "; ".join(args.comment_read)
+        check_decisions([quote for _, quotes in args.comment_read for quote in quotes], args.comment_decisions)
+        comment_read = "; ".join(result for result, _ in args.comment_read)
         show_entries = f"diff {base} {staged} -- {SEPARATE_TYPES}"
         entries = f"To see the entries, run `git {show_entries}`." if git(*show_entries.split()) else ""
 
@@ -199,6 +205,49 @@ def comment_brief(args):
     return fill("\n\n".join([tree, *paragraphs]), "the commit messages and the description", texts)
 
 
+def quoted_blocks(lines):
+    """Yields a pair for each block of lines that start with `>`.
+
+    The pair holds the text of the block and the index of the line after the block.
+    A line that holds only `>` ends a block. The function puts one space between words. If the report and the
+    decisions file break a quoted sentence in different places, the two quotes still match.
+    """
+    words = []
+    for index, line in enumerate([*lines, ""]):
+        quoted = line.lstrip().removeprefix(">").split() if line.lstrip().startswith(">") else []
+        if quoted:
+            words += quoted
+        elif words:
+            yield " ".join(words), index
+            words = []
+
+
+def check_decisions(quotes, decisions):
+    """If the decisions file has no `Decision:` line under a quoted sentence, the script exits."""
+    if not quotes:
+        return
+
+    if decisions is None:
+        sys.exit(
+            "The comment reader marked some sentences. Write a file that quotes each of them. Under each quote, write a line"
+            ' that starts with "Decision:". Then add --comment-decisions and the path of the file.'
+        )
+
+    lines = decisions.split("\n")
+    decided = set()
+    for quote, after in quoted_blocks(lines):
+        following = next((line for line in lines[after:] if line.strip() not in ("", ">")), "")
+        if following.startswith("Decision:") and following.removeprefix("Decision:").strip():
+            decided.add(quote)
+
+    missing = [quote for quote in quotes if quote not in decided]
+    if missing:
+        sys.exit(
+            'These quoted sentences have no "Decision:" line under them in the decisions file:\n'
+            + "\n".join(f"> {quote}" for quote in missing)
+        )
+
+
 def one_line(text):
     if "\n" in text.strip():
         raise argparse.ArgumentTypeError("Write one line that names the type of work. Do not describe your changes.")
@@ -232,14 +281,18 @@ def text_of_file(value):
 
 
 def comment_read_result(value):
-    """Takes the result from the last line of a report. Returns the result and the path of the report."""
+    """Takes the result from the last line of a report.
+
+    Returns a line that holds the result and the path of the report. Also returns the sentences that the report quotes.
+    """
     if value == BY_A_PERSON:
-        return value
+        return value, []
 
     if not os.path.isfile(value):
         raise argparse.ArgumentTypeError(f'Give the path of a report, or "{BY_A_PERSON}".')
 
-    last_line = Path(value).read_text(encoding="utf-8").strip().rpartition("\n")[2]
+    report = Path(value).read_text(encoding="utf-8").strip()
+    last_line = report.rpartition("\n")[2]
     result = re.fullmatch(r"Comment read: ((every sentence passes|changes needed) \(tree [0-9a-f]{40}\))", last_line)
     if not result:
         raise argparse.ArgumentTypeError(
@@ -247,7 +300,14 @@ def comment_read_result(value):
             ' or "Comment read: changes needed (tree HASH)", with nothing else on the line.'
         )
 
-    return f"{result[1]}, with the report in `{Path(value).resolve()}`"
+    quotes = [quote for quote, _ in quoted_blocks(report.split("\n"))]
+    if result[2] == "changes needed" and not quotes:
+        raise argparse.ArgumentTypeError(
+            f"The report in {value} asks for changes and quotes no sentence. The reader has to quote each marked sentence on"
+            ' lines that start with "> ". Run the comment read again with a new reader.'
+        )
+
+    return f"{result[1]}, with the report in `{Path(value).resolve()}`", quotes
 
 
 def arguments():
@@ -264,6 +324,13 @@ def arguments():
         action="append",
         help="a file with the whole report of a comment read. If there were two comment reads, give this option"
         f' twice. If no LLM worked on the change, write "{BY_A_PERSON}"',
+    )
+    change.add_argument(
+        "--comment-decisions",
+        type=text_of_file,
+        help="a file that quotes each sentence that a comment read marked. Write a line that starts with"
+        ' "Decision:" under each quote. On that line, say what you did with the sentence, and give your reason. The'
+        " full reviewer does not get the file",
     )
     change.add_argument("--message", help="the file that holds the commit message")
     change.add_argument(
