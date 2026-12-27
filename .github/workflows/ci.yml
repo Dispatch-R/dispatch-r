@@ -578,31 +578,55 @@ jobs:
 
   # This job reads and edits the files of a railroad as large as Miniatur
   # Wunderland. Then it makes a list of 18,000 made-up entries for the
-  # alias-search crate and searches the list. Last, it searches 13,000 cars and
-  # 5,000 locomotives with the search that is made for the Find screen. The job
-  # fails if one of these steps takes too many processor instructions.
+  # alias-search crate and searches the list. Last, it runs the Find screen's
+  # search on 13,000 cars and 5,000 locomotives. The job fails if one of these
+  # steps takes too many processor instructions. On a pull request, the job also
+  # fails if a step takes over 3% more instructions than on main.
   # The limits are in crates/jmri-records/benches/mega.rs,
   # crates/alias-search/benches/search.rs, and
   # crates/dispatchrr-inventory/benches/item_search.rs.
   speed:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # We compare with the code in the first parent of the checked-out
+          # commit.
+          fetch-depth: 2
       - run: rustup toolchain install --profile minimal --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: gungraun/setup-gungraun@c4b0ee72531e780f10f46002e9fbca5d2e31558b # v1.1.4
         with:
           valgrind-strategy: system
-      - name: Read and edit a very large railroad within the limits
-        run: cargo bench -p jmri-records --bench mega --locked
-      - name: Make and search a list of 18,000 entries within the limits
-        run: cargo bench -p alias-search --bench search --locked
-      - name: Search 13,000 cars and 5,000 locomotives within the limits
-        run: cargo bench -p dispatchrr-inventory --bench item_search --locked
+      # If the owner of the repository thinks a change is worth the extra
+      # instructions, the owner adds the label "slower is fine" to the pull
+      # request. To run this job again after that, choose "Re-run jobs" on
+      # GitHub (https://github.com/).
+      - name: Find the commit to compare with
+        id: main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          labels=$(gh api "$PULL" --jq '.labels[].name')
+          if grep --quiet --line-regexp 'slower is fine' <<< "$labels"; then
+            echo "The label \"slower is fine\" is on this pull request."
+            exit 0
+          fi
+          echo "commit=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
+      - name: Run the speed benchmarks
+        env:
+          MAIN: ${{ steps.main.outputs.commit }}
+        run: python3 scripts/run-speed-checks.py ${MAIN:+"$MAIN"}
+      - name: The speed checks' own tests
+        run: python3 scripts/tests/test-run-speed-checks.py
 
   # On a pull request, cargo-mutants breaks only the code that the pull request
   # changed. This job checks that a test fails each time.
