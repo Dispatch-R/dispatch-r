@@ -259,8 +259,23 @@ fn a_locomotive_shows_what_we_know_about_its_dcc_record() {
     let only_dcc_record = locomotive(RecordKeys::Dcc(dcc()));
     assert_eq!(row(unread)[3], "DCC record cannot be read");
     assert_eq!(row(no_dcc_record)[3], "No matching DCC record");
-    assert_eq!(row(only_dcc_record)[3], "Only a DCC record");
+    let remark = "Only a DCC record: Santa Fe 2650";
+    assert_eq!(row(only_dcc_record)[3], remark);
     assert_eq!(row(locomotive(both))[3], "");
+}
+
+#[test]
+fn the_remark_leaves_out_the_name_of_a_dcc_record_that_the_row_already_shows() {
+    let mut without_number = locomotive(RecordKeys::Dcc("Big Boy".to_owned()));
+    without_number.details.common.full_road_number = String::new();
+    without_number.road_number = RoadNumber::with_base("");
+    let same_name = locomotive(RecordKeys::Dcc("ATSF 12345".to_owned()));
+
+    for (locomotive, name) in [(without_number, "Big Boy"), (same_name, "ATSF 12345")] {
+        let row = row(locomotive);
+        assert_eq!(row[0], format!("{name}\nBoxcar"));
+        assert_eq!(row[3], "Only a DCC record");
+    }
 }
 
 // The made-up names in this test are in brackets. If the page has a word

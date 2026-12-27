@@ -96,10 +96,20 @@ pub(crate) fn remarks(item: &InventoryItem) -> Result<Vec<String>, MessageError>
 
     if item.is_unpaired() {
         remarks.push(match item.dcc_key() {
-            Some(_) => message("inventory-only-dcc-record")?,
+            Some(dcc_key) => only_dcc_record(item, dcc_key)?,
             None => message("inventory-no-dcc-record")?,
         });
     }
 
     Ok(remarks)
+}
+
+fn only_dcc_record(item: &InventoryItem, dcc_key: &str) -> Result<String, MessageError> {
+    if name(item) == dcc_key {
+        return message("inventory-only-dcc-record");
+    }
+
+    let mut args = FluentArgs::new();
+    args.set("record", dcc_key);
+    message_with("inventory-only-dcc-record-named", &args)
 }
