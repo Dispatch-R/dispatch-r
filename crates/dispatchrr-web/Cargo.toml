@@ -20,6 +20,15 @@ dispatchrr-equipment = { path = "../dispatchrr-equipment" }
 dispatchrr-inventory-screens = { path = "../dispatchrr-inventory-screens" }
 dispatchrr-look-friendly = { path = "../dispatchrr-look-friendly" }
 dispatchrr-web-shell = { path = "../dispatchrr-web-shell" }
+tracing-subscriber = { version = "0.3", default-features = false, features = [
+  "registry",
+], optional = true }
+tracing-web = { version = "0.1.4", optional = true }
+
+[features]
+# Shows each marked function in the browser's profiler. See
+# docs/process/profiling.md.
+markers = ["dep:tracing-subscriber", "dep:tracing-web"]
 
 [lints]
 workspace = true

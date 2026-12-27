@@ -112,6 +112,7 @@ fn refresh_forever(
 }
 
 // Replaces the list that the browser gets.
+#[tracing::instrument(level = "trace", skip_all)]
 fn prepare_items(items: &AnswerSource, layout: &OpenLayout, settings: Option<&LayoutSettings>) {
     let list = ItemList {
         items: layout.inventory_items(settings),

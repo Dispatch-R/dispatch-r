@@ -196,7 +196,7 @@ impl LayoutItems {
         // TODO: Split this work up, or move it off the browser's main thread.
         // While cars move, the page can stop again after every request.
         if !unchanged {
-            let list: ItemList = match serde_json::from_str(&answer.text.await?) {
+            let list: ItemList = match parse_list(&answer.text.await?) {
                 Ok(list) => list,
                 Err(problem) => return Ok(bad_answer(&problem.into())),
             };
@@ -216,6 +216,11 @@ impl LayoutItems {
         }));
         Ok(Status::Newest)
     }
+}
+
+#[tracing::instrument(level = "trace", skip_all)]
+fn parse_list(text: &str) -> serde_json::Result<ItemList> {
+    serde_json::from_str(text)
 }
 
 fn reason_for_no_list(unreadable: &[UnreadablePart]) -> Status {
