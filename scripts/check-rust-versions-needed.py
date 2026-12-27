@@ -58,19 +58,38 @@ class CheckError(Exception):
     """
 
 
+def events(printed):
+    """Returns the JSON events that cargo-msrv printed."""
+    return [json.loads(line) for line in printed.splitlines() if line.startswith("{")]
+
+
+def reason(done):
+    """Returns the explanation that the failed command printed."""
+    printed = events(done.stderr)
+    reasons = [event["reason"]["description"] for event in printed if event.get("type") == "terminate_with_failure"]
+
+    # If no version of Rust builds the crate, cargo-msrv gives only a general
+    # reason. The compiler's errors are in the output of the last build.
+    if any(event.get("result") == {"success": False} for event in printed):
+        reasons += [event["error"] for event in printed if "error" in event][-1:]
+
+    return "\n".join(reasons) or done.stderr + done.stdout
+
+
 def run(command, folder):
+    """Runs a command and returns its result. If the command fails, this function raises `CheckError`."""
     environment = {key: value for key, value in os.environ.items() if key not in FLAGS}
     done = subprocess.run(command, cwd=folder, env=environment, capture_output=True, text=True, check=False)
 
     if done.returncode:
-        raise CheckError(f"{' '.join(command)}\n{done.stderr}{done.stdout}")
+        raise CheckError(f"{' '.join(command)}\n{reason(done)}")
 
-    return done.stdout
+    return done
 
 
 def members(folder):
     """Returns what `cargo metadata` prints about the workspace and its crates."""
-    printed = run(["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"], folder)
+    printed = run(["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"], folder).stdout
     return json.loads(printed)
 
 
@@ -87,7 +106,7 @@ def web_page_crates(folder, names):
         return set()
 
     command = ["cargo", "tree", "--locked", "-p", WEB_PAGE, "--target", BROWSER, "-e", "normal,build"]
-    printed = run([*command, "--prefix", "none"], folder)
+    printed = run([*command, "--prefix", "none"], folder).stdout
     return {line.split()[0] for line in printed.splitlines() if line} & names
 
 
@@ -97,16 +116,13 @@ def lowest_for_target(folder, package, target):
     # The script does not build the tests for the browser, because a browser
     # runs only the program.
     check += [] if target == BROWSER else ["--all-targets"]
-    search = ["cargo", "msrv", "--output-format", "minimal", "find", "--target", target]
+    # The "minimal" output of cargo-msrv leaves out the reason for a failure.
+    search = ["cargo", "msrv", "--output-format", "json", "find", "--target", target]
     search += ["--manifest-path", package["manifest_path"]]
     search += ["--min", f"1.{OLDEST_MINOR}", "--max", package["declared"]]
-    answer = run([*search, "--", *check], folder).split()
-
-    # cargo-msrv prints "none" if no version in the range builds the crate.
-    if not answer or answer[-1] == "none":
-        raise CheckError(f"{package['name']} does not build with Rust {package['declared']} for {target}")
-
-    return minor(answer[-1])
+    printed = events(run([*search, "--", *check], folder).stderr)
+    version = next(event["result"]["version"] for event in printed if event.get("type") == "subcommand_result")
+    return minor(version)
 
 
 def lowest_needed(folder, package, targets):
