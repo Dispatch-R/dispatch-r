@@ -28,6 +28,13 @@ fn locomotive_models_match_with_or_without_separators() {
 }
 
 #[test]
+fn every_entry_with_the_same_text_is_found() {
+    let list = SearchList::new([["Boxcar", "Red"], ["Red", "Hopper"], ["Boxcar", "Boxcar"]]);
+    assert_eq!(list.find("boxcar"), [0, 2]);
+    assert_eq!(list.find("red"), [0, 1]);
+}
+
+#[test]
 fn the_texts_of_an_entry_are_not_joined_to_each_other() {
     assert_eq!(SearchList::new([["SD", "40"]]).find("SD40"), [0; 0]);
 }
