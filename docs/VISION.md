@@ -47,8 +47,12 @@ decision.
 3. **Obvious over configurable.** The defaults are chosen so that the common
    task needs no setup, and the advanced settings stay out of its way. Every
    screen is plain and obvious to someone who is not at home with computers:
-   large targets, whole cards to tap, and only the words that are needed.
-   Press the help key on any screen for a tour that explains each control.
+   large targets, whole cards to tap, and only the words that are needed. Press
+   the help key on any screen for a tour that explains each control. Dispatch-R
+   does what a person expects. A person at the layout can tell why something
+   happened without looking at a screen. If the right behavior is unclear,
+   Dispatch-R follows the most similar tool that people already know, such as a
+   command station, a throttle app, or JMRI.
 4. **Made for everyone.** Model railroading is for everyone, and Dispatch-R
    strives to support inclusion. Many model railroaders are older or have a
    disability; some may no longer travel to shows or visit friends' layouts. Every
