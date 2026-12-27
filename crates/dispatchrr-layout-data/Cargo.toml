@@ -11,11 +11,15 @@ categories.workspace = true
 
 [dependencies]
 dispatchrr-core = { path = "../dispatchrr-core" }
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled", "serde_json", "time"] }
 rusqlite_migration = "2.9"
+serde = { version = "1", default-features = false, features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+time = { version = "0.3.55", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"
+time = { version = "0.3.55", default-features = false, features = ["macros"] }
 
 [lints]
 workspace = true

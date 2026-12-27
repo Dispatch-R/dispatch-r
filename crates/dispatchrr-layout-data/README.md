@@ -27,12 +27,25 @@ never read or copy its file with `std::fs`. On Linux and on a Mac, a program
 loses the lock if it opens the same file in another way and then closes it ([How
 To Corrupt An SQLite Database File](https://sqlite.org/howtocorrupt.html)).
 
-TODO: Save changes in the database. Without them, a person's work is not kept.
-The database holds only the layout's ID so far.
+`LayoutDatabase::save` saves a request in one step. The step saves the changes,
+the new facts, and the save mark. If the step fails, nothing of the request is
+saved.
+
+TODO: Use this crate in the server. The server needs this crate to save a
+change.
+
+TODO: Save the file list of each save. If the power fails during a save,
+Dispatch-R needs the list to finish the save. See section 2 of record 0007 for
+the contents of the list.
+
+TODO: Copy the database into the layout's folder. Without the copy, a layout
+that moves to another computer leaves its history and facts behind. See section
+7 of record 0007 for the rules.
 
 TODO: Save the state of the layout. A layout can be handed over to another
 program, checked out to another computer, or read-only. Dispatch-R must still
-have this information after a restart. If a layout is in one of these three
-states, Dispatch-R must not write to JMRI's files. Dispatch-R keeps each change
-in the database until it can write JMRI's files again. See sections 3 and 8 of
+have this information after a restart. In each of these states, Dispatch-R must
+not write to JMRI's files. If the layout is handed over, Dispatch-R writes
+nothing at all to the layout's folder. Dispatch-R keeps each change in the
+database until it can write to JMRI's files again. See sections 3 and 8 of
 record 0007 for the rules.
