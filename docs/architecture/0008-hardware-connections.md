@@ -19,8 +19,8 @@
 4. **The fast clock in Dispatch-R sets the time for the layout.** A person can
    pick a command station's clock to set the time instead.
 5. **A helper machine runs Dispatch-R as a helper.** If the helper loses the
-   server while Dispatch-R is driving trains, the helper stops the trains on its
-   command stations.
+   server, the helper stops the trains that Dispatch-R was driving on the
+   helper's command stations.
 
 The requirements this answers are HW-1 to HW-4, HW-10, HW-14, HW-15, HW-17,
 HW-19, HW-21, and UI-20. It fills in section 10 of
@@ -130,9 +130,10 @@ to zero at once, without momentum.
   connection cannot read.
 - **A LocoNet consist is stopped and checked through its top locomotive.** The
   slots linked to it hold no speed, so they count as stopped with it.
-- **A paused track counts as track power off.** The pause can come from
-  Dispatch-R, a handheld throttle, or another program. Every locomotive that
-  Dispatch-R drives on that track is then set to zero (HW-15).
+- **If a track is paused, Dispatch-R treats it as if someone had switched track
+  power off.** The pause can come from Dispatch-R, a handheld throttle, or
+  another program. Every locomotive that Dispatch-R drives on that track is then
+  set to zero (HW-15).
 - **Ending a pause counts as switching track power on** (0004, section 11).
   Before track power comes on, the connection sets every locomotive it can reach
   to zero. If it cannot confirm one, the person is told that trains may start.
@@ -170,44 +171,33 @@ seconds, every screen names it.
   to the command station itself, because a network bridge can stay up while the
   command station is off.
 - Every screen then shows what was lost.
-- **If Dispatch-R is driving any train and loses a connection that trains depend
-  on, it makes the emergency stop through every other connection** (HW-17).
-  Trains depend on these things:
-  - hardware that sends commands to locomotives, such as a command station;
-  - anything that switches or measures track power, such as a circuit breaker or
-    a smart plug that feeds the track;
-  - a detector, or any other sensor that may tell a program or a signal where a
-    train is;
-  - a switch, the bridge of a turntable, or any other track that moves;
-  - a signal.
-- **The list covers only the devices that the layout uses.** A Home Assistant
-  install can have thousands of other devices in the same house. If a helper is
-  lost, Dispatch-R looks at the devices on every connection that the helper
-  runs.
-- **If Dispatch-R cannot tell whether trains depend on a device, it assumes that
-  they do.** A flow outside Dispatch-R may use a sensor to stop its train, and a
-  smart plug may feed the track. Each sensor and each plug counts until someone
-  records that no train depends on it. A device with no recorded type counts
-  too. The office lists these devices, so that someone can fill in what is
-  missing. The server shell keeps a list of the connections that trains depend
-  on, so that it can make the stop without waiting. A connection is on the list
-  if one of its devices counts. If the shell does not have the list yet, it
-  assumes that trains depend on every connection.
-- If a lost connection has only devices such as lights and speakers on it, the
-  trains keep running. If a program was driving a train through that connection,
-  the program loses that train ([0010](0010-train-safety.md), section 3).
+- **If Dispatch-R is driving any train and loses the connection to a command
+  station, it makes the emergency stop through every other connection** (HW-17).
+- **If Dispatch-R loses a sensor or a switch that a program uses for its train,
+  the program loses that train** ([0010](0010-train-safety.md), section 3). A
+  train that runs itself uses the detectors and the switches on its route. A
+  flow, a script, or another program can tell Dispatch-R which devices it uses.
+  If a program was driving its train through the lost connection, the program
+  also loses that train.
+- **If the lost connection has no command station and no program needs it, every
+  train keeps running.**
 - **When the hardware answers again,** the connection does these things in
   order:
-  1. If a stop is still to be made, stops at once every locomotive that
-     Dispatch-R was driving there. On DCC-EX, it sends `<!>` first, which also
-     stops every other locomotive on the command station's list. On LocoNet, it
-     asks again for the slot of each locomotive, because the slot may have
-     changed. It does not pause the track in this step.
+  1. Sends any stop that it could not send while it was lost. If Dispatch-R made
+     the stop because the connection was lost, the connection stops only the
+     locomotives that Dispatch-R was driving there. If the command station
+     reports a locomotive at a speed that Dispatch-R did not send, someone else
+     has driven that locomotive. The connection then leaves the locomotive
+     alone. If the connection missed an emergency stop that someone made, it
+     stops every locomotive. On DCC-EX, it then sends `<!>` before anything
+     else. If the connection missed no such stop, it does not send `<!>`. On
+     LocoNet, it asks again for the slot of each locomotive, because the slot
+     may have changed. It does not pause the track in this step.
   2. Finds out what is there and what it can do.
-  3. Finishes the stop, by the steps in section 3. If a locomotive's stop is
-     already confirmed, the connection does not send it again. If someone has
-     driven a locomotive since step 1, the connection leaves that locomotive
-     alone.
+  3. Finishes the stop for the locomotives from step 1, in the way that section
+     3 describes. If a locomotive's stop is already confirmed, the connection
+     does not send it again. If someone has driven a locomotive since step 1,
+     the connection leaves that locomotive alone.
   4. Reads track power, the locomotives, and the switches and sensors.
   5. Accepts requests.
 - If a stop is still to be made and step 2 takes more than three seconds, every
@@ -223,11 +213,11 @@ seconds, every screen names it.
   open and accepts commands again, so that someone can drive or stop every train
   there. Whoever asked to disconnect is told the name of that locomotive, and
   can still choose to disconnect.
-- If Dispatch-R shuts down while it is driving a train, it makes the emergency
-  stop first. It waits up to three seconds for the stop to be confirmed, and
-  then ends. If a train's stop was not confirmed, that train stays on the list
-  of trains being driven. At the next start, Dispatch-R does the same as after a
-  crash (0001, section 4).
+- Before Dispatch-R shuts down, it stops every train that it is driving. It
+  waits up to three seconds for the stops to be confirmed, and then ends. If a
+  train's stop was not confirmed, that train stays on the list of trains being
+  driven. At the next start, Dispatch-R does the same as after a crash (0001,
+  section 4).
 - **Opening a USB connection restarts some command stations,** such as DCC-EX on
   an [Arduino](https://www.arduino.cc/) board. After any gap, the connection
   reads everything again. Before the person connects such a command station, the
@@ -299,12 +289,11 @@ confirm it (HW-19). The decoder record covers the rest of programming.
 - The server decides everything. The helper passes commands to its command
   stations and passes back what they report.
 - **The helper and the server send each other a message every second.** In each
-  of its messages, the server reports whether Dispatch-R is driving any train on
-  the layout. A command to move a train or switch track power on also counts as
-  driving, until the next message. If no message reaches the helper for five
-  seconds and Dispatch-R was driving, the helper makes the emergency stop on its
-  command stations. The trains there stop even when the server has crashed or
-  lost its power.
+  of its messages, the server lists the trains that Dispatch-R is driving on the
+  helper's command stations. A command to move a train puts that train on the
+  list at once. If no message reaches the helper for five seconds, the helper
+  stops the trains on the list. Those trains stop even when the server has
+  crashed or lost its power.
 - **A stop that a helper made by itself is reported to the server.** The server
   may never have noticed that the link was silent.
   - The helper gives the stop a number. It puts that number in every message
@@ -314,9 +303,7 @@ confirm it (HW-19). The decoder record covers the rest of programming.
   - If the same number arrives more than once, the server acts on it only the
     first time. If the server still counted the helper as connected, it now
     counts the helper as lost. In that case, it also makes the emergency stop
-    for a lost connection (section 4), even if every train has already stopped.
-  - The helper's command stations do not get this stop again, because the helper
-    has already made it.
+    for a lost command station (section 4).
 - Removing a helper disconnects its command stations. If Dispatch-R is driving
   any train, the emergency stop goes out first, and the token ends afterwards
   (HW-14).
@@ -344,6 +331,8 @@ detail there could leave a train running. Try these cases too:
   `OPC_IDLE`;
 - what a throttle with a knob does right after a stop;
 - what a command station does with a speed that is set while track power is off;
+- whether a command station reports a short circuit differently from track power
+  that someone switched off;
 - whether trains start when a command station switches power back on by itself
   after a short circuit;
 - whether checking a stop on 400 slots takes more than three seconds;

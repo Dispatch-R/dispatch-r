@@ -84,8 +84,8 @@ Words used here:
 3. **Different types of state are kept apart:** the layout (the folder and the
    layout's database), the install (secrets and this computer's settings), and
    the live state of the layout (in memory only, apart from the list of trains
-   being driven, the route locks in force, and the last known place of each
-   train, which section 4 describes).
+   being driven and the last known place of each train, which section 4
+   describes).
 4. **Every thing has one permanent ID, in one format, used everywhere.** A thing
    never has a second key. The format is chosen for the strictest place an ID
    will ever be used.
@@ -195,7 +195,7 @@ These decisions follow the standing rules below:
   or has run out is not one, so a stop sent with that token is refused (ACC-6).
   If a broker's link to Dispatch-R was down and the broker held a stop back,
   Dispatch-R drops that stop, and every screen shows it (0004, section 11). An
-  emergency stop, the stop when a controller drops off and the stop after a
+  emergency stop, the stop when a controller drops off, and the stop after a
   crash are never held up by anything (0004, section 11). If a program loses its
   train, Dispatch-R stops that train right away. Dispatch-R also stops every
   other train that could reach it ([0010](0010-train-safety.md), section 3). The
@@ -426,9 +426,7 @@ other way it is the opposite.
   stops one train, the connection refuses any speed for that train that was
   checked before that stop. The list is written by the shell before a command is
   handed to a connection, so that disk write never happens in the layout's task.
-  The line also hands route locks to another task to be written. The route is
-  not given until the write is done. See [0010](0010-train-safety.md) for the
-  detail.
+  See [0010](0010-train-safety.md) for the detail.
 - **Nothing slow happens in that task.** Saving files and talking to hardware
   are handed to other tasks. Even at the size of the largest layouts
   (ARCH-8), with about 1,300 trains reporting where they are (HW-17), changes
@@ -489,9 +487,10 @@ other way it is the opposite.
   database goes into the layout's folder. If the server starts while the
   layout's folder cannot be reached, the server works from the database (0007,
   section 7).
-- Live state is rebuilt by asking the hardware after a restart. Dispatch-R
-  never restores a speed or turns track power back on from memory of what it
-  was doing before.
+- Live state is rebuilt by asking the hardware after a restart. Dispatch-R never
+  restores a speed or turns track power back on from memory of what it was doing
+  before. A train that runs itself can go on with its run, and gets a new speed
+  for that (0014, section 6).
 - **One scrap of live state is written down: which locomotives Dispatch-R last
   commanded and has not since brought to a stop.** The list is kept in the
   install's data folder. A locomotive is added, and the list is on disk, before
@@ -502,43 +501,33 @@ other way it is the opposite.
   Dispatch-R can see that a handheld throttle has taken it over, since it is
   then no longer Dispatch-R's to stop. A train from before a crash also comes
   off when someone closes the message about it (below). While the locomotive
-  runs, a change of speed does not touch the list. Switching track power on
-  through Dispatch-R counts as driving too, because a command station can start
-  trains again when it powers up: a mark that Dispatch-R switched power on goes
-  on the list before that command is sent. It comes off once Dispatch-R has seen
-  what that power-up set moving. Each train that started goes on the list in its
-  own right. The mark itself is cleared, so that power switched on for a session
-  in which Dispatch-R drives nothing leaves the list empty. The list goes by
-  what a locomotive was last told, whoever holds a lease on it. A container can
-  restart the program within seconds of a crash. If the list is not empty when
-  the program comes back, and the time limit below has not passed, the program
-  makes an emergency stop before doing anything else. The emergency stop covers
-  every train on the layout, even a train that is not on the list (0004, section
-  11). With an empty list it does nothing. Without the list, a crash would leave
-  a train running with nobody holding it and a fresh server with no record of
-  it. This only helps if the program comes back. It does not replace a stop that
-  works without Dispatch-R (a button on the command station, a handheld
-  throttle, the power switch), which every layout should have within reach. The
-  stopping is done as each hardware connection comes up, before that connection
-  accepts any request. A mark that an emergency stop is standing is kept beside
-  the list. The mark does not count as a train being driven, and it keeps
-  programs from driving after a restart until someone clears the stop. If a
-  program loses its train, Dispatch-R stops that train and the trains that could
-  reach it ([0010](0010-train-safety.md), section 3). A mark for that stop is
-  kept beside the list too. The trains that programs have to wait for, because a
-  person stopped them, are kept there too and do not count as being driven
-  ([0010](0010-train-safety.md), section 3).
-- **If Dispatch-R cannot read one of these notes after a restart, it assumes
-  that it was driving trains and that an emergency stop is standing.** The notes
+  runs, a change of speed does not touch the list. If a train starts because
+  Dispatch-R switched track power on, Dispatch-R adds that train to the list.
+  The list goes by what a locomotive was last told, whoever holds a lease on it.
+  A container can restart the program within seconds of a crash. If the list is
+  not empty when the program comes back, and the time limit below has not
+  passed, the program stops the trains on the list before doing anything else.
+  Nobody has to clear that stop. With an empty list it does nothing. Without the
+  list, a crash would leave a train running with nobody holding it and a fresh
+  server with no record of it. This only helps if the program comes back. It
+  does not replace a stop that works without Dispatch-R (a button on the command
+  station, a handheld throttle, the power switch), which every layout should
+  have within reach. The stopping is done as each hardware connection comes up,
+  before that connection accepts any request. A mark that an emergency stop is
+  standing is kept beside the list. The mark does not count as a train being
+  driven, and it keeps programs from driving after a restart until someone
+  clears the stop. If a program loses its train, Dispatch-R stops that train and
+  the trains that could reach it ([0010](0010-train-safety.md), section 3). A
+  mark for that stop is kept beside the list too. The trains that programs have
+  to wait for, because a person stopped them, are kept there too and do not
+  count as being driven ([0010](0010-train-safety.md), section 3).
+- **If Dispatch-R cannot read one of these notes after a restart, it goes on
+  without that note.** The mark for an emergency stop is the one exception. If
+  Dispatch-R cannot read that mark, the emergency stop still stands. The notes
   are the list of trains being driven, the marks for stops, and the list of
-  trains that programs have to wait for. Dispatch-R writes every note when it is
-  set up. If a note is missing later, Dispatch-R treats it as a note that it
-  cannot read. After Dispatch-R has made the emergency stop, or after someone
-  closes the message below, it writes the notes again. If it could not read
-  which trains programs have to wait for, programs have to wait for every
-  locomotive. Someone can then give back one locomotive, or give them all back
-  in one step. If Dispatch-R cannot write the mark for a stop, every screen
-  warns that a restart would clear the stop.
+  trains that programs have to wait for. Dispatch-R then writes the note again.
+  If Dispatch-R cannot write the mark for a stop, every screen warns that a
+  restart would clear the stop.
 - **If the data folder is on a network share, Dispatch-R keeps the notes of this
   section on a disk of its own computer.** The data folder holds a copy.
   Decision records 0009, 0010, 0013, and 0014 describe more notes. Dispatch-R
@@ -566,25 +555,20 @@ other way it is the opposite.
     example, a new container has no notes.
   - **When Dispatch-R closes, it records in the notes and in the copy that it
     closed properly.** If two computers take turns and Dispatch-R closes
-    properly each time, the next start shows no message about missing trains. No
-    extra switches are locked.
+    properly each time, the next start shows no message about missing trains.
   - **If Dispatch-R goes on with the copy, it also looks at the notes on this
     computer.** If the notes do not record that Dispatch-R closed properly, it
-    also keeps every train, stop, and route lock in them. The rule for the
-    emergency stop covers those trains too. For example, a computer loses its
-    connection to the file server while it drives a train. Another computer then
-    takes over the data folder. If the first computer then crashes and starts
-    again within the time limit, Dispatch-R still makes an emergency stop.
-  - **If Dispatch-R goes on with a copy that was not closed properly, the copy
-    can leave out a train or a route.** The rule for the emergency stop stays
-    the same: Dispatch-R makes the stop if a train is on the list and the time
-    limit has not passed. A message on every screen also warns that more trains
-    may be running. The emergency stop is beside the message. Programs wait, and
-    every switch stays locked as if Dispatch-R could not read the route locks
-    ([0010](0010-train-safety.md), section 6). The message, the wait, and the
-    locks stay through a restart. The wait ends when someone who may clear an
-    emergency stop closes the message. The message, the wait, and the locks also
-    apply if this computer has notes and the copy is missing or damaged.
+    also takes over every train and every stop in those notes. The rule for the
+    stop after a crash covers those trains too. For example, a computer loses
+    its connection to the file server while it drives a train. Another computer
+    then takes over the data folder. If the first computer then crashes and
+    starts again within the time limit, Dispatch-R still stops that train.
+  - **If Dispatch-R did not close properly, the copy can be missing a train.**
+    If the time limit has not passed, Dispatch-R stops the trains on the list. A
+    message on every screen also warns that more trains may be running. The
+    emergency stop is beside the message. The message stays through a restart
+    until someone who may clear an emergency stop closes it. The message also
+    appears if this computer has notes and the copy is missing or damaged.
   - **While Dispatch-R runs, it looks at the number of the copy before it writes
     the copy.** If the notes do not list that number, another computer has taken
     over the data folder. Dispatch-R then writes nothing more there, starts no
@@ -599,32 +583,26 @@ other way it is the opposite.
   - **If the data folder is on a disk of the same computer, the notes are in the
     data folder.** No copy is needed. A USB stick is a disk of the computer too.
     The notes move with the stick.
-- **The emergency stop after a crash has a time limit of five minutes.** After
+- **The stop after a crash has a time limit of five minutes.** After
   five minutes, people have usually dealt with the trains. A stop would then
   surprise whoever is driving.
   - **The time of the crash.** While Dispatch-R drives a train, it saves the
-    time beside that train on the list every five seconds. The mark for track
-    power has a time beside it too. After a crash, that time stays as it is
-    until someone drives the train again. If Dispatch-R cannot save the time,
-    every screen warns that a restart may not stop the trains.
+    time beside that train on the list every five seconds. After a crash, that
+    time stays as it is until someone drives the train again. If Dispatch-R
+    cannot save the time, every screen warns that a restart may not stop the
+    trains.
   - **What the limit covers.** It starts at the newest time that was on the list
     when Dispatch-R started again. Driving a train after that does not move it.
     If a connection comes up after the limit, it does not get that stop. The
     limit also covers a stop that Dispatch-R made because it was shutting down,
     or because the computer was going to sleep. It covers no other stop. If
     someone had already made an emergency stop, a connection that missed it
-    still gets it, however late it is back (HW-17).
+    still gets it, however late it is back.
   - **After the limit,** a message on every screen names the trains that got no
-    stop. The emergency stop is beside their names. If the mark for track power
-    is on the list, the message shows that trains may have started. If the list
-    cannot be read, the message shows that the names are lost. The message
-    stays, also through a restart, until someone who may clear an emergency stop
-    closes it. If nobody has driven those trains since the crash, closing the
-    message takes them off the list.
-  - **Programs wait.** After a crash, programs get no locomotive and cannot
-    switch track power on until each connection that had a train on the list has
-    the stop. If the limit passes first, programs wait until someone closes the
-    message. Clearing the emergency stop does not end that wait.
+    stop. The emergency stop is beside their names. The message stays, also
+    through a restart, until someone who may clear an emergency stop closes it.
+    If nobody has driven those trains since the crash, closing the message takes
+    them off the list.
   - **If Dispatch-R cannot tell how long ago the crash was,** it counts the five
     minutes from its own start, with the clock that only runs forward (section
     3). A [Raspberry Pi](https://www.raspberrypi.com/) without a clock battery
@@ -638,11 +616,7 @@ other way it is the opposite.
   - **Waking from sleep** counts as a start after a crash if a train is still on
     the list. Every lease then ends. A lease that ends this way makes no stop of
     its own. A connection that was lost during the sleep makes none either.
-- **A second scrap is written down: the route locks in force,** in the install's
-  data folder, so that a restart never releases a route a train has been given.
-  A lock is on disk before its route is given. See [0010](0010-train-safety.md),
-  section 6, for what a lock holds.
-- **A third scrap is written down: which train was last on which track,** in the
+- **A second scrap is written down: which train was last on which track,** in the
   install's data folder. Detectors show that a block is occupied, but most
   cannot tell which train is there. After a restart the trains come back marked
   "last known", and the list never decides that track is clear
@@ -1042,14 +1016,14 @@ Rules for saving a module's data and for what the module may touch:
   stays in the folder untouched. Switching a module off also switches off the
   modules that list it as a dependency. Before that happens, the office shows a
   warning.
-- **Switching a module off that is driving trains makes an emergency stop
-  first.** Every lease held by an automation the module runs, or by one that
-  goes off with it, is ended, and every train on the layout is stopped (0004,
-  section 11) while the connections that reach them are still on. The office
-  shows a warning before the trains stop. Switching a connection module off
-  while Dispatch-R is driving any train is disconnecting it (HW-14). Dispatch-R
-  asks first. The stop is sent through every connection, that one included,
-  before the connection goes.
+- **Before Dispatch-R switches off a module that is driving trains, it stops
+  those trains.** Every lease held by an automation the module runs, or by one
+  that goes off with it, is ended. Dispatch-R stops those trains and every train
+  that could reach them (0004, section 11). Dispatch-R sends the stops before
+  any connection to those trains goes off. The office shows a warning before the
+  trains stop. Switching a connection module off while Dispatch-R is driving any
+  train is disconnecting it (HW-14). Dispatch-R asks first. The stop is sent
+  through every connection, that one included, before the connection goes.
 
 ### The program is a list of modules
 
