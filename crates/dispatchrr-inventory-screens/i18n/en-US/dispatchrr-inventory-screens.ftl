@@ -38,9 +38,18 @@ inventory-no-connection = No connection. This list is from { $date }, { $time }.
 inventory-no-newer-list = Can't get a newer list. This list is from { $date }, { $time }.
 
 # If the server cannot open the folder with the layout's records, people see
-# these two paragraphs in place of the list.
+# this message in place of the list.
 inventory-no-folder = Can't open the layout's folder. Check that its drive or shared folder is connected.
-inventory-no-folder-yet = Your cars will show here once it can be read.
+
+# If the server cannot read a file, people see one of these messages. A file has
+# places, cars, or locomotives in it. $file is the name of the file, such as
+# OperationsCarRoster.xml. If the list has older records from the file, people
+# see one of the next three messages above the list.
+inventory-old-places = Can't read { $file }. Places may be out of date.
+inventory-old-cars = Can't read { $file }. Your cars may be out of date.
+inventory-old-locomotives = Can't read { $file }. Your locomotives may be out of date.
+# If the file's records are missing, people see this message.
+inventory-cannot-read-file = Can't read { $file }.
 
 # A car or locomotive can have a label with a code on it. This button lists the
 # cars and locomotives that still need a label. $count is how many of them there
