@@ -6,6 +6,7 @@
 //! during a save. [`network_share`] finds out if a path leads to another
 //! computer. [`data_folder`] warns about a data folder on another computer.
 //! [`running_mark`] keeps two running programs out of the same data folder.
+//! [`in_use_mark`] keeps two installs from changing the same layout.
 //! [`database_copy`] writes a copy of the layout's database into the layout's
 //! folder. [`database_copier`] makes such a copy after each change.
 //! [`database_restore`] replaces a damaged database with the newest good copy.
@@ -31,10 +32,12 @@ pub mod database_copier;
 pub mod database_copy;
 pub mod database_restore;
 pub mod entry_point;
+pub mod in_use_mark;
 pub mod install_settings;
 pub mod last_good_copy;
 pub mod layout_access;
 pub mod layout_files;
+mod mark_file;
 pub mod network_share;
 pub mod password;
 pub mod prepared_answer;
