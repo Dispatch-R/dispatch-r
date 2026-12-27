@@ -1272,7 +1272,9 @@ name = "dispatchrr-equipment"
 version = "0.0.1"
 dependencies = [
  "dispatchrr-core",
+ "gungraun",
  "petgraph",
+ "railroad-names",
  "serde",
 ]
 

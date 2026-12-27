@@ -7,8 +7,9 @@ use std::collections::{HashMap, HashSet};
 
 use petgraph::algo::dinics;
 use petgraph::graph::DiGraph;
+use railroad_names::is_same_railroad;
 
-use crate::locomotive_link::has_code_or_copy_number;
+use crate::locomotive_link::base_numbers_fit;
 use crate::{LinkEntry, link_records};
 
 // Entries with the same road name, full road number, and base number. If
@@ -130,8 +131,7 @@ fn may_be_same_locomotive(equipment: &Group<'_>, dcc: &Group<'_>) -> bool {
         return false;
     }
 
-    let roads_fit = equipment.road == dcc.road || equipment.road.is_empty() || dcc.road.is_empty();
-    let both_have_code_or_copy = has_code_or_copy_number(equipment) && has_code_or_copy_number(dcc);
-    let bases_fit = equipment.parts.base == dcc.parts.base && !both_have_code_or_copy;
-    roads_fit && (equipment.number == dcc.number || bases_fit)
+    let numbers_fit = equipment.number == dcc.number || base_numbers_fit(equipment, dcc);
+    let has_empty_road = equipment.road.is_empty() || dcc.road.is_empty();
+    numbers_fit && (has_empty_road || is_same_railroad(equipment.road, dcc.road))
 }

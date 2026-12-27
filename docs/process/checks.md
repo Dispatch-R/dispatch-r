@@ -405,7 +405,9 @@ on its own from the repository root:
   `cargo bench -p dispatchrr-inventory --bench item_search` reads and prepares a
   list of 13,000 cars and 5,000 locomotives and then searches it. If one step
   takes much more work than before, the command fails.
-  `python3 scripts/run-speed-checks.py origin/main` runs all three
+  `cargo bench -p dispatchrr-equipment --bench locomotive_link` fails when
+  linking 5,000 locomotives to their DCC records takes much more work than before.
+  `python3 scripts/run-speed-checks.py origin/main` runs all four
   benchmarks. A benchmark then also fails if it needs over 3% more
   instructions than on the main branch. The automatic checks run that comparison
   on each pull request. If the owner thinks a change is worth the extra
@@ -417,8 +419,9 @@ on its own from the repository root:
   change is worth the extra work, raise the fixed limit in the same change. The
   label turns off only the 3% comparison. The fixed limits are in
   `crates/jmri-records/benches/mega.rs`,
-  `crates/alias-search/benches/search.rs`, and
-  `crates/dispatchrr-inventory/benches/item_search.rs`.
+  `crates/alias-search/benches/search.rs`,
+  `crates/dispatchrr-inventory/benches/item_search.rs`, and
+  `crates/dispatchrr-equipment/benches/locomotive_link.rs`.
 - `cargo test -p jmri-records --test other_layouts` reads railroads that
   other modelers published. The test for a railroad you have not downloaded is
   shown as ignored. See

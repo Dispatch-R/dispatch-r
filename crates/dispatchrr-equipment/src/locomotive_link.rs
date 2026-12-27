@@ -8,10 +8,13 @@
 
 use std::collections::{HashMap, HashSet};
 
+use railroad_names::is_same_railroad;
+
 use crate::dcc_key_link::link_by_dcc_key;
 use crate::{RecordLinks, RoadNumber};
 
-/// The road name and number from an equipment record or a DCC record.
+/// Holds the road name and number of an equipment record or a DCC record. If a
+/// DCC record has neither, take both from its key, such as `Santa Fe 2650`.
 #[derive(Debug, Clone, Copy)]
 pub struct LinkEntry<'a> {
     /// The road name, such as `ATSF`.
@@ -39,12 +42,18 @@ pub struct RecordLink {
 // An entry with its index in the caller's list.
 type Indexed<'a> = (usize, LinkEntry<'a>);
 
-// A road name with a full road number or a base number.
-type Key<'a> = (&'a str, &'a str);
+// Holds an equipment entry and a DCC entry. They may be the same locomotive.
+#[derive(Clone, Copy)]
+struct Pair<'a> {
+    equipment: Indexed<'a>,
+    dcc: Indexed<'a>,
+}
 
-// Maps each key to its entry's index, or to `None` if several entries share the
-// key.
-type ByKey<'a> = HashMap<Key<'a>, Option<usize>>;
+// Holds the locomotives that we can still link by road name and number.
+struct Unlinked<'a> {
+    equipment: Vec<Indexed<'a>>,
+    dcc: Vec<Indexed<'a>>,
+}
 
 /// Links entries by DCC key. Then links the other locomotives by road name and
 /// number. Set `dcc_was_read` to `false` if the DCC records could not be read
@@ -62,16 +71,15 @@ pub fn link_records(
     skipped_equipment.extend(&links.disputed_equipment);
     let mut skipped_dcc = links.settled_dcc();
     skipped_dcc.extend(&links.disputed_dcc);
-    let mut equipment = entries_that_can_link(equipment, &skipped_equipment);
-    let mut dcc = entries_that_can_link(dcc, &skipped_dcc);
-    let equipment_by_number = by_key(&equipment, full_number);
-    let dcc_by_number = by_key(&dcc, full_number);
-    let by_number = link_single_matches(&equipment_by_number, &dcc_by_number);
-    links.pairs.extend(by_number);
-
-    equipment.retain(|(_, entry)| !dcc_by_number.contains_key(&full_number(entry)));
-    dcc.retain(|(_, entry)| !equipment_by_number.contains_key(&full_number(entry)));
-    links.pairs.extend(link_by_base_number(equipment, dcc));
+    let unlinked = Unlinked {
+        equipment: entries_that_can_link(equipment, &skipped_equipment),
+        dcc: entries_that_can_link(dcc, &skipped_dcc),
+    };
+    let by_number = link_by_number(&unlinked).into_iter();
+    links.pairs.extend(by_number.map(|pair| RecordLink {
+        equipment: pair.equipment.0,
+        dcc: pair.dcc.0,
+    }));
     links
 }
 
@@ -91,60 +99,157 @@ fn entries_that_can_link<'a>(
         .collect()
 }
 
-// Links `2650` to `2650-0042`. Either one can be the equipment entry.
-fn link_by_base_number(equipment: Vec<Indexed<'_>>, dcc: Vec<Indexed<'_>>) -> Vec<RecordLink> {
-    let (equipment_with_code_or_copy, equipment_without_code_or_copy) =
-        split_by_code_or_copy_number(equipment);
-    let (dcc_with_code_or_copy, dcc_without_code_or_copy) = split_by_code_or_copy_number(dcc);
+// TODO: Also use the railroad names that a person added, such as "Warbonnet"
+// for ATSF. The layout's settings need a place for those names first.
+fn link_by_number<'a>(unlinked: &Unlinked<'a>) -> Vec<Pair<'a>> {
+    let repeated_equipment = repeated_entries(&unlinked.equipment);
+    let repeated_dcc = repeated_entries(&unlinked.dcc);
+    let has_repeated_entry = |pair: &Pair<'_>| {
+        repeated_equipment.contains(&pair.equipment.0) || repeated_dcc.contains(&pair.dcc.0)
+    };
 
-    let mut links = link_single_matches(&equipment_without_code_or_copy, &dcc_with_code_or_copy);
-    links.extend(link_single_matches(
-        &equipment_with_code_or_copy,
-        &dcc_without_code_or_copy,
-    ));
+    let same_number = unlinked.pairs_that_fit(|entry| entry.number, have_same_full_number);
+    let (mut links, mut without_code_or_copy): (Vec<_>, Vec<_>) = only_single_fits(&same_number)
+        .into_iter()
+        .filter(|pair| !has_repeated_entry(pair))
+        .partition(|pair| {
+            has_code_or_copy_number(&pair.equipment.1) || has_code_or_copy_number(&pair.dcc.1)
+        });
+
+    // Both lists can have a `2650`. If a `2650-0042` is left over, it may be
+    // the same locomotive as one of these. A person then has to pair them.
+    let after_codes = unlinked.without(&links);
+    let entries = after_codes.equipment.iter().chain(&after_codes.dcc);
+    let groups = group_by(entries, |entry| &entry.parts.base);
+    without_code_or_copy.retain(|pair| !has_another_with_base_number(&groups, pair));
+    links.extend(without_code_or_copy);
+
+    // If an entry has the same full number as an entry in the other list, we do
+    // not compare its base number.
+    let others = unlinked.without(&same_number);
+    let same_base_number = others.pairs_that_fit(|entry| &entry.parts.base, may_share_base_number);
+    let mut by_base_number = only_single_fits(&same_base_number);
+    by_base_number.retain(|pair| !has_repeated_entry(pair));
+    links.extend(by_base_number);
     links
 }
 
-fn split_by_code_or_copy_number(entries: Vec<Indexed<'_>>) -> (ByKey<'_>, ByKey<'_>) {
-    let (with, without): (Vec<_>, Vec<_>) = entries
-        .into_iter()
-        .partition(|(_, entry)| has_code_or_copy_number(entry));
-    (by_key(&with, base_number), by_key(&without, base_number))
+// Returns the indexes of the entries whose road name and full road number are
+// in the same list twice. A person has to pair these entries.
+fn repeated_entries(entries: &[Indexed<'_>]) -> HashSet<usize> {
+    let by_number = group_by(entries, |entry| entry.number);
+    let is_repeated = |(index, entry): &Indexed<'_>| {
+        let mut same_number = by_number.get(entry.number).into_iter().flatten();
+        same_number.any(|(other, twin)| index != other && have_same_full_number(entry, twin))
+    };
+    let repeated = entries.iter().filter(|entry| is_repeated(entry));
+    repeated.map(|(index, _)| *index).collect()
 }
 
-pub(crate) fn has_code_or_copy_number(entry: &LinkEntry<'_>) -> bool {
-    entry.parts.code.is_some() || entry.parts.copy_number.is_some()
+impl<'a> Unlinked<'a> {
+    // Looks for pairs only among the entries with the same `number`. If we
+    // compared every entry with every other entry, a large layout would take
+    // too long.
+    fn pairs_that_fit(
+        &self,
+        number: fn(&LinkEntry<'a>) -> &'a str,
+        fit: fn(&LinkEntry<'_>, &LinkEntry<'_>) -> bool,
+    ) -> Vec<Pair<'a>> {
+        let dcc_by_number = group_by(&self.dcc, number);
+        let pairs = self.equipment.iter().flat_map(|&equipment| {
+            let same_number = dcc_by_number
+                .get(number(&equipment.1))
+                .into_iter()
+                .flatten();
+            let dcc = same_number.filter(move |dcc| fit(&equipment.1, &dcc.1));
+            dcc.map(move |&dcc| Pair { equipment, dcc })
+        });
+        pairs.collect()
+    }
+
+    fn without(&self, pairs: &[Pair<'_>]) -> Self {
+        let equipment: HashSet<_> = pairs.iter().map(|pair| pair.equipment.0).collect();
+        let dcc: HashSet<_> = pairs.iter().map(|pair| pair.dcc.0).collect();
+        let mut others = Self {
+            equipment: self.equipment.clone(),
+            dcc: self.dcc.clone(),
+        };
+        others
+            .equipment
+            .retain(|(index, _)| !equipment.contains(index));
+        others.dcc.retain(|(index, _)| !dcc.contains(index));
+        others
+    }
 }
 
-fn link_single_matches(equipment: &ByKey<'_>, dcc: &ByKey<'_>) -> Vec<RecordLink> {
-    equipment
+// Groups the entries that have the same `number`.
+fn group_by<'a: 'b, 'b>(
+    entries: impl IntoIterator<Item = &'b Indexed<'a>>,
+    number: fn(&LinkEntry<'a>) -> &'a str,
+) -> HashMap<&'a str, Vec<Indexed<'a>>> {
+    let mut groups = HashMap::<_, Vec<_>>::new();
+
+    for entry in entries {
+        groups.entry(number(&entry.1)).or_default().push(*entry);
+    }
+
+    groups
+}
+
+// Returns true if an entry outside the pair has the same road name and base
+// number as either entry of the pair.
+fn has_another_with_base_number(
+    by_base_number: &HashMap<&str, Vec<Indexed<'_>>>,
+    pair: &Pair<'_>,
+) -> bool {
+    let fits_pair = |entry: &LinkEntry<'_>| {
+        have_same_base_number(entry, &pair.equipment.1) || have_same_base_number(entry, &pair.dcc.1)
+    };
+    let numbers = HashSet::from([&pair.equipment.1.parts.base, &pair.dcc.1.parts.base]);
+    let entries = numbers
         .iter()
-        .filter_map(|(key, entry)| {
-            Some(RecordLink {
-                equipment: (*entry)?,
-                dcc: (*dcc.get(key)?)?,
-            })
-        })
+        .filter_map(|number| by_base_number.get(number.as_str()))
+        .flatten();
+    // The count includes both entries of the pair.
+    entries.filter(|(_, entry)| fits_pair(entry)).count() > 2
+}
+
+// Returns the pairs in which neither entry fits any other entry.
+fn only_single_fits<'a>(pairs: &[Pair<'a>]) -> Vec<Pair<'a>> {
+    let mut equipment_fits = HashMap::new();
+    let mut dcc_fits = HashMap::new();
+
+    for pair in pairs {
+        *equipment_fits.entry(pair.equipment.0).or_insert(0) += 1;
+        *dcc_fits.entry(pair.dcc.0).or_insert(0) += 1;
+    }
+
+    let pairs = pairs.iter().copied();
+    pairs
+        .filter(|pair| equipment_fits.get(&pair.equipment.0) == Some(&1))
+        .filter(|pair| dcc_fits.get(&pair.dcc.0) == Some(&1))
         .collect()
 }
 
-fn by_key<'a>(entries: &[Indexed<'a>], key: fn(&LinkEntry<'a>) -> Key<'a>) -> ByKey<'a> {
-    let mut found = HashMap::new();
-
-    for (index, entry) in entries {
-        found
-            .entry(key(entry))
-            .and_modify(|only| *only = None)
-            .or_insert(Some(*index));
-    }
-
-    found
+fn have_same_full_number(one: &LinkEntry<'_>, other: &LinkEntry<'_>) -> bool {
+    one.number == other.number && is_same_railroad(one.road, other.road)
 }
 
-fn full_number<'a>(entry: &LinkEntry<'a>) -> Key<'a> {
-    (entry.road, entry.number)
+fn have_same_base_number(one: &LinkEntry<'_>, other: &LinkEntry<'_>) -> bool {
+    one.parts.base == other.parts.base && is_same_railroad(one.road, other.road)
 }
 
-fn base_number<'a>(entry: &LinkEntry<'a>) -> Key<'a> {
-    (entry.road, &entry.parts.base)
+fn may_share_base_number(one: &LinkEntry<'_>, other: &LinkEntry<'_>) -> bool {
+    base_numbers_fit(one, other) && is_same_railroad(one.road, other.road)
+}
+
+// The entry `2650` can be the same locomotive as `2650-0042`. The entries
+// `2650-0042` and `2650-0043` are different locomotives.
+pub(crate) fn base_numbers_fit(one: &LinkEntry<'_>, other: &LinkEntry<'_>) -> bool {
+    one.parts.base == other.parts.base
+        && !(has_code_or_copy_number(one) && has_code_or_copy_number(other))
+}
+
+fn has_code_or_copy_number(entry: &LinkEntry<'_>) -> bool {
+    entry.parts.code.is_some() || entry.parts.copy_number.is_some()
 }

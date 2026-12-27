@@ -2,8 +2,8 @@
 
 Lists the reporting marks and names of over 1,000 real railroads. Many freight
 cars show only a reporting mark, such as "ATSF". With this list, a person can
-type "Santa Fe" to find those cars. The crate has no dependencies and never uses
-the network.
+type "Santa Fe" to find those cars. The function `is_same_railroad` compares two
+names. The crate has no dependencies and never uses the network.
 
 This example uses the [alias-search](../alias-search/README.md) crate to find
 cars:

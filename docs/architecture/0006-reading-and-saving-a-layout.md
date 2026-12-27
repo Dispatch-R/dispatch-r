@@ -35,11 +35,12 @@ another program follows the files and behavior of that program instead.
   module leaves signals out, and Dispatch-R keeps them in the extras.
 - **Every record carries the key that the home program gives the thing.** The
   key is text, and no two things of the same type in a layout share one.
-  Dispatch-R compares keys and never takes one apart. If a program gives a place
-  no key, the storage module can use the names of the place and of the places
-  that contain it. Renaming the place then looks like one place gone and a new
-  one, and a person pairs them (0005, section 8). The extras hold the permanent
-  ID that belongs to each key (0001, section 5).
+  Dispatch-R compares keys. It takes a key apart only if a DCC record has no
+  road name and no road number (0005, section 5). If a program gives a place no
+  key, the storage module can use the names of the place and of the places that
+  contain it. Renaming the place then looks like one place gone and a new one,
+  and a person pairs them (0005, section 8). The extras hold the permanent ID
+  that belongs to each key (0001, section 5).
 - **The key is separate from the road number.** JMRI makes the key from the road
   name and the road number. Another program can make its keys in a different
   way.

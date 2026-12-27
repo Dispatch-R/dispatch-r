@@ -25,7 +25,7 @@ fn split(entry: &str) -> Split<'_> {
 }
 
 fn split_with(settings: RoadNumberSettings, entry: &str) -> Split<'_> {
-    let (road, number) = entry.split_once(' ').unwrap_or_default();
+    let (road, number) = entry.rsplit_once(' ').unwrap_or_default();
     (road, number, RoadNumber::read(number, settings))
 }
 
@@ -41,8 +41,18 @@ fn entry<'a>((road, number, parts): &'a Split<'_>) -> LinkEntry<'a> {
 
 // Gives the linked entries as text, in alphabetical order.
 fn links<'a>(equipment: &[&'a str], dcc: &[&'a str]) -> Vec<(&'a str, &'a str)> {
+    links_with(SETTINGS, equipment, dcc)
+}
+
+// Splits the numbers in `dcc` with `dcc_settings`.
+fn links_with<'a>(
+    dcc_settings: RoadNumberSettings,
+    equipment: &[&'a str],
+    dcc: &[&'a str],
+) -> Vec<(&'a str, &'a str)> {
     let split_equipment: Vec<_> = equipment.iter().copied().map(split).collect();
-    let split_dcc: Vec<_> = dcc.iter().copied().map(split).collect();
+    let split_dcc = dcc.iter().map(|entry| split_with(dcc_settings, entry));
+    let split_dcc: Vec<_> = split_dcc.collect();
     let equipment_entries: Vec<_> = split_equipment.iter().map(entry).collect();
     let dcc_entries: Vec<_> = split_dcc.iter().map(entry).collect();
 
@@ -187,6 +197,110 @@ fn the_order_of_the_lists_does_not_matter() {
 }
 
 #[test]
+fn two_names_of_one_railroad_link() {
+    for number in ["2650", "2650-0042"] {
+        let mark = format!("ATSF {number}");
+        let name = format!("Santa Fe {number}");
+        assert_eq!(links(&[&mark], &[&name]), [(&*mark, &*name)]);
+        assert_eq!(links(&[&name], &[&mark]), [(&*name, &*mark)]);
+        assert_eq!(links(&["ATSF 2650"], &[&name]), [("ATSF 2650", &*name)]);
+        assert_eq!(links(&[&name], &["ATSF 2650"]), [(&*name, "ATSF 2650")]);
+    }
+}
+
+#[test]
+fn two_marks_of_one_railroad_do_not_link() {
+    assert_eq!(links(&["CP 10"], &["CPAA 10"]), []);
+    assert_eq!(links(&["CP 10"], &["CPAA 10-0042"]), []);
+
+    let marks = ["CP 10", "CPAA 10"];
+    assert_eq!(links(&marks, &marks), marks.map(|mark| (mark, mark)));
+}
+
+// The name in the second list fits both marks.
+#[test]
+fn a_name_that_fits_two_marks_does_not_link() {
+    let marks = ["CP 10", "CPAA 10"];
+    let name = "Canadian Pacific 10";
+
+    assert_eq!(links(&marks, &[name]), []);
+    assert_eq!(links(&[name], &marks), []);
+    assert_eq!(links(&["CP 10"], &["CP 10", name]), []);
+    assert_eq!(links(&["CP 10"], &[name, "CPAA 10-0042"]), []);
+}
+
+#[test]
+fn a_name_that_several_railroads_share_links_only_to_itself() {
+    let shared = "Southern Railway 10";
+
+    assert_eq!(links(&[shared], &["SOU 10"]), []);
+    assert_eq!(links(&["SOU 10"], &[shared]), []);
+    assert_eq!(links(&["SOU 10", shared], &[shared]), [(shared, shared)]);
+}
+
+#[test]
+fn two_names_of_one_railroad_in_one_list_block_the_link() {
+    let both = ["ATSF 2650", "Santa Fe 2650"];
+
+    for single in ["ATSF 2650", "Santa Fe 2650", "ATSF 2650-0042"] {
+        assert_eq!(links(&both, &[single]), []);
+        assert_eq!(links(&[single], &both), []);
+    }
+}
+
+// ROCK and RI are marks of the Rock Island. The name fits both marks, but the
+// marks do not fit each other.
+#[test]
+fn a_locomotive_that_one_list_has_twice_does_not_link_to_another_mark() {
+    for (both, single) in [
+        (["ROCK 7", "Rock Island 7"], "RI 7"),
+        (["ROCK 7", "Rock Island 7"], "RI 7-0061"),
+        (["ROCK 7-0061", "Rock Island 7-0061"], "RI 7"),
+        (["ROCK 7-0061", "Rock Island 7-0061"], "RI 7-0061"),
+    ] {
+        assert_eq!(links(&both, &[single]), []);
+        assert_eq!(links(&[single], &both), []);
+    }
+}
+
+#[test]
+fn a_number_with_a_code_blocks_the_same_number_without_one() {
+    for longer in ["ATSF 7-0061", "ATSF 7-2", "Santa Fe 7-0061"] {
+        let both = ["ATSF 7", longer];
+        assert_eq!(links(&both, &["ATSF 7"]), []);
+        assert_eq!(links(&["ATSF 7"], &both), []);
+        assert_eq!(links(&both, &both), both.map(|number| (number, number)));
+    }
+}
+
+// The base number has a different code in each list.
+#[test]
+fn a_number_that_was_blocked_does_not_link_by_its_base_number() {
+    let equipment = ["ATSF 7", "ATSF 7-0061"];
+    let dcc = ["ATSF 7", "ATSF 7-0062"];
+
+    assert_eq!(links(&equipment, &dcc), []);
+}
+
+#[test]
+fn numbers_of_other_railroads_do_not_block_a_link() {
+    let equipment = ["ATSF 7", "SP 7-0061", "CP 7"];
+    let dcc = ["Santa Fe 7", "CPAA 7-0061", "CP 7"];
+
+    let expected = [("ATSF 7", "Santa Fe 7"), ("CP 7", "CP 7")];
+    assert_eq!(links(&equipment, &dcc), expected);
+}
+
+#[test]
+fn the_same_full_number_links_when_the_lists_are_split_by_different_settings() {
+    let coded = "ATSF 2650-0042";
+    let numbers = [coded, "ATSF 2650"];
+
+    let expected = [("ATSF 2650", "ATSF 2650"), (coded, coded)];
+    assert_eq!(links_with(NO_CODES, &numbers, &numbers), expected);
+}
+
+#[test]
 fn empty_lists_count_as_no_locomotives() {
     assert_eq!(count(&[], &[]), 0);
 }
@@ -271,4 +385,27 @@ fn entries_that_do_not_fit_count_one_each() {
     for (equipment, dcc) in cases {
         assert_eq!(count(&[equipment], &[dcc]), 2);
     }
+}
+
+#[test]
+fn two_names_of_one_railroad_count_once() {
+    let marks = ["ATSF 2650", "ATSF 2650-0042"];
+
+    for (single, repeats) in [
+        ("Santa Fe 2650", ["ATSF 2650", "ATSF 2650"]),
+        ("Santa Fe 2650", marks),
+        ("Santa Fe 2650-0042", ["ATSF 2650", "ATSF 2650"]),
+    ] {
+        assert_eq!(links(&[single], &repeats), []);
+        assert_eq!(count(&[single], &repeats), 2);
+    }
+}
+
+#[test]
+fn two_marks_of_one_railroad_count_as_two_locomotives() {
+    let marks = ["CP 10", "CPAA 10"];
+
+    assert_eq!(count(&["CP 10"], &["CPAA 10"]), 2);
+    assert_eq!(count(&marks, &["Canadian Pacific 10"]), 2);
+    assert_eq!(count(&["Southern Railway 10"], &["SOU 10"]), 2);
 }

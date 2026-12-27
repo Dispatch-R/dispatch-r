@@ -578,13 +578,15 @@ jobs:
 
   # This job reads and edits the files of a railroad as large as Miniatur
   # Wunderland. Then it makes a list of 18,000 made-up entries for the
-  # alias-search crate and searches the list. Last, it runs the Find screen's
-  # search on 13,000 cars and 5,000 locomotives. The job fails if one of these
+  # alias-search crate and searches the list. Next, it runs the Find screen's
+  # search on 13,000 cars and 5,000 locomotives. Last, it links 5,000 equipment
+  # records of locomotives to their DCC records. The job fails if one of these
   # steps takes too many processor instructions. On a pull request, the job also
   # fails if a step takes over 3% more instructions than on main.
   # The limits are in crates/jmri-records/benches/mega.rs,
-  # crates/alias-search/benches/search.rs, and
-  # crates/dispatchrr-inventory/benches/item_search.rs.
+  # crates/alias-search/benches/search.rs,
+  # crates/dispatchrr-inventory/benches/item_search.rs, and
+  # crates/dispatchrr-equipment/benches/locomotive_link.rs.
   speed:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest

@@ -1,8 +1,10 @@
-//! These tests search for railroads by the names that railroaders use.
+//! These tests search for railroads by the names that railroaders use. They
+//! also compare those names.
 
 use std::collections::HashSet;
 
 use alias_search::{OtherNames, SearchList, words};
+use railroad_names::is_same_railroad;
 
 // The tests search a small list of made-up cars. These are the reporting marks
 // on those cars.
@@ -111,4 +113,76 @@ fn every_line_of_the_file_has_two_names_or_more_and_no_repeats() {
         assert!(names.len() >= 2, "{line:?} has only one name");
         assert_eq!(different.len(), names.len(), "{line:?} repeats a name");
     }
+}
+
+#[test]
+fn a_mark_matches_the_names_of_its_railroad() {
+    let same = [
+        ("ATSF", "Santa Fe"),
+        ("PRR", "Pennsylvania Railroad"),
+        ("Pennsy", "Pennsylvania Railroad"),
+        ("CP", "Canadian Pacific"),
+        ("CPAA", "Canadian Pacific"),
+        ("BM", "Boston & Maine"),
+        ("Boston and Maine", "Boston & Maine"),
+        ("B and O", "B&O"),
+        // A short name such as "B&O" is not a reporting mark.
+        ("BO", "B&O"),
+        ("AMTK", "NRPC"),
+    ];
+
+    for (one, other) in same {
+        assert!(is_same_railroad(one, other), "{one:?} {other:?}");
+        assert!(is_same_railroad(other, one), "{other:?} {one:?}");
+    }
+}
+
+#[test]
+fn names_of_different_railroads_do_not_match() {
+    let different = [
+        ("ATSF", "PRR"),
+        ("Santa Fe", "BNSF"),
+        ("ATSF", "atsf"),
+        ("ATSF", "santa fe"),
+        ("ATSF", ""),
+        ("Pine Hollow", "Pine Hollow Western"),
+    ];
+
+    for (one, other) in different {
+        assert!(!is_same_railroad(one, other), "{one:?} {other:?}");
+        assert!(!is_same_railroad(other, one), "{other:?} {one:?}");
+    }
+}
+
+#[test]
+fn two_marks_of_one_railroad_match_only_themselves() {
+    for marks in railroad_names::reporting_marks() {
+        for (position, mark) in marks.iter().enumerate() {
+            assert!(is_same_railroad(mark, mark));
+            let mut others = marks.iter().skip(position + 1);
+            assert!(!others.any(|other| is_same_railroad(mark, other)));
+        }
+    }
+}
+
+// SOU, SR, and two railroads outside North America are all named "Southern
+// Railway". CPR is a mark, and it is also a short name of Canadian Pacific.
+#[test]
+fn a_name_that_several_railroads_share_matches_only_itself() {
+    for (shared, other) in [
+        ("Southern Railway", "SOU"),
+        ("Southern Railway", "SR"),
+        ("CPR", "CP"),
+        ("CPR", "Canadian Pacific"),
+    ] {
+        assert!(is_same_railroad(shared, shared));
+        assert!(!is_same_railroad(shared, other), "{shared:?} {other:?}");
+        assert!(!is_same_railroad(other, shared), "{shared:?} {other:?}");
+    }
+}
+
+#[test]
+fn a_name_that_is_not_on_the_list_matches_only_itself() {
+    assert!(is_same_railroad("Pine Hollow", "Pine Hollow"));
+    assert!(!is_same_railroad("Hill & Dale", "Hill and Dale"));
 }
