@@ -111,9 +111,10 @@ What follows from the difference:
   Commit your work after it passes review. If findings are still open after the
   third review round, see docs/process/review.md for what to do. Until the work
   passes review, commit only when asked. In the commit message, explain the
-  change and the reason for it. End each commit message with the line
-  `Assisted-by: LLM`. Link only to things in the repository, and leave out the
-  address of your agent session.
+  change and the reason for it. Then leave a blank line and write
+  `Assisted-by: LLM`. If you also add a line such as `Co-Authored-By: Sam`, put
+  that line directly above or below. Link only to things in the repository, and
+  leave out the address of your agent session.
 - **Pull requests.** Your work reaches the main branch only through a pull
   request, which a person reviews and merges. Before you push, finish the review
   rounds, and make sure that every check in `docs/process/checks.md` has passed.

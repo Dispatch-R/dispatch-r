@@ -2634,7 +2634,7 @@
 - name: a shell file may use the name `Assisted-by`
   format: sh
   input: |
-    # An agent ends a message with the line `Assisted-by: LLM`.
+    # An agent writes the line `Assisted-by: LLM` in each message.
     values=$(git log --format='%(trailers:key=Assisted-by,valueonly)' "$1")
     echo "a commit with an Assisted-by line"
   want: ""

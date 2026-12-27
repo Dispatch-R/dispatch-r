@@ -85,8 +85,8 @@ on its own from the repository root:
   first wording check. The copy of Vale that the commit hooks install works only
   inside the hooks. In an LLM agent's clone, the hooks run both commands on
   every message. The agent switches them on with `git config dispatchr.agent true`.
-  The hooks also refuse an agent's message that does not end with a line such as
-  `Assisted-by: LLM`.
+  An agent's message must also end with a paragraph of credits. One of the
+  credits must be a line such as `Assisted-by: LLM`.
 - Personal details: `python3 scripts/check-personal-details.py` refuses an e-mail
   address, an IPv4 address, a home folder, and a web address or login on a home
   network. Addresses reserved for examples pass, and so does `/home/someone`.

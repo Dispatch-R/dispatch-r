@@ -9,8 +9,8 @@ To check a message, use this command from the repository root:
 
 Our commit hook checks only the messages of LLM agents. See
 scripts/run-for-agents.sh for how the hook recognizes an agent. The hook adds the
-argument --agent. With --agent, the script also refuses a message that does not
-end with a line such as `Assisted-by: LLM`.
+argument --agent. With --agent, the message must also end with a paragraph of
+credits. One of the credits must be a line such as `Assisted-by: LLM`.
 
 Other tools do a similar job. The tool named committed (version 1.1.12) catches
 "added" but misses "Added". The tool named git-sumi has no rule for a missing
