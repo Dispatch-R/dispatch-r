@@ -3,8 +3,8 @@
 
 The script checks:
 
-- every `path/in/backticks` in AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CODE_QUALITY.md, and
-  docs/process/checks.md that looks like a repository path;
+- every `path/in/backticks` in AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CODE_QUALITY.md,
+  docs/process/checks.md, and docs/process/llm-agents.md that looks like a repository path;
 - every repository path named in .github/workflows/*.yml;
 - every heading cited together with the name of its Markdown file. The citation can be in prose, a
   workflow, a script, or a comment in the code. These are the forms a citation can take:
@@ -54,7 +54,14 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-GUIDES = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "CODE_QUALITY.md", "docs/process/checks.md"]
+GUIDES = [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
+    "CODE_QUALITY.md",
+    "docs/process/checks.md",
+    "docs/process/llm-agents.md",
+]
 WORKFLOWS = ".github/workflows/*.yml"
 # The script looks for heading references in these files.
 TEXT_FILES = ("*.md", "*.sh", "*.py", "*.rs", "*.toml", "*.yml", "*.yaml")

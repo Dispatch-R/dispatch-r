@@ -238,7 +238,8 @@ on its own from the repository root:
   heading, an image with no alt text, and link text such as "click here".
   `pre-commit run markdownlint-cli2 --all-files` runs it on its own.
 - Paths: `python3 scripts/check-doc-paths.py` fails if a path named in
-  `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `CODE_QUALITY.md`, this file, or a workflow is not tracked by git,
+  `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `CODE_QUALITY.md`,
+  `docs/process/llm-agents.md`, this file, or a workflow is not tracked by git,
   or if a heading named beside a Markdown file's name does not exist. The script also
   fails if a citation such as "0004, section 12" names a section that is not in
   the cited document.

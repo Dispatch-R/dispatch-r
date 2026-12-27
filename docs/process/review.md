@@ -72,8 +72,9 @@ reviewers too. The reviewer gets nothing else.
   input on the work starts three fresh rounds. If a finding would change a
   decision the person made, wait for their answer before you act on it. More
   rounds than three never hurt.
-- **List the passages about your subject.** See "Rules for agents" in
-  [AGENTS.md](../../AGENTS.md) for how to find them. When you run
+- **List the passages about your subject.** See
+  [Passages about the subject of your work](llm-agents.md#passages-about-the-subject-of-your-work)
+  for how to find them. When you run
   `write-review-brief.py`, add `--passages` and the path of the file with the
   list. If you found no passage, or if that rule does not cover your work, write
   the word `none` instead of the path. The script copies the list into the brief.
@@ -188,6 +189,9 @@ old text with the new text. Report each fact that the new text leaves out.
   or say plainly that it would change one.
 - `CONTRIBUTING.md`: the project's rules.
 - `CODE_QUALITY.md`: what good code looks like.
+- `docs/process/accessibility-checklist.md`: read it for a change to a screen, a
+  mockup, or a document.
+- `AI_POLICY.md`: read it for work that mentions LLMs.
 - [the path of each private note or plan behind the work. Leave this line out if
   the reviewer cannot open those files.]
 - [any further primary sources specific to this work: a specification, a

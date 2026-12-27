@@ -16,8 +16,8 @@ description, give --no-description in place of --description.
 
 If an LLM agent works in this clone, the script adds "An AI agent did this work."
 to the brief for a full review. An agent must also use the option --passages. Its
-value is the path of a file, or the word "none". See AGENTS.md for how an agent
-makes that file. See scripts/run-for-agents.sh for how the script recognizes an
+value is the path of a file, or the word "none". See
+docs/process/llm-agents.md for how an agent makes that file. See scripts/run-for-agents.sh for how the script recognizes an
 agent.
 
 GitHub (https://github.com/) and Gerrit (https://www.gerritcodereview.com/) have
