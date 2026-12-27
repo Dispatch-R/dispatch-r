@@ -134,3 +134,5 @@ project will still survive and thrive. See [CODE_QUALITY.md](CODE_QUALITY.md)
 for details.
 
 The rules for using LLMs in this project are in [AI_POLICY.md](AI_POLICY.md).
+If you want to copy how our LLM agents work, start with
+[agent-workflow/](agent-workflow/README.md).

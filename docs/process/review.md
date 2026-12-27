@@ -287,6 +287,13 @@ outside it:
 - a note or file that is not committed;
 - a "TODO" that names a date or a person instead of the goal.
 
+The folder `agent-workflow/` is an exception. A page there may mention plans,
+handoffs, sessions, and the names of models. It may describe trials that did not
+work. It may also give totals from private notes. Each of those totals needs a
+date, and the page has to point out that a reader cannot check the total. Report
+a page that breaks this rule. If a page there gives dollar amounts for our own
+work, our usage limits, or security details, report the page.
+
 **Report these problems when you find them:**
 
 - For a change that adds or edits requirements: each new or changed
