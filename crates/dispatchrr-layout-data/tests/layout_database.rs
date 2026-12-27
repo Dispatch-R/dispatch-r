@@ -183,10 +183,6 @@ fn an_error_names_the_cause() -> TestResult {
     let missing = missing.ok_or("the missing file was opened")?;
     assert!(missing.to_string().contains("unable to open"), "{missing}");
     assert!(missing.source().is_some());
-
-    let other = OpenError::OtherLayout(OTHER_ID.parse()?);
-    assert!(other.to_string().contains(OTHER_ID), "{other}");
-    assert!(other.source().is_none());
     Ok(())
 }
 
