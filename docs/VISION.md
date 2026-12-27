@@ -366,42 +366,28 @@ can also come earlier if wanted.
 - **Switching track power on needs that same permission,** because a command
   station can start trains again when it powers up. The permission to move
   trains is also needed to start the fast clock, switch its module on, or change
-  its speed or time while trains run by the clock, because trains on the
-  timetable may set off.
-- A person's controller that drops off, such as a phone leaving Wi-Fi, has its
-  trains stopped. A setting makes that a stop of every train, and for a remote
-  operator, who is not in the room to say where their train stopped, that is
-  what it starts at. A remote operator is one reaching Dispatch-R over the
-  internet at the time.
-- **When Dispatch-R itself has to stop a train, it usually stops every train.**
-  Not every part of a layout can be seen, and a train stopped out of sight is
-  there for one that kept running to hit. Dispatch-R stops every train in these
-  cases:
-  - Someone switches off a module that is driving trains.
-  - The operating system, a container, or a person tells Dispatch-R to stop or
-    restart while it is driving trains.
-  - Dispatch-R comes back from a crash within a short time limit and finds that
-    it had been driving trains. If it comes back later, the screen names those
-    trains and shows the emergency stop beside them.
-  - The computer gives notice that it is about to go to sleep while Dispatch-R
-    is driving trains.
-  - While it is driving trains, Dispatch-R loses its connection to something
-    that trains depend on. For example, trains depend on command stations,
-    detectors, and switches. If the lost connection has only lights or sound on
-    it, the trains keep running.
-
-  If it was driving nothing, it does nothing. If a program loses its hold on a
-  train it was driving, Dispatch-R stops that train. Dispatch-R also stops each
-  train that could run into the program's train. All the other trains keep
-  running. If Dispatch-R cannot tell which trains could run into the program's
-  train, Dispatch-R stops every train. One setting makes Dispatch-R stop every
-  train when a person's controller drops off. If that setting is off, Dispatch-R
-  stops only that person's trains. If track power goes off under a train that a
-  person is driving, Dispatch-R sets the speed of that train to zero. Dispatch-R
-  leaves the other trains alone. If track power goes off under a train that a
-  program is driving, Dispatch-R stops every train.
-- After a restart Dispatch-R never turns track power back on or resumes a
-  train by itself.
+  its speed or time while trains run by the clock or wait for it, because trains
+  on the timetable may set off.
+- **If a person's connection drops, Dispatch-R stops the trains that the person
+  was driving.** If a phone with a throttle page goes to sleep, its trains keep
+  running. One setting makes Dispatch-R stop every train if a person's
+  connection drops. The setting is off at first.
+- **If a program loses its train, Dispatch-R stops that train and every train
+  that could run into it.** The program's train may stop where nobody can see
+  it. All the other trains keep running. If Dispatch-R cannot tell which trains
+  could run into the program's train, it stops every train.
+- **Before Dispatch-R shuts down, it stops the trains that it is driving.** If
+  Dispatch-R crashes and comes back within a short time limit, it stops the
+  trains that it was driving. If it comes back later, the screen names those
+  trains and shows the emergency stop beside them. If Dispatch-R was driving
+  nothing, it stops nothing.
+- **If Dispatch-R is driving trains and loses a command station, it stops every
+  train that it can still reach.** If Dispatch-R loses a sensor that a program
+  uses for its train, the program loses that train. If a lost connection only
+  runs lights or sound, every train keeps running.
+- After a restart, Dispatch-R never turns track power back on by itself. A train
+  that runs itself goes back to what it was doing. If the layout uses the fast
+  clock, the train waits until someone starts the clock.
 - **What Dispatch-R cannot police:** anything that reaches the track without
   going through it. A handheld throttle that talks straight to the command
   station, a network port built into the command station, the servers that an
@@ -410,10 +396,11 @@ can also come earlier if wanted.
   around its rules, such as a command station or a Stick that accepts
   connections from the network. The warning explains how to turn those
   connections off.
-- If Dispatch-R itself crashes, trains keep their last speed. A helper computer
-  that loses the server stops the trains on its own part of the layout. Every
-  layout needs a stop within reach that does not depend on Dispatch-R: a button
-  on the command station, a handheld throttle, or the power switch.
+- If Dispatch-R itself crashes, trains keep their last speed. If a helper
+  computer loses the server, the helper stops the trains that Dispatch-R was
+  driving on the helper's part of the layout. Every layout needs a stop within
+  reach that does not depend on Dispatch-R: a button on the command station, a
+  handheld throttle, or the power switch.
 
 ## Phones and guests
 

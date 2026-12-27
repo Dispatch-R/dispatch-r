@@ -233,9 +233,10 @@ record, and it fills in section 9 of
 - **If a session ends,** Dispatch-R closes every WebSocket of that session. If a
   person's session ends at a shared computer, the browser shows the shared
   computer's page (section 5). If any other session ends, the browser shows the
-  sign-in page, and keeps what the person was typing. A throttle page's lease on
-  a train lasts only while its connection is open (0010, section 2). Record
-  0004, section 11, sets which trains stop when that connection drops.
+  sign-in page, and keeps what the person was typing. If the session of a
+  throttle page ends, its connection closes, and the page loses its lease on the
+  train (0010, section 2). Record 0004, section 11, sets which trains stop when
+  that connection drops.
 - **"Sign out"** ends the session in the browser where the person chooses it.
   "Sign out everywhere" ends every session of that person. The office lists the
   devices that are signed in. Ending another person's sessions needs "Manage

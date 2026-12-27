@@ -178,15 +178,16 @@ this file" there covers this file too.
   layout has one fast clock and one model date, shared by every railroad it
   models. While the fast clock is on, paperwork for running trains (train
   sheets, timetables, the arrivals board) shows the model date and time.
-  Paperwork about the real collection (pick lists, repairs) shows the real
-  date. Wherever a date matters, its
-  weekday is shown with it. The office sets the fast clock's speed and the
-  model date and time. The dispatcher's clock and the office each have a stop
-  and run knob, and anyone with the permission to can stop the clock. Starting
-  it again, changing its speed, date, or time, or switching the fast clock
-  module on, while trains run by it needs the permission to move trains, since
-  trains on the timetable may set off. After any restart the fast clock comes
-  back stopped.
+  Paperwork about the real collection (pick lists, repairs) shows the real date.
+  Wherever a date matters, its weekday is shown with it. The office sets the
+  fast clock's speed and the model date and time. The dispatcher's clock and the
+  office each have a stop and run knob, and anyone with the permission to can
+  stop the clock. Starting it again, changing its speed, date, or time, or
+  switching the fast clock module on, while trains run by it or wait for it
+  needs the permission to move trains, since trains on the timetable may set
+  off. After any restart the fast clock comes back stopped. A person at the
+  layout can tell whether the fast clock is running without opening a screen. No
+  smart home is needed for that.
 - **UI-21.** A Realistic look belongs to a region and an era: a railroad of
   the 1950s gets the paper and machines of the 1950s, a modern one a modern
   dispatch screen. Both region and era can be swapped by installing a module
@@ -423,3 +424,6 @@ this file" there covers this file too.
   covered.
 - **UI-46.** At every screen size and in both looks, a throttle shows the
   train's speed without scrolling.
+- **UI-47.** While a person drives a train, the throttle page keeps the phone's
+  screen on if the browser allows that. If the phone goes to sleep anyway, the
+  train keeps running ([requirements](../REQUIREMENTS.md) section 17).

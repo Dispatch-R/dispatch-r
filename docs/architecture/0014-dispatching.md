@@ -476,11 +476,15 @@ back one train up.
 - **If a stop is a place with several tracks, Dispatch-R picks the track**
   (HW-23). If that track has no detection, the train waits until someone allowed
   to dispatch confirms that the track is clear ([0010](0010-train-safety.md),
-  section 5).
+  section 5). Whoever sets up such a run gets a warning about that wait.
 - **Dispatch-R checks that the track has the overhead wire or the third rail
   that the locomotives need** (HW-24).
 - **Dispatch-R has to be able to tell where the train is.** The train is marked
-  "confirmed" or "followed" ([0009](0009-track-model.md), section 5).
+  "confirmed" or "followed" ([0009](0009-track-model.md), section 5). After a
+  restart, the last known place of the train is enough. If a detector shows that
+  the train is not there, the train waits. After a crash, a train can run on
+  along track with no detection. If the train was still moving there when
+  Dispatch-R came back, the run waits until someone confirms where the train is.
 - If a check fails, the train stays where it is. The train's card and its row on
   the train sheet give the reason.
 
@@ -534,23 +538,27 @@ car.
 - **If a train that runs itself passes the end of its route, Dispatch-R stops
   that train and every train that could reach it**
   ([0010](0010-train-safety.md), section 3).
-- **A run waits after each event in this list:**
-  - someone makes an emergency stop;
-  - a person stops the run's train;
-  - Dispatch-R restarts.
-- **If a program loses a train, Dispatch-R stops the lost train and every train
-  that could reach the lost train** ([0010](0010-train-safety.md), section 3).
-  If the run's train is one of the stopped trains, the run waits.
-- **The run goes on only when someone who may move trains sends the train on.**
-  If a person stopped the train, no program can move the train until someone
-  gives the train back ([0010](0010-train-safety.md), section 3). To send that
-  train on, a person or a program needs the permission to give a train back.
-  When someone sends the train on, Dispatch-R gives the train back to the run.
+- **If someone makes an emergency stop, switches track power off, or stops the
+  run's train, the run waits.** The run goes on only when someone who may move
+  trains sends the train on. If a person stopped the train, no program can move
+  the train until someone gives the train back ([0010](0010-train-safety.md),
+  section 3). To send that train on, a person or a program needs the permission
+  to give a train back. When someone sends the train on, Dispatch-R gives the
+  train back to the run.
+- **If Dispatch-R stops the run's train and nobody asked for that stop, the run
+  waits until someone clears the stop** ([0010](0010-train-safety.md), section
+  3). The run then goes on by itself.
+- **After a restart, each run goes back to what it was doing.** A run that was
+  waiting for someone still waits. Any other run goes on once the track has
+  power, the run has a route, and no emergency stop is standing.
+- **If the layout uses the fast clock, every run waits after a restart until
+  someone starts the clock.** A run without a timetable waits too. Starting the
+  clock for these runs needs the permission to move trains.
 - **If a connection is lost, a run does not enter track whose detectors report
   through that connection** ([0010](0010-train-safety.md), section 4).
 - **If someone switches the fast clock off, a train that runs to the timetable
-  still goes on to its next stop.** The train waits there until someone sends
-  the train on ([0010](0010-train-safety.md), section 4).
+  still goes on to its next stop.** The train waits there until the clock runs
+  again ([0010](0010-train-safety.md), section 4).
 
 A flow or a script can also drive a train with speed commands of its own
 (AUTO-8). Such a train is not a run. The interlocking covers every switch and

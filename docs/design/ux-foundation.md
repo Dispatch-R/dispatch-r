@@ -232,8 +232,9 @@ the first screen"; [record 0002](../architecture/0002-translation.md)):
   screen. The notice uses words as well as color, names who can clear the stop,
   and stays until the stop is cleared.
 - **When it is cleared,** the notice on every affected screen changes to show
-  who cleared it, then goes away. Clearing starts no train: each stays stopped
-  until it is driven again.
+  who cleared it, then goes away. If a person made the stop, every train stays
+  stopped until someone drives it or sends it on. If Dispatch-R made the stop,
+  the trains that run themselves go on.
 - **The brake on a throttle** has an emergency position that stops only
   that train; the Friendly look labels it "Stop this train", so it is never
   mistaken for the emergency stop.

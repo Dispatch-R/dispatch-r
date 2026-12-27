@@ -288,11 +288,10 @@ and the work of a helper machine.
   Every screen that can move a train has the button (HW-10). The stop is never
   refused when it comes from a valid source (0001, section 1). If a broker held
   a stop back while its link to Dispatch-R was down, that stop is dropped
-  (below). Dispatch-R makes the same stop itself when it has to stop its own
-  trains (below). When someone presses the emergency-stop button in a throttle
-  app, and the press arrives over an open protocol, Dispatch-R carries it out as
-  this stop, though the protocol itself asks only for that app's trains to stop.
-  A handheld throttle that talks straight to the command station is outside
+  (below). When someone presses the emergency-stop button in a throttle app, and
+  the press arrives over an open protocol, Dispatch-R carries it out as this
+  stop, though the protocol itself asks only for that app's trains to stop. A
+  handheld throttle that talks straight to the command station is outside
   Dispatch-R, and its stop button does whatever the command station makes of it.
   Track power stays as it was, wherever the command station allows (0001,
   section 6).
@@ -330,12 +329,13 @@ and the work of a helper machine.
 - **A controller holds a lease on what it controls.** A throttle page on a
   phone, a remote operator, and a running automation each hold a lease on their
   trains. A lease ends when the controller's connection goes away (for a
-  throttle page driven with a game controller, also when that controller
-  is unplugged, runs flat, or switches itself off), or when the
-  requester loses the permission to drive: a token is taken away or runs out,
-  its parent token is taken away, or the person behind a token or an
-  automation loses that permission. If a train's lease ends and nobody has taken
-  the train over, Dispatch-R stops the train.
+  throttle page driven with a game controller, also when that controller is
+  unplugged, runs flat, or switches itself off), or when the requester loses the
+  permission to drive: a token is taken away or runs out, its parent token is
+  taken away, or the person behind a token or an automation loses that
+  permission. If a train's lease ends and nobody has taken the train over,
+  Dispatch-R stops the train. If a phone goes to sleep, the lease of its
+  throttle page does not end ([0010](0010-train-safety.md), section 2).
 - **A locomotive can be taken over.** One held on another of Dispatch-R's
   throttles (a throttle page or a throttle app) can be taken over by the
   dispatcher or stolen by another throttle. The locomotive keeps the speed and
@@ -344,35 +344,27 @@ and the work of a helper machine.
   lease without stopping the train. One held on a handheld throttle of the
   command station stays with it. One a program holds cannot be taken: the
   automation is stopped first by someone allowed to (UI-26).
-- **How much is stopped depends on who was driving.** Driving a train means
-  having last commanded it through Dispatch-R, until it is next seen at zero,
-  however it came to stop, or is seen to have been taken over by a handheld
-  throttle. After a crash, it also ends when someone closes the message about
-  the train (0001, section 4). The list in 0001, section 4 records the
-  locomotives driven in this sense. A lease on a locomotive that is standing
-  still ends quietly, and nothing is stopped. If a program's lease ends while
-  the program is driving a train, Dispatch-R stops that train. The train may
-  stop where nobody can see it. Another train could then run into it. Dispatch-R
-  also stops each train that could reach the program's train. All the other
-  trains keep running. If Dispatch-R cannot tell which trains could reach the
-  program's train, Dispatch-R makes the emergency stop. See
-  [0010](0010-train-safety.md), section 3, for this stop. When the lease was a
-  person's, only that person's trains are stopped by default. Someone in the
-  room knows where their train is and can tell the others. A setting makes that
-  the full stop as well. Remote operators are not in the room to see where their
-  train is, so the full stop is the default for them. Remote here means a
-  controller whose connection is arriving through the internet entry point at
-  the time, wherever its session was first made. Someone out of sight but on the
-  local network counts as in the room.
-- **A connection that drops while Dispatch-R is driving trains through it leaves
-  them running where no throttle and no stop button can reach them.** If
-  Dispatch-R loses a connection to the layout while it is driving a train, every
-  screen shows at once what was lost. If trains depend on a device on the lost
-  connection, Dispatch-R makes the emergency stop at once. The stop goes out
-  through every connection that still works. The lost one gets the stop the
-  moment it is back, before it accepts anything else (HW-17). Section 4 of
-  [0008](0008-hardware-connections.md) lists what trains depend on. A helper
-  machine that loses the server stops its trains without waiting
+- **Driving a train means having last commanded it through Dispatch-R,** until
+  it is next seen at zero, however it came to stop, or is seen to have been
+  taken over by a handheld throttle. After a crash, it also ends when someone
+  closes the message about the train (0001, section 4). The list in 0001,
+  section 4 records the locomotives driven in this sense. A lease on a
+  locomotive that is standing still ends quietly, and nothing is stopped.
+- **How much is stopped depends on who was driving:**
+
+| Who is gone | What Dispatch-R stops |
+|---|---|
+| A person who drives in the room or over the internet | That person's trains. One setting makes Dispatch-R stop every train instead. The setting is off at first |
+| A program that loses its train, or a module that is switched off while it drives trains | That train, and every train that could reach it. If Dispatch-R cannot tell which trains those are, it makes the emergency stop ([0010](0010-train-safety.md), section 3) |
+| Dispatch-R itself: it shuts down, restarts, or crashes, or the computer goes to sleep | Every train that Dispatch-R was driving, including the trains that people drive through it. See 0001, section 4, for the time limit after a crash |
+| A command station whose connection is lost, while Dispatch-R is driving any train | Every train, through every connection that still works ([0008](0008-hardware-connections.md), section 4) |
+| A command station that someone disconnects, or whose module someone switches off, while Dispatch-R is driving any train | Every train. Dispatch-R asks the person to confirm. Dispatch-R sends the stop to that command station too, and then disconnects it (HW-14) |
+
+- **If Dispatch-R is not driving any train, it does not stop any train.** If the
+  last command to a train came through Dispatch-R, Dispatch-R counts that train
+  as its own. The command can come through any entry point or any adapter.
+- **If a helper machine loses the server,** the helper stops the trains that
+  Dispatch-R was driving through the helper
   ([0008](0008-hardware-connections.md), section 8).
 - **A command that was waiting when a link came up is never acted on.** A broker
   can hold a message and hand it over the moment Dispatch-R connects. Such a
@@ -399,44 +391,11 @@ and the work of a helper machine.
   open or by renewing on a timer. See [0010](0010-train-safety.md), section 2,
   for the times. Section 3 of 0010 has a table of what happens to a train if the
   program that drives it stops working.
-- **When Dispatch-R itself has to stop a train, it usually stops every train.**
-  Not every part of a layout can be seen. A train can stop where nobody can see
-  it. If the other trains kept running, one of them could hit it. An emergency
-  stop sets the speed of every train on the layout to zero. If someone is
-  running a train from a handheld throttle, that train stops too. Dispatch-R
-  makes an emergency stop in each of these cases:
-  - A module that is driving trains is switched off.
-  - While Dispatch-R is driving any train, it loses a connection that trains
-    depend on (above).
-  - Someone disconnects a command station, or switches a connection module off,
-    while Dispatch-R is driving any train. Dispatch-R asks the person to
-    confirm. Dispatch-R then sends the stop through every connection. The
-    connection that is about to go away gets the stop too. Only then does
-    Dispatch-R let that connection go (HW-14).
-  - Track power goes off while a program is driving a train on that track
-    (below).
-  - Dispatch-R is told to shut down or restart while it is driving any train.
-  - The computer gives notice that it is about to go to sleep while Dispatch-R
-    is driving any train.
-  - Dispatch-R comes back from a crash within the time limit and finds that it
-    had been driving a train (0001, section 4).
-
-  If the last command to a train came through Dispatch-R, Dispatch-R counts that
-  train as its own. The command can come through any entry point or any adapter.
-  If Dispatch-R is not driving any train, it does not stop any train. In that
-  case, a shutdown or a crash leaves the layout as it was. A computer that goes
-  to sleep changes nothing either. If a program's lease ends while the program
-  is driving a train, Dispatch-R stops that train and the trains that could
-  reach it (above). One setting makes Dispatch-R stop every train when a
-  person's controller drops off. If that setting is off, Dispatch-R stops only
-  that person's trains. If track power goes off under a train that a person is
-  driving, Dispatch-R sets the speed of that train to zero (below). Dispatch-R
-  leaves the other trains alone.
 - **Dispatch-R does not update or restart itself while a train is moving,**
   whether it moves that train itself or detects the train being run from a
-  handheld throttle. When something outside it orders it to stop while it is
-  driving trains (the operating system, a container, a person), it makes that
-  emergency stop first.
+  handheld throttle. The operating system, a container, or a person can tell
+  Dispatch-R to shut down. If Dispatch-R is driving trains at that moment, it
+  stops those trains first.
 - **Every switch and signal Dispatch-R controls is interlocked as HW-18 sets
   out,** for every change that reaches one, whatever asked for it. The actions
   that a module or plugin takes by itself are interlocked too. The interlocking
@@ -445,14 +404,15 @@ and the work of a helper machine.
   section 5, for the rules.
 - **Switching track power on needs the same permission as moving trains,**
   because a command station can start trains again when it powers up.
-- **Starting the fast clock, changing its speed, date, or time, or switching
-  its module on, while trains run by it needs it too,** because trains on the
-  timetable may set off. After a restart the fast clock comes back
+- **Starting the fast clock, changing its speed, date, or time, or switching its
+  module on, while trains run by it or wait for it needs it too,** because
+  trains on the timetable may set off. After a restart the fast clock comes back
   stopped (UI-20).
-- **When track power goes off, every locomotive Dispatch-R drives on that
-  track is set to zero,** so that power coming back on starts none of them.
-  If a program was driving a locomotive on that track, Dispatch-R makes the
-  emergency stop (HW-15).
+- **If someone switches track power off, Dispatch-R sets every locomotive that
+  it drives on that track to zero** (HW-15). Those locomotives stay stopped when
+  the power comes back on. While the power is off, a program cannot drive them.
+  During a short circuit, Dispatch-R leaves every speed as it is. If Dispatch-R
+  cannot tell why the power is off, it treats the cause as a short circuit.
 - **Bad-ordering a locomotive that is being driven never takes it off its
   throttle.** The bad order is recorded at once, and the locomotive stays on
   the throttle until it has stopped. Only then can it be released, and no
@@ -464,8 +424,8 @@ and the work of a helper machine.
   every train is the button above (UI-4).
 
 TODO: decide what a throttle does while track power is off. A driver can turn
-the knob then. If the command station switches power back on by itself, that
-driver's train may start.
+the knob then. If someone then switches power back on from a handheld throttle,
+that driver's train may start.
 
 See [0010](0010-train-safety.md) for the rules themselves: who may do what,
 speed caps, and time limits.

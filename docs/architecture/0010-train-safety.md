@@ -16,10 +16,11 @@
    The bridge may also move while it carries a train. The whole train must be on
    the bridge and standing still (section 5). Every request goes through the
    same check.
-5. **Route locks are on disk before a train gets its route.** A restart keeps
-   them.
-6. **If a program loses a train that it was driving, Dispatch-R stops that train
+5. **If a program loses a train that it was driving, Dispatch-R stops that train
    and every train that could reach it.** The other trains keep running.
+6. **If a person drops off, Dispatch-R stops that person's trains.** If
+   Dispatch-R shuts down, it stops the trains that it was driving. After a
+   crash, it stops them if it comes back in time.
 
 The requirements this answers are HW-10, HW-14, HW-15, HW-17 to HW-19, HW-23,
 UI-20, UI-26, UI-27, UI-31, ACC-6, ACC-10, AUTO-8, and the safety part of
@@ -30,14 +31,14 @@ section 17. It fills in section 11 of
 
 | Permission | Actions |
 |---|---|
-| Move trains | Take a locomotive, drive it, and take over one that another person holds. Start a train that runs itself. Switch track power. Start or change the fast clock, or switch its module on, while trains run by it |
+| Move trains | Take a locomotive, drive it, and take over one that another person holds. Start a train that runs itself. Switch track power. Start or change the fast clock, or switch its module on, while trains run by it or wait for it |
 | Dispatch | Hold an area, and set the switches, signals, routes, and track warrants in it |
 | Work every area | The same in an area that someone else holds |
 | Manage areas | Set up and change the areas |
 | Stop the clock | Stop the fast clock |
 | Clear a stop | Clear an emergency stop. Close the message about trains that got no stop after a crash (0001, section 4). Clear the stop that Dispatch-R makes when a program loses its train (section 3) |
 | Give a train back | Let programs take a train again after a person stopped it (section 3) |
-| Release a lock | Free track that a false reading holds (section 5). Confirm the layout when the locks cannot be read (section 6) |
+| Release a lock | Free track that a false reading holds (section 5) |
 | Program decoders | Write to a decoder |
 | Confirm decoder writes | Confirm a write that the hardware cannot |
 | Manage connections | Connect and disconnect command stations and helper machines |
@@ -88,7 +89,7 @@ section 17. It fills in section 11 of
 
 | Holder | The lease lasts while |
 |---|---|
-| A throttle page | the page keeps its connection to the server open, and its game controller, if it uses one, stays connected |
+| A throttle page | the page keeps its connection to the server open, or has sent the notice that it went to sleep. If the page uses a game controller, the controller also has to stay connected |
 | A throttle app | the app keeps its connection open. If the app has turned its heartbeat on, the heartbeat also has to keep coming |
 | A program with a token of its own | it holds the event stream open, or renews the lease every few seconds |
 | A flow or a script | its token is good, and the link it works through is up. A script that Dispatch-R runs also loses its lease when it fails |
@@ -96,12 +97,20 @@ section 17. It fills in section 11 of
 | A train that Dispatch-R runs by itself | the run has not ended, and whoever started the run may still move the train ([0014](0014-dispatching.md), section 6) |
 | Anything that sends through [MQTT](https://mqtt.org/) or [Home Assistant](https://www.home-assistant.io/) | that link is up |
 
-- **A holder that is silent for ten seconds has dropped off.** An app that has
-  not turned its heartbeat on may stay silent for longer, because the driver may
-  leave the speed alone. Dispatch-R checks by itself that the phone is still on
-  the network, and ten seconds without an answer to that check also counts as
-  dropped off. See 0004, section 11, for which trains stop when a holder drops
-  off.
+- **A sleeping phone never stops a train that a throttle page drives.** If the
+  phone goes to sleep or the page goes into the background, the page sends the
+  server a notice. Even if the page then stays silent for hours, the lease lasts
+  until someone closes the page or takes the train over.
+- **A page that is silent for ten seconds without that notice has dropped off.**
+  A program with a token of its own also drops off after ten seconds of silence.
+  An app that has turned its heartbeat on drops off when the heartbeat stops for
+  ten seconds. A throttle app cannot send the notice. If a phone that runs a
+  throttle app goes to sleep, the heartbeat can stop. Dispatch-R then stops the
+  train of that app. An app that has not turned its heartbeat on may stay silent
+  for as long as it likes.
+- **If a person drops off and a handheld throttle also has that person's train,
+  the train keeps running.** See 0004, section 11, for which trains stop when a
+  holder drops off.
 - **A command that comes over a shared link names no sender.** The link itself
   is the requester, with the permissions of its token, and counts as a program.
   Its first speed command for a free locomotive also takes the locomotive.
@@ -110,9 +119,9 @@ section 17. It fills in section 11 of
   keeps its lease, and a train that it sent off keeps running (0004, section
   11). If a script hangs, it keeps its lease.
 
-TODO: try the ten seconds with real phones. A phone that locks its screen or
-changes from one Wi-Fi point to another must not stop a train by mistake, and a
-train must not run for long with nobody holding it.
+TODO: try the notice and the ten seconds with real phones. A phone that locks
+its screen or changes from one Wi-Fi point to another must not stop a train by
+mistake.
 
 ## 3. Stopping
 
@@ -149,10 +158,11 @@ task or for a disk.
   a request that names it. If another emergency stop has been made since,
   nothing is cleared.
 - The answer lists every connection that has not confirmed the stop. Such a
-  connection still gets its stop when it comes back. The stop that Dispatch-R
-  makes after a crash has a time limit (0001, section 4).
-- Clearing starts nothing. It lets programs ask for locomotives again. After a
-  crash, programs may have to wait for more than that (0001, section 4).
+  connection still gets its stop when it comes back.
+- After someone clears the stop, programs can ask for locomotives again. If
+  someone made the stop, clearing the stop starts nothing. If Dispatch-R made
+  the stop by itself, trains that run themselves go on once the stop is cleared
+  ([0014](0014-dispatching.md), section 6).
 
 ### A stop for one train
 
@@ -210,17 +220,14 @@ section 6).
   where the train is. See [0009](0009-track-model.md), section 5, for what those
   two words mean. If Dispatch-R cannot tell where a train is, Dispatch-R stops
   that train too.
-- **Dispatch-R makes the emergency stop in each of these cases:**
+- **If Dispatch-R cannot tell which trains are on the connected track, it makes
+  the emergency stop.** Dispatch-R cannot tell in these cases:
+  - The layout has no blocks.
   - Dispatch-R cannot tell where the program's train is.
-  - Someone has recorded only part of the connected track
-    ([0009](0009-track-model.md), section 2). Nobody can tell what lies beyond
-    the recorded part.
-  - A block on the connected track has no detector.
-  - A detector on the connected track has stopped reporting.
-  - Part of the connected track does not belong to any block.
-  - Dispatch-R cannot tell what is in an occupied block on the connected track.
-    Dispatch-R needs an address to stop a train. If a block holds only cars that
-    someone reported as set out, Dispatch-R can tell what is in that block
+  - Part of the connected track is not recorded, has no detection, or has a
+    detector that stopped reporting.
+  - Dispatch-R cannot tell what is in an occupied block there. If someone
+    reported the cars in that block as set out, Dispatch-R can tell
     ([0009](0009-track-model.md), section 5).
 - **Dispatch-R sends a separate stop to each train on the connected track.** See
   "A stop for one train" above for how that stop works. If a person was driving
@@ -270,8 +277,9 @@ to a train that the program was driving:
 | An assistant whose conversation has ended | The train keeps its last speed (0004, section 11). If someone has set a time limit for the assistant interface, Dispatch-R stops that train and every train that could reach it when the time runs out |
 | Dispatch-R, which was sending the train to a place that a program chose | The train goes on to the place it was sent to ([0014](0014-dispatching.md), section 6) |
 
-A program may stop working because a connection was lost. If trains depend on
-that connection, Dispatch-R makes the emergency stop too (0008, section 4).
+A program may stop working because a connection was lost. If that connection
+reaches a command station, Dispatch-R also makes the emergency stop (0008,
+section 4).
 
 TODO: notice when Home Assistant stops but the broker keeps running. Home
 Assistant can have the broker send out the word `offline` when Home Assistant
@@ -286,7 +294,7 @@ controls.
   itself does not enter track that reports through the lost connection, because
   that track counts as occupied.
 - **A train that is running to its timetable when the fast clock is switched off
-  goes on to its next stop and waits there.** Someone then sends it on.
+  goes on to its next stop and waits there** until the clock runs again.
 - **When changes are sent together, track power comes on first,** because many
   switch machines get their power from the track. Every locomotive is set to
   zero before that (0008, section 3). The switches move next, then the signals
@@ -361,9 +369,8 @@ If trains share that track by a track warrant, the signal stays at stop
 
 1. A route is given only if every block in it is free, every switch in it may
    move, and no conflicting or opposing route or track warrant is in force.
-2. The lock is written to disk.
-3. The switches move, and each one is confirmed.
-4. The signal clears.
+2. The switches move, and each one is confirmed.
+3. The signal clears.
 
 See [0014](0014-dispatching.md), section 3, for how Dispatch-R finds a route.
 That section also covers conflicting and opposing routes.
@@ -383,7 +390,9 @@ That section also covers conflicting and opposing routes.
 - **On track with no detection, a route ends when someone reports the train
   clear,** even a route that was canceled. The report comes from the dispatcher,
   the crew, or the program that made the route. If the program loses its lease
-  first, only the dispatcher or the crew can report the train clear.
+  first, only the dispatcher or the crew can report the train clear. If a person
+  who may work in that area taps a switch in the route, the tap counts as the
+  report.
 - **A train that is lifted off a route on track with detection leaves the route
   locked,** because a stalled locomotive looks the same. Once the route's blocks
   read clear, the dispatcher or the crew can report the train clear. That report
@@ -400,20 +409,10 @@ switch or the bridge of a turntable only as part of a route that someone asked
 for. Anything that moves a switch on its own account runs as an automation, with
 someone's permissions behind it.
 
-## 6. Locks and warrants after a restart
+## 6. Routes and warrants after a restart
 
-- Locks are kept with the notes about driven trains (0001, section 4). A lock
-  holds the IDs of its route, its train, its requester, and the blocks and
-  switches that are still locked.
-- They are read before any connection accepts a request. A block that came free
-  while Dispatch-R was off is not released by that alone. The lock ends when the
-  dispatcher or the crew reports the train clear. If detection shows that the
-  train has moved on, the lock ends too.
-- If a lock cannot be written, the route is not given. If the locks cannot be
-  read, every switch stays locked until someone with the permission to release a
-  lock confirms that the layout is as the diagram shows it. The same rule
-  applies after another computer used the data folder and did not close
-  Dispatch-R properly (0001, section 4).
+- A restart ends every route. The dispatcher sets the routes again, and a train
+  that runs itself asks for its route again.
 - A track warrant is part of the layout and is saved with it. It holds its track
   from the moment it is issued, through any restart.
 
@@ -442,5 +441,5 @@ A write on the main reaches every decoder on that address (HW-19).
 - **A circle of track with one person:** that person holds every permission.
   With no track diagram, a tap on a switch moves it.
 - **The largest layouts** (ARCH-8): a stop goes to every command station at
-  once. Routes are checked one at a time, in memory, and only the lock waits for
-  a disk. Areas split the work among as many dispatchers as the layout needs.
+  once. Routes are checked one at a time, in memory. Areas split the work among
+  as many dispatchers as the layout needs.

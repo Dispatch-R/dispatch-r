@@ -216,13 +216,15 @@ The screens' requirements, UI-1 onward, are in
   own password when they join. An invite can be taken back before it is used,
   and a person can be removed. The office shows who gave each role and each
   permission.
-- **ACC-12.** Every screen works in each of the three major browser
-  engines: [Chromium](https://www.chromium.org/),
+- **ACC-12.** Every screen works in each of the three major browser engines:
+  [Chromium](https://www.chromium.org/),
   [Gecko](https://developer.mozilla.org/en-US/docs/Glossary/Gecko)
   ([Firefox](https://www.firefox.com/)), and [WebKit](https://webkit.org/)
   ([Safari](https://www.apple.com/safari/)), and so in every browser built on
   them, such as Chrome and Edge. Screens use only web features that are
-  [Baseline](https://web.dev/baseline) "widely available".
+  [Baseline](https://web.dev/baseline) "widely available". A screen may also use
+  a newer web feature if the screen does everything without it. Keeping the
+  phone awake is one example (UI-47).
 - **ACC-13. Any assistant can connect.** Some assistants cannot use an API
   token. A person can connect one of these assistants by approving it on a
   Dispatch-R page. That page uses the sign-in from the
@@ -371,11 +373,14 @@ The inventory and shop requirements, INV-1 onward, are in
   Disconnecting while Dispatch-R is driving any train asks first, then makes
   the emergency stop (HW-10) through every connection, this one included,
   and only then disconnects.
-- **HW-15.** When track power goes off, every locomotive Dispatch-R drives
-  on that track is set to zero, so that power coming back on starts none of
-  them. If a program was driving a locomotive on that track, Dispatch-R makes
-  the emergency stop (HW-10). No program carries on when power returns. A
-  handheld throttle on the command station itself is outside this (HW-4).
+- **HW-15.** If someone switches track power off, Dispatch-R sets every
+  locomotive that it drives on that track to zero. Those locomotives stay
+  stopped when the power comes back on. While the power is off, a program cannot
+  drive them. During a short circuit, Dispatch-R leaves every speed as it is. If
+  Dispatch-R cannot tell why the power is off, it does the same. The trains on
+  the shorted track stand still until someone clears the short circuit.
+  Dispatch-R then lets them go on. A handheld throttle on the command station
+  itself is outside this (HW-4).
 - **HW-16.** If a locomotive is bad-ordered while someone is driving it,
   Dispatch-R records the bad order at once. The locomotive stays on the throttle
   until it has stopped, and then it can be released. No other locomotive is put
@@ -385,47 +390,50 @@ The inventory and shop requirements, INV-1 onward, are in
   computer beside a section of the layout), while one server keeps the layout.
   Its events keep up with about 1,300 trains reporting where they are. If
   Dispatch-R loses a connection to the layout while it is driving a train, every
-  screen shows what was lost. Trains depend on command stations, track power,
-  detectors, switches, and signals. If the lost connection carries any of these,
-  Dispatch-R makes the emergency stop at once through every connection still
-  reached, and through the lost one the moment it is back. If Dispatch-R cannot
-  tell whether trains depend on something that the connection carries, it makes
-  the stop too. A connection that carries only lights or sound stops no train.
-  If a helper machine is lost, everything connected to it counts as lost. If a
-  program was driving a train through the lost connection, the program has lost
-  that train (section 17). The office lists every computer on the layout,
-  including the computer that runs Dispatch-R. For each computer, the list shows
-  what the computer runs, its state, and when Dispatch-R last heard from it.
+  screen shows what was lost. If Dispatch-R loses a command station while it is
+  driving a train, it makes the emergency stop at once through every other
+  connection. When the command station is back, Dispatch-R stops the trains that
+  it was driving there. If someone else has driven one of those trains since,
+  Dispatch-R leaves that train alone. If a helper machine is lost, everything
+  connected to it counts as lost. If a program was driving a train through the
+  lost connection, the program loses the train (section 17). If a program uses a
+  sensor or a switch on the lost connection for its train, the program also
+  loses that train. If the lost connection has no command station and no program
+  needs it, every train keeps running. The office lists every computer on the
+  layout, including the computer that runs Dispatch-R. For each computer, the
+  list shows what the computer runs, its state, and when Dispatch-R last heard
+  from it.
 - **HW-18.** Dispatch-R interlocks the switches and signals it controls the way
   real railways do: a switch does not move under a train, in a locked route, or
   inside a track warrant in force (other than for the crew holding it, or for a
-  crew that shares that track under UI-31); a signal
-  clears only over a route that is lined, clear, and free of any conflicting or
-  opposing route or warrant; a route a train has been given stays locked ahead
-  of it until the train has cleared it, and only a route no train has yet
-  entered is released after a set time. A block whose occupancy is not known
-  counts as occupied. The interlocking covers every change Dispatch-R makes,
-  whether asked for (a tap on a diagram, a lever, a route from the train sheet,
-  a radio grant, a local panel, an automation, or another program) or made by a
-  module or plugin on its own; the safety record sets the rules out in full.
-  Model layouts get these allowances. On track with no detection, a tap or route
-  that a person makes counts as their word that the track is clear. A route
-  there ends when the dispatcher or the crew reports the train clear of it. A
-  train that runs itself can make that report for its own train if Dispatch-R
-  lined the route for the run, a sensor at the stopping place has reported the
-  train, and the lengths of that track and of the train are recorded (HW-22). A
-  route that a program makes there counts as its word that the track is clear,
-  as its author set it to, since a simple loop needs no detection: a flow or
-  script once approved (AUTO-8), any other program once the layout's setup lets
-  it act there. If Dispatch-R picks the track for the program, someone has to
-  confirm that the track is clear (HW-23). On track with no detection, a signal
-  that works by itself follows the switches. If trains share that track under
-  UI-31, a signal there stays at stop. All the other rules above still
-  apply. A switch without feedback counts as lined once the command station
-  accepts the command. If a false occupancy reading holds a lock, someone with
-  the permission to release locks can release that lock for a limited time.
-  Paths that reach the track without going through Dispatch-R (HW-4) are outside
-  this, and a switch moved that way is shown as it is.
+  crew that shares that track under UI-31); a signal clears only over a route
+  that is lined, clear, and free of any conflicting or opposing route or
+  warrant; a route a train has been given stays locked ahead of it until the
+  train has cleared it, and only a route no train has yet entered is released
+  after a set time. A restart of Dispatch-R ends every route. A block whose
+  occupancy is not known counts as occupied. The interlocking covers every
+  change Dispatch-R makes, whether asked for (a tap on a diagram, a lever, a
+  route from the train sheet, a radio grant, a local panel, an automation, or
+  another program) or made by a module or plugin on its own; the safety record
+  sets the rules out in full. Model layouts get these allowances. On track with
+  no detection, a tap or route that a person makes counts as their word that the
+  track is clear. A route there ends when the dispatcher or the crew reports the
+  train clear of it. If a person taps a switch in that route, the tap counts as
+  that report. A train that runs itself can make that report for its own train
+  if Dispatch-R lined the route for the run, a sensor at the stopping place has
+  reported the train, and the lengths of that track and of the train are
+  recorded (HW-22). A route that a program makes there counts as its word that
+  the track is clear, as its author set it to, since a simple loop needs no
+  detection: a flow or script once approved (AUTO-8), any other program once the
+  layout's setup lets it act there. If Dispatch-R picks the track for the
+  program, someone has to confirm that the track is clear (HW-23). On track with
+  no detection, a signal that works by itself follows the switches. If trains
+  share that track under UI-31, a signal there stays at stop. All the other
+  rules above still apply. A switch without feedback counts as lined once the
+  command station accepts the command. If a false occupancy reading holds a
+  lock, someone with the permission to release locks can release that lock for a
+  limited time. Paths that reach the track without going through Dispatch-R
+  (HW-4) are outside this, and a switch moved that way is shown as it is.
 - **HW-19.** A decoder can be programmed on the programming track, or on the
   main while its locomotive is on the layout. A write on the main reaches every
   decoder on that address. Before the write, Dispatch-R names the other
@@ -550,7 +558,7 @@ The inventory and shop requirements, INV-1 onward, are in
   Quit.** If someone else is connected, or if Dispatch-R is driving a train,
   Quit first shows how many people are connected and which trains Dispatch-R is
   driving. If it is driving any trains, Quit also shows that quitting stops
-  every train. On the setup and sign-in pages, it shows how many trains instead
+  those trains. On the setup and sign-in pages, it shows how many trains instead
   of which ones. The person then quits or keeps Dispatch-R running. The window
   stays until everything is saved. If a save fails, the window shows that in
   plain words. The person can still quit. Anyone at that computer can quit from
@@ -1009,11 +1017,11 @@ change any of them, but nobody reopens one without asking.
   permission.
 - Switching track power on needs the same permission as moving trains, because
   a command station can start trains again when it powers up.
-- While trains run by the fast clock, the permission to move trains is also
-  needed to start the clock, to switch its module on, or to change its speed,
-  date, or time, because trains on the timetable may set off (UI-20). A train
-  that the timetable starts acts with the permissions of whoever last started
-  the clock.
+- While trains run by the fast clock or wait for it, the permission to move
+  trains is also needed to start the clock, to switch its module on, or to
+  change its speed, date, or time, because trains on the timetable may set off
+  (UI-20). A train that the timetable starts acts with the permissions of
+  whoever last started the clock.
 - A stop from a valid source is never refused, whatever permissions the source
   has. This rule covers stopping one train and making the emergency stop. A
   valid source is anyone who holds a throttle, however limited, and any person
@@ -1026,26 +1034,29 @@ change any of them, but nobody reopens one without asking.
 - Emergency stop is on every screen that can move a train through
   Dispatch-R (HW-10), and a press of the emergency-stop button in a throttle
   app is carried out as the same stop of every train.
-- A person's controller whose connection goes away, such as a phone that drops
-  off the network, has its trains stopped. Whether that stops only those
-  trains or every train is a setting. By default, only those
-  trains stop, because someone in the room knows where their
-  train stopped and can tell everyone else. For a remote operator,
-  who is not in the room, every train stops by default. Remote
-  means reaching Dispatch-R over the internet at the time; someone out of
-  sight but on the local network counts as in the room. A speed can also be set
-  over MQTT, from Home Assistant, or by an assistant. If the speed came over
-  MQTT or from Home Assistant, the train keeps that speed while the MQTT or Home
-  Assistant connection is up. If the speed came from an assistant, the train
-  keeps that speed while Dispatch-R's assistant interface is running. By
-  default, the speed has no time limit of its own. If an assistant set a train
-  moving, the train keeps running after the conversation ends. A flow or a
-  script can stop working while its MQTT or Home Assistant connection stays up.
-  An assistant can disconnect or stop working. Dispatch-R does not detect any of
-  these cases, and the train keeps its last speed. A time limit can stop the
-  train when a flow, a script, or an assistant stops working. A person can set
-  the time limit for the MQTT connection, the Home Assistant connection, or the
-  assistant interface.
+- If a person's connection drops, Dispatch-R stops the trains that the person
+  was driving. The rule is the same in the room and over the internet. If a
+  handheld throttle also has the train, the train keeps running. One setting
+  makes Dispatch-R stop every train if a person's connection drops. The setting
+  is off at first.
+- If a phone goes to sleep, or a throttle page goes into the background, the
+  page sends Dispatch-R a notice. Even if the page then stays silent for hours,
+  its trains keep running. If a page falls silent without a notice, Dispatch-R
+  treats the connection as dropped. A throttle app cannot send this notice. If
+  the app has turned its heartbeat on and the heartbeat stops, Dispatch-R treats
+  the connection as dropped too.
+- A speed can also be set over MQTT, from Home Assistant, or by an assistant. If
+  the speed came over MQTT or from Home Assistant, the train keeps that speed
+  while the MQTT or Home Assistant connection is up. If the speed came from an
+  assistant, the train keeps that speed while Dispatch-R's assistant interface
+  is running. By default, the speed has no time limit of its own. If an
+  assistant set a train moving, the train keeps running after the conversation
+  ends. A flow or a script can stop working while its MQTT or Home Assistant
+  connection stays up. An assistant can disconnect or stop working. Dispatch-R
+  does not detect any of these cases, and the train keeps its last speed. A time
+  limit can stop the train when a flow, a script, or an assistant stops working.
+  A person can set the time limit for the MQTT connection, the Home Assistant
+  connection, or the assistant interface.
 - Paths that reach the track without going through Dispatch-R are outside its
   control.
 - An assistant or a Home Assistant automation can do whatever a person with
@@ -1054,40 +1065,35 @@ change any of them, but nobody reopens one without asking.
   they hold themselves.
 - Dispatch-R never chooses to update or restart itself while a train is moving.
   If Dispatch-R detects that another program or throttle is driving a train, it
-  waits for that train too. If Dispatch-R itself has to stop a train, it makes
-  an emergency stop. The emergency stop sets the speed of every train on the
-  layout to zero. A train can stop where nobody can see it. If the other trains
-  kept running, one of them could hit it. In three cases, Dispatch-R can stop
-  only some trains. If a person's controller drops off, Dispatch-R stops either
-  that person's trains or every train. A setting controls which. If a track
-  loses power, Dispatch-R stops the locomotives it was driving on that track. If
-  a program was driving one of them, Dispatch-R makes the emergency stop
-  (HW-15). If a program loses its hold on a train it was driving, Dispatch-R
-  stops that train. Dispatch-R also stops each train that could reach the
-  program's train. Dispatch-R finds those trains by following the track out from
-  the program's train in every direction. The way the switches are set makes no
-  difference. All the other trains keep running. If Dispatch-R cannot tell where
-  a train is, it stops that train too. If Dispatch-R cannot tell which trains
-  could reach the program's train, Dispatch-R makes the emergency stop. An
-  emergency stop also takes trains away from programs. Every train has been
-  stopped by then, and Dispatch-R does not repeat the emergency stop. Dispatch-R
-  also makes the emergency stop if a module that is driving trains is switched
-  off. The operating system, a container, or a person can tell Dispatch-R to
-  stop or restart. If Dispatch-R is driving any train at that moment, it makes
-  the emergency stop. Dispatch-R does the same if the computer gives notice that
-  it is about to go to sleep. If Dispatch-R comes back from a crash and finds
-  that it had been driving trains, it makes the emergency stop too. That stop
-  goes only to a connection that is up within five minutes of the crash. After
-  five minutes, people have usually dealt with those trains. A stop would then
-  surprise whoever is driving. The screen instead shows a message that names
-  those trains. The emergency stop is beside their names. Programs may drive
-  again after someone who may clear an emergency stop closes that message. If a
-  copy on a USB stick comes back on a different computer, the limit is 60
-  seconds. Waking from sleep counts as coming back from a crash. While
+  waits for that train too.
+- If a program loses its hold on a train that it was driving, Dispatch-R stops
+  that train and every train that could reach it. All the other trains keep
+  running. To find those trains, Dispatch-R follows the track out from the
+  program's train in every direction. At each switch, Dispatch-R follows both
+  ways. If Dispatch-R cannot tell which trains could reach the program's train,
+  Dispatch-R makes the emergency stop. On a layout without blocks, Dispatch-R
+  can never tell which trains those are. If someone switches off a module that
+  is driving trains, Dispatch-R stops those trains and every train that could
+  reach them.
+- If the operating system, a container, or a person tells Dispatch-R to shut
+  down or restart, Dispatch-R first stops every train that a person or a program
+  is driving through it. All the other trains keep running. Dispatch-R does the
+  same if the computer gives notice that it is about to go to sleep. While
   Dispatch-R is driving a train, it does not let the computer go to sleep just
-  because nobody is using it. If Dispatch-R is driving nothing, it stops
-  nothing. After any restart it never turns track power on or resumes a train by
-  itself, and the fast clock comes back stopped (HW-6, UI-20).
+  because nobody is using it.
+- If Dispatch-R crashes while it is driving trains, it stops those trains when
+  it comes back. That stop goes only to a connection that is up within five
+  minutes of the crash. After five minutes, people have usually dealt with those
+  trains. A stop would then surprise whoever is driving. The screen instead
+  shows a message that names those trains. The emergency stop is beside their
+  names. If a copy on a USB stick comes back on a different computer, the limit
+  is 60 seconds. Waking from sleep counts as coming back from a crash.
+- After a restart, Dispatch-R never turns track power on by itself, and the fast
+  clock comes back stopped (HW-6, UI-20). Each train that runs itself goes back
+  to what it was doing. If someone had stopped a train, it stays stopped. Any
+  other train goes on once the track has power, its route is free, and no
+  emergency stop is standing. If the layout uses the fast clock, every train
+  that runs itself waits until someone starts the clock.
 
 ### Where Dispatch-R parts ways with JMRI
 
