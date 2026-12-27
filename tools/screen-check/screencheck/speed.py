@@ -8,6 +8,7 @@ machine would slow the page and make every number worse.
 import json
 from statistics import median
 
+from .output import say
 from .report import Place
 from .session import bool_js, js, js_with, wait_for_text
 
@@ -66,15 +67,38 @@ def cold_load(run, target, place):
         return js_with(slow_page(ctx, target, place), "settled", SETTLE_LIMIT_MS)
 
 
+def measured_load_time(run, target, place):
+    """Returns the load time of the view.
+
+    If you pass --load-budget, this function also prints every load time of the view.
+    """
+    times = []
+
+    def load():
+        times.append(cold_load(run, target, place))
+        return times[-1]
+
+    settled = settling_time(load)
+    if run.args.load_budget is None:
+        return settled
+
+    *first, last = (f"{time:.0f}" for time in times)
+    each = f"{', '.join(first)}, and {last}" if first else last
+    over = f" The usual budget is {RENDER_BUDGET_MS} ms." if settled > RENDER_BUDGET_MS else ""
+    say(f"note: {place.page} {place.label()} loaded in {each} ms in the {place.look} look.{over}")
+    return settled
+
+
 def check_render_and_scroll(run, ctx, target, place):
     """Reports a view that is slow to settle or that is busy for too long while it is scrolled."""
     report = run.report
-    settled = settling_time(lambda: cold_load(run, target, place))
-    if settled > RENDER_BUDGET_MS:
+    budget = run.args.load_budget or RENDER_BUDGET_MS
+    settled = measured_load_time(run, target, place)
+    if settled > budget:
         report.add(
             place,
             "slow",
-            f"took {settled:.0f}ms to settle with the CPU slowed {THROTTLE} times (budget {RENDER_BUDGET_MS})",
+            f"took {settled:.0f}ms to settle with the CPU slowed {THROTTLE} times (budget {budget})",
         )
     page = slow_page(ctx, target, place)
     js_with(page, "settled", SETTLE_LIMIT_MS)
