@@ -7,7 +7,7 @@
 
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
-unset CLAUDE_CODE_CHILD_SESSION
+unset CLAUDE_CODE_CHILD_SESSION SKIP
 
 root=$(pwd)
 # If PYTHONUNBUFFERED is set, this test cannot find messages that print in the
@@ -231,7 +231,43 @@ lacks "changed passages of the documents" brief.md
 git commit -q -m staged
 refused "git add" --message "$out/message-1" --no-description
 
+echo "# Another comment." >>run.sh
+git add run.sh
+brief change --type "a note" --comment-read "$out/passed"
+has "run \`sh scripts/run-checks.sh\`" message
+
 git config dispatchr.agent true
+# The checks have not passed on the staged files, so an agent gets no brief.
+said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --passages none --out "$out/unwritten.md" 2>&1) &&
+    fail "The script wrote a full brief for an agent before the checks passed: $said"
+echo "$said" >"$out/message"
+has "run \`sh scripts/run-checks.sh\`" message
+refused "run \`sh scripts/run-checks.sh\`" --message "$out/message-1" --no-description
+cp "$(git rev-parse --git-path index)" "$out/other-index"
+refused "$(git write-tree)" --message "$out/message-1" --no-description --index "$out/other-index"
+
+git stash -q
+refused "git add" --message "$out/message-1" --no-description
+git stash pop -q --index
+
+cat >.pre-commit-config.yaml <<'END'
+repos:
+  - repo: local
+    hooks:
+      - {id: files, name: files, language: unsupported, entry: "true", pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: summary, name: summary, language: unsupported, entry: grep -q Add, stages: [commit-msg]}
+END
+git add .
+sh "$root/scripts/run-checks.sh" >"$out/checks.txt" 2>&1 || fail "run-checks.sh failed: $(cat "$out/checks.txt")"
+said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --passages none --message "$out/no-such-file" --out "$out/unwritten.md" 2>&1)
+echo "$said" >"$out/message"
+has "$out/no-such-file was not found" message
+lacks "Traceback" message
+brief comments --message "$out/message-1" --no-description
+refused "summary" --message "$out/message-1" --message "$out/message-2" --no-description
+said=$(python3 "$root/scripts/write-review-brief.py" change --type x --comment-read "$out/passed" --passages none --message "$out/message-2" --out "$out/unwritten.md" 2>&1) &&
+    fail "A check refused the commit message, but the script still wrote a full brief for an agent: $said"
+
 echo '- notes.md: "one"' >"$out/passages"
 echo '- docs/process/review.md: "[The git command that shows the entries. If the"' >>"$out/passages"
 brief change --type "a note" --comment-read "$out/passed" --message "$out/commit" --passages "$out/passages"

@@ -38,12 +38,28 @@ check fails. The output then names the tool. The other checks still run. The
 descriptions below link to the tools. Do not edit files during the run. If a
 file changes while a check runs, pre-commit reports that the check failed.
 
+At the end, the command names each check that failed. If you staged all your
+changes and every check passed, the command records that the staged files passed.
+If you stage another edit, run the command again. The script that writes a
+review brief looks for this record. To look for it yourself, run
+`sh scripts/run-checks.sh --has-passed HASH`. HASH is the hash that
+`git write-tree` prints. If `SKIP` names a check, the command prints that the
+check did not run. If `SKIP` names any check other than `check-branch-size`, the
+command saves no record.
+
 The command leaves out these checks of a pull request:
 
 - the checks that need a browser, a container, or another operating system
 - the size of the web page, and the WebAssembly features that the page uses
+- the check for known security problems in our crates
+- the check for complicated code that the tests do not reach
+- the report on patterns that LLMs often write
+- the report on changed test assertions
+- the wording check of the pull request's description
+- the list of the protected files that you changed
 - the check that [JMRI](https://www.jmri.org/) can open a layout that
   Dispatch-R saved
+- the check for text copied from JMRI
 - the mutation tests, the speed tests, and the builds with older versions of
   [Rust](https://www.rust-lang.org/)
 
