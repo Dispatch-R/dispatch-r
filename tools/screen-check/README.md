@@ -4,8 +4,9 @@ A developer tool that opens a page in a real browser and checks that every
 screen holds up at phone, tablet, and desktop sizes, in both looks, and in
 light and dark. It also checks every screen against WCAG 2.2 level AA. The
 automatic checks use this tool to check Dispatch-R's web page. If a
-change touches only the documents listed in `scripts/documents-only.sh`, the
-automatic checks skip the web page. You can also check a design mockup.
+change touches only the documents and review scripts listed in
+`scripts/documents-only.sh`, the automatic checks do not open the web page. You
+can also check a design mockup.
 
 ## Coverage
 

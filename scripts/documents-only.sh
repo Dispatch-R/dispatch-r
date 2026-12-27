@@ -1,21 +1,21 @@
 #!/bin/sh
-# Finds out whether a change touches only documents. If every changed file is on
-# the list of documents below, the script prints `documents_only=true`.
-# Otherwise, the script prints `documents_only=false`. To check your branch, run
-# this command from the repository root:
+# Finds out whether a change touches only documents and scripts for reviews. If
+# every changed file is on one of the two lists below, the script prints
+# `documents_only=true`. Otherwise, the script prints `documents_only=false`. To
+# check your branch, run this command from the repository root:
 #
 #     sh scripts/documents-only.sh "$(git merge-base origin/main HEAD)"
 #
 # The workflow .github/workflows/ci.yml uses the script. If a change touches
-# only the listed documents, GitHub (https://github.com/) skips the slow jobs.
+# only the listed files, GitHub (https://github.com/) skips the slow jobs.
 # If the script gets no commit, or if git cannot compare that commit with HEAD,
 # the script prints `documents_only=false`. Every job then runs.
 #
 # We use this script instead of paths-filter
 # (https://github.com/dorny/paths-filter) because our tests can run the script.
 # paths-filter runs only inside a workflow. The setting `paths-ignore` of
-# GitHub would skip the whole workflow. GitHub would then wait forever for the required
-# checks.
+# GitHub would skip the whole workflow. GitHub would then wait forever for the
+# required checks.
 
 set -u
 
@@ -34,6 +34,21 @@ is_document() {
     esac
 }
 
+# People and LLM agents run these scripts before and during a review. If a slow
+# job uses a script on this list, scripts/tests/test-documents-only.sh fails.
+# The job `check` runs the tests of the listed scripts. GitHub runs that job on
+# every pull request.
+is_review_script() {
+    case $1 in
+        scripts/review-gate.py | scripts/tests/test-review-gate.py) ;;
+        scripts/run-review-gate.sh) ;;
+        scripts/tests/review-gate-callers.txt | scripts/tests/test-review-gate-callers.py) ;;
+        scripts/run-checks.sh | scripts/tests/test-run-checks.sh) ;;
+        scripts/write-review-brief.py | scripts/tests/test-write-review-brief.sh) ;;
+        *) return 1 ;;
+    esac
+}
+
 documents_only() {
     [ -n "$1" ] || return 1
     # With --no-renames, git lists the old name and the new name of a moved file.
@@ -41,7 +56,7 @@ documents_only() {
     [ -n "$files" ] || return 1
 
     while IFS= read -r file; do
-        is_document "$file" || return 1
+        is_document "$file" || is_review_script "$file" || return 1
     done <<EOF
 $files
 EOF

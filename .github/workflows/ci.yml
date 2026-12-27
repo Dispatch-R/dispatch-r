@@ -62,13 +62,13 @@ env:
   RUSTLOC_SHA256: 51d98c4ada06719fe0715f2540b750b4dadda7e46f07caee11c2ff1e2d1c3074
 
 jobs:
-  # This job finds out whether a change touches only the documents listed in
-  # scripts/documents-only.sh. The slow jobs below do not read those documents. If
-  # a change touches nothing else, GitHub (https://github.com/) skips the slow
-  # jobs. GitHub counts a skipped job as passed. Only a pull request or a run in
-  # the merge queue can skip a job for this reason. If this job itself fails,
-  # GitHub skips the slow jobs too, but the `web-page` job then fails and blocks
-  # the merge.
+  # This job finds out whether a change touches only the documents and the
+  # review scripts listed in scripts/documents-only.sh. The slow jobs below do
+  # not use those files. If a change touches nothing else, GitHub
+  # (https://github.com/) skips the slow jobs. GitHub counts a skipped job as
+  # passed. Only a pull request or a run in the merge queue can skip a job for
+  # this reason. If this job itself fails, GitHub skips the slow jobs too, but
+  # the `web-page` job then fails and blocks the merge.
   documents-only:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -83,7 +83,7 @@ jobs:
       # is the base branch. The merge queue adds the tested changes on top of the
       # commit `base_sha`. Every other run has no commit to compare with. In those
       # runs, the script prints `documents_only=false`, and no job is skipped
-      # because of documents.
+      # because of the lists.
       - name: Look at the changed files
         id: files
         env:
@@ -720,7 +720,8 @@ jobs:
   # a Raspberry Pi (https://www.raspberrypi.com/) has an arm64 processor. The
   # rules of the main branch wait for the names of both parts of this job. GitHub
   # does not report those names for a skipped job. If a change touches only
-  # the listed documents, the job still runs, and it skips its last two steps.
+  # the files listed in scripts/documents-only.sh, the job still runs, and it
+  # skips its last two steps.
   container:
     needs: documents-only
     if: github.event_name != 'schedule'
@@ -852,7 +853,7 @@ jobs:
   # page does not build, GitHub skips the job web-page-browser. Without the word
   # `always` below, GitHub would also skip this job. GitHub counts a skipped job
   # as passed. If every browser passed, or if the change touches only the
-  # documents listed in scripts/documents-only.sh, this job passes. In every other
+  # files listed in scripts/documents-only.sh, this job passes. In every other
   # case, this job fails. The nightly run does not check the web page.
   web-page:
     needs: [documents-only, web-page-browser]
