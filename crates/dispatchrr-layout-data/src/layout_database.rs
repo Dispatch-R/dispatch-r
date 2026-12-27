@@ -142,6 +142,11 @@ fn connect(file: &Path, flags: OpenFlags) -> Result<Connection, OpenError> {
 
 // If the file has another layout, its tables stay as they are.
 fn prepare_for(layout_id: PermanentId, connection: Connection) -> Result<Connection, OpenError> {
+    // A newer Dispatch-R may have removed a column that this version reads.
+    if Migrations::from_slice(MIGRATIONS).pending_migrations(&connection)? < 0 {
+        return Err(OpenError::NewerProgram);
+    }
+
     match read_layout_id(&connection)? {
         Some(found) if found != layout_id => Err(OpenError::OtherLayout(found)),
         _ => prepare(connection, MIGRATIONS),
@@ -160,8 +165,6 @@ fn read_layout_id(connection: &Connection) -> Result<Option<PermanentId>, OpenEr
         .transpose()
 }
 
-// The tables are checked before the first step that changes the file. The file
-// of a newer Dispatch-R then stays as it is.
 fn prepare(mut connection: Connection, migrations: &[M<'_>]) -> Result<Connection, OpenError> {
     // Without `fullfsync`, a Mac can report that a change is saved before the
     // disk has written it (https://sqlite.org/pragma.html#pragma_fullfsync).

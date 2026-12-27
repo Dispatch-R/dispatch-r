@@ -4,7 +4,6 @@ use std::fmt;
 
 use dispatchrr_core::{PermanentId, PermanentIdError};
 use rusqlite::ErrorCode;
-use rusqlite_migration::MigrationDefinitionError::DatabaseTooFarAhead;
 
 /// The reason that a layout's database could not be opened.
 #[derive(Debug)]
@@ -44,11 +43,8 @@ impl From<rusqlite::Error> for OpenError {
 
 impl From<rusqlite_migration::Error> for OpenError {
     fn from(error: rusqlite_migration::Error) -> Self {
-        use rusqlite_migration::Error::{MigrationDefinition, RusqliteError};
-
         match error {
-            MigrationDefinition(DatabaseTooFarAhead) => Self::NewerProgram,
-            RusqliteError { err, .. } => err.into(),
+            rusqlite_migration::Error::RusqliteError { err, .. } => err.into(),
             other => Self::Tables(other),
         }
     }

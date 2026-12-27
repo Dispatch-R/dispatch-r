@@ -90,7 +90,7 @@ fn the_database_of_a_newer_program_is_refused_and_stays_the_same() -> TestResult
     let folder = tempdir()?;
     let file = file_in(&folder);
     let newer = Connection::open(&file)?;
-    newer.execute_batch("CREATE TABLE trains (name TEXT); PRAGMA user_version = 1000;")?;
+    newer.execute_batch("CREATE TABLE layout (name TEXT); PRAGMA user_version = 1000;")?;
     newer.close().map_err(|(_, error)| error)?;
     let before = fs::read(&file)?;
 
