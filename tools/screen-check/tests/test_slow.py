@@ -75,6 +75,40 @@ class SlowLoads(unittest.TestCase):
 
 
 @needs("slow")
+class LoadBudget(unittest.TestCase):
+    """With --load-budget, the check prints every load time and fails only a load over the budget."""
+
+    OPTIONS = ("--widths", "412", "--themes", "light", "--looks", "a", "--checks", "slow", "--jobs", "1")
+    LATE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>s</title></head><body><script>
+    setTimeout(() => { document.body.innerHTML = '<main><h1>S</h1></main>'; }, 1000);
+    </script></body></html>"""
+
+    def test_a_load_under_the_budget_is_noted_and_passes(self):
+        lines = run_tool(self.LATE_PAGE, *self.OPTIONS, "--load-budget", "5000")
+        self.assertEqual(of_check(lines, "slow"), [])
+        notes = "".join(line for line in lines if line.startswith("note:"))
+        self.assertRegex(
+            notes,
+            r"^note: t\.html #start loaded in \d+, \d+, and \d+ ms in the a look\. The usual budget is 300 ms\.$",
+        )
+
+    def test_a_load_over_the_budget_fails(self):
+        lines = run_tool(self.LATE_PAGE, *self.OPTIONS, "--load-budget", "600")
+        self.assertIn("(budget 600)", "".join(of_check(lines, "slow")))
+
+    def test_a_quick_page_is_noted_without_the_usual_budget(self):
+        page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>s</title></head><body><h1>S</h1></body></html>'
+        lines = run_tool(page, *self.OPTIONS, "--load-budget", "1000")
+        notes = "".join(line for line in lines if line.startswith("note:"))
+        self.assertRegex(notes, r"^note: t\.html #start loaded in \d+ ms in the a look\.$")
+
+    def test_nothing_is_noted_without_the_option(self):
+        lines = run_tool(self.LATE_PAGE, *self.OPTIONS)
+        self.assertIn("(budget 300)", "".join(of_check(lines, "slow")))
+        self.assertEqual([line for line in lines if line.startswith("note:")], [])
+
+
+@needs("slow")
 class SlowPhone(unittest.TestCase):
     def test_a_slow_page_is_flagged_for_render_scroll_and_tap(self):
         text = "\n".join(slow_lines(PAGE.format(heavy="true")))
