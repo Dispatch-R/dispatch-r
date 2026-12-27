@@ -1,6 +1,7 @@
 #!/bin/sh
-# Tests scripts/documents-only.sh in a throwaway repository. The last test reads
-# .github/workflows/ci.yml. Run the tests from the repository root:
+# Tests scripts/documents-only.sh in throwaway repositories. The last tests read
+# .github/workflows/ci.yml and the files that the slow jobs use. Run the tests
+# from the repository root:
 #
 #     sh scripts/tests/test-documents-only.sh
 
@@ -9,7 +10,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 
 root=$(pwd)
 repo=$(mktemp -d)
-trap 'rm -rf "$repo"' EXIT
+example=$(mktemp -d)
+trap 'rm -rf "$repo" "$example"' EXIT
 failures=0
 
 fail() {
@@ -56,6 +58,10 @@ expect_files false docs/install.md
 expect_files false docs/design/ux-foundation.md
 expect_files false docs/process/protected-files.txt
 expect_files false .github/workflows/ci.yml
+expect_files true scripts/write-review-brief.py scripts/tests/test-write-review-brief.sh docs/process/review.md
+expect_files false scripts/write-review-brief.py crates/server/src/main.rs
+expect_files false scripts/documents-only.sh
+expect_files false scripts/a-new-script.sh
 
 git mv crates/server/src/main.rs docs/architecture/main.md
 commit "Move code into the documents"
@@ -83,6 +89,94 @@ for job in $slow; do
         inside && /^ +(- )?if: .*needs\.documents-only\.outputs\.documents_only != .true./ { reads++ }
         END { exit !(needs && reads == conditions) }
     ' "$root/.github/workflows/ci.yml" || fail "the job $job runs after a change to documents"
+done
+
+# Prints the part of a workflow file that belongs to one job.
+job_text() {
+    awk -v job="  $2:" '/^  [a-z-]+:$/ { inside = ($0 == job) } inside' "$1"
+}
+
+# This test checks that the list above names every slow job in the workflow. A
+# later test searches those jobs for scripts.
+readers=$(awk '
+    /^  [a-z-]+:$/ { job = substr($1, 1, length($1) - 1) }
+    /^ +(- )?if: .*documents_only/ && !seen[job]++ { print job }
+' "$root/.github/workflows/ci.yml" | xargs)
+[ "$readers" = "$slow" ] || fail "these jobs read documents_only: $readers. The test expects: $slow"
+
+# Prints every file in scripts/ that the slow jobs use. A job can run a script
+# itself. The container image, the code in crates/ and tools/, and the other
+# scripts can use scripts too. The function looks for the name of each script in
+# the slow jobs, the container files, the settings of Cargo, crates/, tools/, and
+# every script that it has already found. It skips Markdown files and lines that
+# hold only a comment. If a job builds the name of a script from parts or uses a
+# pattern such as `scripts/*.py`, the function cannot find the script.
+used_by_slow_jobs() (
+    cd "$1" || exit 2
+    text=$(mktemp)
+    trap 'rm -f "$text"' EXIT
+    without_comments='/^[[:space:]]*\(#\|\/\/[\/!]*\)\([[:space:]]\|$\)/d'
+
+    # The browsers check the page that the slow job web-page-build made.
+    for job in $slow web-page-browser; do
+        job_text .github/workflows/ci.yml "$job"
+    done | sed "$without_comments" >"$text"
+    git ls-files -z -- Dockerfile .dockerignore Cargo.toml .cargo crates tools ':!*.md' |
+        xargs -0 sed "$without_comments" >>"$text"
+
+    unused=$(git ls-files -- scripts)
+    found=yes
+    while [ "$found" = yes ]; do
+        found=no
+        rest=
+        for script in $unused; do
+            name=$(basename "$script" | sed 's/\./\\./g')
+            if grep -aqE "(^|[^A-Za-z0-9_-])$name" "$text"; then
+                echo "$script"
+                case $script in *.md) ;; *) sed "$without_comments" "$script" >>"$text" ;; esac
+                found=yes
+            else
+                rest="$rest $script"
+            fi
+        done
+        unused=$rest
+    done
+)
+
+# In this example, a slow job runs one.sh, one.sh runs two.sh, and two.sh runs
+# three.py. The job `check` is fast, and only that job runs fast.sh. A comment
+# in the workflow names comment.sh.
+mkdir -p "$example/.github/workflows" "$example/scripts"
+cat >"$example/.github/workflows/ci.yml" <<'EOF'
+jobs:
+  check:
+    steps:
+      - run: sh scripts/fast.sh
+  speed:
+    steps:
+      # See scripts/comment.sh.
+      - run: sh scripts/one.sh
+EOF
+echo 'sh scripts/two.sh' >"$example/scripts/one.sh"
+echo 'python3 scripts/three.py' >"$example/scripts/two.sh"
+touch "$example/scripts/three.py" "$example/scripts/fast.sh" "$example/scripts/comment.sh"
+git init -q "$example"
+git -C "$example" add .
+used=$(used_by_slow_jobs "$example" | sort | tr '\n' ' ')
+[ "$used" = "scripts/one.sh scripts/three.py scripts/two.sh " ] ||
+    fail "the slow jobs of the example use three scripts, and the test found: $used"
+
+# If a slow job uses a script, every job has to run after a change to that
+# script.
+used=$(used_by_slow_jobs "$root")
+for script in scripts/check-container.sh scripts/fetch-tool.sh scripts/install-dx.sh scripts/run-speed-checks.py; do
+    echo "$used" | grep -qx "$script" || fail "the test did not find that a slow job uses $script"
+done
+for script in $used; do
+    mkdir -p "$(dirname "$script")"
+    echo "one more line" >>"$script"
+    commit "$script"
+    expect false HEAD^ "a slow job uses $script. Take it off the list in scripts/documents-only.sh"
 done
 
 # The job `web-page` has to fail if no browser checked a change to the program.

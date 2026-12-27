@@ -325,8 +325,9 @@ used to check files we write in JMRI's formats.
    without the fix; a screen problem gets its check in `tools/screen-check`.
    See `CODE_QUALITY.md` for what makes a test worth having.
 3. **Let the checks run.** The checks in `docs/process/checks.md` run by
-   themselves on every pull request. If you change only the documents
-   listed in `scripts/documents-only.sh`, GitHub skips most of the slow checks.
+   themselves on every pull request. If you change only the documents and review
+   scripts listed in `scripts/documents-only.sh`, GitHub skips most of the slow
+   checks.
    You run the screen check in step 1 yourself. If you keep a private word list,
    also run `python3 scripts/check-private-terms.py`.
 4. **Get it reviewed.** The review is done by someone who did not do the work

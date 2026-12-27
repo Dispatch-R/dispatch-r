@@ -12,7 +12,7 @@ the code or the tests. You can run the checks earlier on your own machine, but
 you do not have to. If you keep a private word list, run the checks yourself.
 GitHub does not have your list.
 
-If a pull request changes only the documents listed in
+If a pull request changes only the documents and the review scripts listed in
 `scripts/documents-only.sh`, GitHub skips these slow checks:
 
 - the build of the web page, and its check in each browser
@@ -21,8 +21,11 @@ If a pull request changes only the documents listed in
 - the builds with older versions of [Rust](https://www.rust-lang.org/)
 - the speed tests, the mutation tests, and the coverage
 
-The other checks still run. If a slow check starts to read one of the listed
-documents, take that document off the list.
+The other checks still run. The job `check` runs the tests of the review
+scripts. If a slow check starts to read one of the listed documents, take that
+document off the list. If a slow check starts to use one of the listed scripts,
+`scripts/tests/test-documents-only.sh` fails until you take that script off the
+list.
 
 First install [pre-commit](https://pre-commit.com) and a few other tools with
 `pip install -r tools/requirements-dev.txt`. Then run the command below. It
@@ -446,9 +449,9 @@ on its own from the repository root:
   `python3 scripts/run-speed-checks.py origin/main` runs all four
   benchmarks. A benchmark then also fails if it needs over 3% more
   instructions than on the main branch. If a pull request
-  changes any file besides the listed documents, the automatic checks run that
-  comparison. If the owner thinks a change is worth the extra
-  instructions, the owner adds the label "slower is fine" to the pull request.
+  changes any file besides the listed documents and review scripts, the
+  automatic checks run that comparison. If the owner thinks a change is worth
+  the extra instructions, the owner adds the label "slower is fine" to the pull request.
   [Gungraun](https://github.com/gungraun/gungraun) counts processor instructions,
   so a slow or busy computer gives the same result. You need
   [Valgrind](https://valgrind.org/), which has no Windows version, and
@@ -472,7 +475,8 @@ on its own from the repository root:
   `cargo crap --workspace --lcov lcov.info --fail-above --threshold 30` (needs
   [cargo-crap](https://github.com/minikin/cargo-crap)). If a function is
   complicated and poorly tested, the second command fails. If a pull
-  request changes any file besides the listed documents, both commands run.
+  request changes any file besides the listed documents and review scripts, both
+  commands run.
 - Security advisories: `cargo deny check advisories` looks for newly published
   security advisories. If the check finds one at night, the nightly run fails. If
   the check finds one on a pull request, the run still passes.
