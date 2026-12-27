@@ -149,6 +149,10 @@ documentation, and even our source code. The checklist is in
   difference to what the program does, and no test can catch it. If you find an
   edit like that, add it to `.cargo/mutants.toml`, and write the reason beside it.
   The tool then skips that edit.
+  `scripts/check-untested-lines.py` does the same job for our
+  [Python](https://www.python.org/) scripts. It runs on your own machine. If no
+  test can catch an edit to a line of a script, end that line with a comment
+  such as `# nomut - only a real web site can test this line`.
 - **A test that would pass whatever the code did is removed.** A mock that
   stands in for the code under test is removed.
 - **Tests are not weakened to make a change pass.** If a test is wrong, fix
