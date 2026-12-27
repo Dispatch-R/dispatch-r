@@ -109,6 +109,22 @@ class CheckRustVersionsNeeded(unittest.TestCase):
         said = self.check()
 
         self.assertEqual(said.returncode, 2, said.stdout + said.stderr)
+        self.assertIn("mismatched types", said.stderr)
+        self.assertIn("Unable to find a Minimum Supported Rust Version", said.stderr)
+
+    # cargo-msrv downloads the list of Rust releases and keeps a copy in a cache
+    # folder. The variable `XDG_CACHE_HOME` moves that folder only on Linux.
+    @unittest.skipUnless(sys.platform == "linux", "this test can use an empty cache folder only on Linux")
+    def test_a_failed_download_is_reported_with_its_reason(self):
+        write_crate(self.root, "roster", NEEDS_NOTHING)
+        # To make the download fail, the test sends it to port 9, where nothing
+        # listens.
+        offline = {"XDG_CACHE_HOME": str(self.root / "cache"), "ALL_PROXY": "http://127.0.0.1:9"}
+
+        said = self.check(environment=offline)
+
+        self.assertEqual(said.returncode, 2, said.stdout + said.stderr)
+        self.assertIn("Connection refused", said.stderr)
 
     def test_a_number_that_only_the_browser_code_needs_is_accepted(self):
         write_crate(self.root, "cars", f'#[cfg(target_arch = "wasm32")]\n{NEEDS_1_88}')
