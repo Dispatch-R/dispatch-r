@@ -22,7 +22,6 @@
 
 pub mod data_folder;
 pub mod entry_point;
-pub mod extras;
 pub mod install_settings;
 pub mod last_good_copy;
 pub mod layout_access;

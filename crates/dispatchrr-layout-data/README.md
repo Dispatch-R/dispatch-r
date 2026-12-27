@@ -29,3 +29,10 @@ To Corrupt An SQLite Database File](https://sqlite.org/howtocorrupt.html)).
 
 TODO: Save changes in the database. Without them, a person's work is not kept.
 The database holds only the layout's ID so far.
+
+TODO: Save the state of the layout. A layout can be handed over to another
+program, checked out to another computer, or read-only. Dispatch-R must still
+have this information after a restart. If a layout is in one of these three
+states, Dispatch-R must not write to JMRI's files. Dispatch-R keeps each change
+in the database until it can write JMRI's files again. See sections 3 and 8 of
+record 0007 for the rules.
