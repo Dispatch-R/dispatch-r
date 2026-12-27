@@ -69,9 +69,7 @@ fn made_up_item(number: usize, keys: fn(RecordKeys) -> ItemKeys) -> InventoryIte
                 ),
             },
             type_name: pick(TYPES, number),
-            common_type: COMMON_TYPES
-                .get(number % 4)
-                .map(|(common_type, _)| *common_type),
+            common_type: None,
             location_unknown: false,
             out_of_service: false,
             color: pick(COLORS, number),
@@ -97,13 +95,21 @@ fn made_up_items() -> Vec<InventoryItem> {
     cars.chain(locomotives).collect()
 }
 
+// The Find page also prepares the names of the car types. This benchmark counts
+// that work too.
 fn unprepared_search() -> ItemSearch {
+    let mut items = made_up_items();
+
+    for (item, (common_type, _)) in items.iter_mut().zip(COMMON_TYPES.iter().cycle()) {
+        item.details.common_type = Some(*common_type);
+    }
+
     let type_names = COMMON_TYPES.map(|(common_type, name)| (common_type, name.to_owned()));
-    ItemSearch::new(made_up_items(), &[]).with_type_names(type_names.into())
+    ItemSearch::new(items, &[]).with_type_names(type_names.into())
 }
 
-fn prepared_search() -> ItemSearch {
-    let search = unprepared_search();
+fn made_up_search() -> ItemSearch {
+    let search = ItemSearch::new(made_up_items(), &[]);
     assert_ne!(search.find(QUERY, false, 1).total, 0);
     search
 }
@@ -116,7 +122,7 @@ fn prepare_the_search(search: ItemSearch) -> ItemSearch {
 }
 
 #[library_benchmark(config = at_most(140))]
-#[bench::three_words_with_a_mistake(prepared_search())]
+#[bench::three_words_with_a_mistake(made_up_search())]
 fn find_three_words_with_a_mistake(search: ItemSearch) -> (ItemSearch, usize) {
     let found = search.find(QUERY, false, 1).total;
     // If this function freed the `ItemSearch`, the benchmark would count that
