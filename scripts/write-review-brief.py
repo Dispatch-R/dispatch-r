@@ -8,7 +8,11 @@ the repository root:
 
     python3 scripts/write-review-brief.py change --type "..." --comment-read REPORT --out FILE
     python3 scripts/write-review-brief.py file PATH --type "..." --out FILE
-    python3 scripts/write-review-brief.py comments --out FILE
+    python3 scripts/write-review-brief.py comments --message MESSAGE --description DESCRIPTION --out FILE
+
+The comments brief holds each commit message and the description of the pull
+request. Give --message once for each planned commit. If you have not written a
+description, give --no-description in place of --description.
 
 If an LLM agent works in this clone, the script adds "An AI agent did this work."
 to the brief for a full review. An agent must also use the option --passages. Its
@@ -138,16 +142,43 @@ def review_brief(args):
     return brief
 
 
+def commit_messages_and_description(args):
+    """Returns the commit messages and the description. Each text has its own heading."""
+    if not args.message:
+        sys.exit("Save the message of each planned commit in a file. Then add --message and the path of each file.")
+
+    if args.description is None and not args.no_description:
+        sys.exit(
+            "Save the description of the pull request in a file. Then add --description and the path of the file."
+            " If you have not written a description, add --no-description."
+        )
+
+    texts = [("Commit message", text) for text in args.message]
+    if args.description:
+        texts.append(("Description of the pull request", args.description))
+
+    # A commit message or a description can hold a block that opens with three backticks. We put tildes around
+    # each text to keep such a block whole.
+    return "\n\n".join(f"{heading}:\n\n~~~~text\n{text}\n~~~~" for heading, text in texts)
+
+
 def comment_brief(args):
+    texts = commit_messages_and_description(args)
     brief = copied_briefs()[1]
-    files = git("diff", "--cached", "--name-only", args.since, index=args.index).splitlines()
+    since = args.since or "HEAD"
+    files = git("diff", "--cached", "--name-only", since, index=args.index).splitlines()
     code = [name for name in files if not name.endswith(".md")]
     documents = [name for name in files if name.endswith(".md")]
-    if not files:
-        sys.exit("No changes are staged. Stage your change with `git add`, then run this script again.")
+    # If you rebuilt only a commit message, add --since to have the message read again.
+    if not files and not args.since:
+        sys.exit(
+            "No changes are staged. Stage your change with `git add`, then run this script again."
+            " If you rebuilt only a commit message or the description, add --since and the tree that the first"
+            " reader read."
+        )
 
-    lines = command(args.index, f"diff --cached -U0 {args.since}") + " | grep -oE '^(\\+\\+\\+ .*|@@ .* @@)'"
-    passages = command(args.index, f"diff --cached --word-diff -U5 {args.since} -- '*.md'")
+    lines = command(args.index, f"diff --cached -U0 {since}") + " | grep -oE '^(\\+\\+\\+ .*|@@ .* @@)'"
+    passages = command(args.index, f"diff --cached --word-diff -U5 {since} -- '*.md'")
 
     prefix = f"GIT_INDEX_FILE={args.index} " if args.index else ""
     brief = fill(brief, "what the first command prints", f"`{prefix}pre-commit run comments-only --hook-stage manual`")
@@ -164,7 +195,8 @@ def comment_brief(args):
         paragraphs = [p for p in paragraphs if not p.startswith("These are the changed passages")]
 
     tree = f"The tree is printed by `{command(args.index, 'write-tree')}`."
-    return "\n\n".join([tree, *paragraphs])
+    # Fill in the commit messages and the description last. They can quote a blank from docs/process/review.md.
+    return fill("\n\n".join([tree, *paragraphs]), "the commit messages and the description", texts)
 
 
 def one_line(text):
@@ -186,6 +218,17 @@ def list_of_passages(value):
         raise argparse.ArgumentTypeError(f'{value} is empty. If you found no passage, write the word "none".')
 
     return f"\n\n{passages}"
+
+
+def text_of_file(value):
+    if not os.path.isfile(value):
+        raise argparse.ArgumentTypeError(f"{value} is not a file.")
+
+    text = Path(value).read_text(encoding="utf-8").strip()
+    if not text:
+        raise argparse.ArgumentTypeError(f"{value} is empty.")
+
+    return text
 
 
 def comment_read_result(value):
@@ -236,7 +279,18 @@ def arguments():
         " from the third round, the tree that the third round reviewed, and the decision file. In the decision file,"
         " write what you decided about the open findings. If the owner made the decision, quote the owner",
     )
-    comments.add_argument("--since", default="HEAD", help="judge only what changed since this tree")
+    comments.add_argument("--since", help="judge only what changed in the files since this tree")
+    comments.add_argument(
+        "--message",
+        type=text_of_file,
+        action="append",
+        help="a file that holds the message of a planned commit. Give this option once for each commit",
+    )
+    description = comments.add_mutually_exclusive_group()
+    description.add_argument(
+        "--description", type=text_of_file, help="the file that holds the description of the pull request"
+    )
+    description.add_argument("--no-description", action="store_true", help="you have not written a description")
     for review in (change, file):
         review.add_argument("--type", required=True, type=one_line, help='such as "a decision record on storage"')
         review.add_argument(
