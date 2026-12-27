@@ -414,6 +414,8 @@ fn a_damaged_or_missing_database_is_restored() -> TestResult {
     assert!(layout.restored.is_some_and(|copy| !copy.is_from_backups));
     assert_eq!(layout.known.mark_of_last_copy(), Some(SaveMark([2; 16])));
     assert_eq!(saved_requests(&layout.database)?, [FIRST, SECOND]);
+    // Windows does not delete the database while the test has it open.
+    drop(layout);
 
     fs::remove_file(computer.known()?.database_file())?;
     assert!(computer.opened()?.restored.is_some());
