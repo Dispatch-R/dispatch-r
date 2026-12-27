@@ -828,12 +828,12 @@ must load a folder where no link exists and must never require one.
 - **The guiding rule is to look at how JMRI will read what Dispatch-R writes,
   then write it the way that makes the most sense to JMRI.** The JMRI folder is
   not just a format to satisfy. JMRI is a program that will act on it.
-- **Conventions are fair game.** Carrying a label code after the road
-  number, for example, works because of how JMRI treats what follows a hyphen
-  when it prints. Dispatch-R may use a convention like that wherever it helps
-  JMRI make sense of the data, and each one is a setting of the layout, so that
-  it travels with the folder, and anyone who may change the layout's settings
-  can see it.
+- **Conventions are fair game.** Carrying a label code after the road number,
+  for example, works because of how JMRI treats what follows a hyphen when it
+  prints. Dispatch-R may use a convention like that wherever it helps JMRI make
+  sense of the data. If a convention can differ between layouts, the convention
+  is a setting of the layout. The setting travels with the folder. Anyone who
+  may change the layout's settings can see it.
 - **Silently changing what a person typed is not.** JMRI pairs a locomotive's
   equipment entry with its roster entry by guesswork, taking the first match:
   road and number, then number alone, then the number against the DCC address,
