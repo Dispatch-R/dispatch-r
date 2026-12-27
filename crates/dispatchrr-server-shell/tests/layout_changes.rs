@@ -23,15 +23,17 @@ fn made_up_layout() -> io::Result<(TempDir, LayoutAccess)> {
     Ok((folder, access))
 }
 
-// Tries to write a file at the path and to remove it. Returns the two errors.
-fn errors(access: &LayoutAccess, path: &Path) -> [Option<AccessError>; 2] {
+// Tries to write a file at the path, to remove the file, and to remove an empty
+// folder. Returns the three errors.
+fn errors(access: &LayoutAccess, path: &Path) -> [Option<AccessError>; 3] {
     [
         access.write_new(path, b"new").err(),
         access.remove(path).err(),
+        access.remove_empty_folder(path).err(),
     ]
 }
 
-// Dispatch-R must refuse to write or remove a file at this path.
+// Dispatch-R must refuse to write or remove anything at this path.
 fn is_refused(access: &LayoutAccess, path: &Path) -> bool {
     let expected = format!(
         "{} was not changed. Dispatch-R changes files only inside the layout's `dispatch-r` folder",
@@ -138,6 +140,25 @@ fn a_folder_is_not_removed() {
     let error = access.remove(&records).unwrap_err();
     assert!(is_unwritable(&error, &records), "{error}");
     assert!(records.is_dir());
+}
+
+#[test]
+fn only_an_empty_folder_is_removed() {
+    let (_folder, access) = made_up_layout().unwrap();
+    let backup = access.layout_folder().join("dispatch-r/backups/2026-12-24");
+    let file = backup.join("layout.json");
+    access.write_new(&file, b"{}").unwrap();
+
+    access.remove_empty_folder(&backup).unwrap();
+    assert!(file.exists());
+    let error = access.remove_empty_folder(&file).unwrap_err();
+    assert!(is_unwritable(&error, &file), "{error}");
+    access.remove(&file).unwrap();
+
+    for _ in 0..2 {
+        access.remove_empty_folder(&backup).unwrap();
+        assert!(!backup.exists());
+    }
 }
 
 #[test]

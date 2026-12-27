@@ -3,10 +3,8 @@
 //!
 //! TODO: make a copy a few seconds after each change and when Dispatch-R quits.
 //! If the disk of this computer fails, a person loses each change that was
-//! never copied.
-//!
-//! TODO: delete old backups. Each copy has the full database in it, and each
-//! older copy becomes a backup. The backups would fill the disk over time.
+//! never copied. After each copy, also call [`delete_old_backups`]. The backups
+//! would otherwise fill the disk over time.
 
 use std::error::Error;
 use std::io::ErrorKind;
@@ -14,8 +12,10 @@ use std::path::{Path, PathBuf};
 use std::{fmt, fs, io};
 
 use dispatchrr_layout_data::{CopyError, LayoutDatabase};
+use time::UtcDateTime;
 
-use crate::layout_access::{AccessError, LayoutAccess};
+use crate::backups::{backup_folders, outdated};
+use crate::layout_access::{AccessError, EXTRAS_FOLDER, LayoutAccess};
 
 const FINISHED: &str = ".sqlite3";
 const UNFINISHED: &str = ".sqlite3.new";
@@ -58,10 +58,12 @@ pub enum DatabaseCopyError {
 ///
 /// Returns an [`AccessError`] if the folder cannot be read.
 pub fn newest_copy_number(access: &LayoutAccess) -> Result<u32, AccessError> {
-    let copies = numbered_copies(access)?;
-    let numbers = copies.iter().map(|(number, _)| *number);
-    let newest = numbers.filter(|number| *number <= HIGHEST_NUMBER).max();
-    Ok(newest.unwrap_or(0))
+    let copies = numbered_copies(access, &access.extras_folder())?;
+    Ok(newest_number(copies.iter().map(|(number, _)| *number)).unwrap_or(0))
+}
+
+fn newest_number(numbers: impl Iterator<Item = u32>) -> Option<u32> {
+    numbers.filter(|number| *number <= HIGHEST_NUMBER).max()
 }
 
 /// Copies the database into `temporary_file` on this computer. The number of
@@ -139,11 +141,43 @@ fn move_older_copies(
     newest: u32,
     backup_folder: &Path,
 ) -> Result<(), AccessError> {
-    for (number, file) in numbered_copies(access)? {
+    for (number, file) in numbered_copies(access, &access.extras_folder())? {
         if number < newest {
-            let backup = backup_folder.join(format!("layout-{number}{FINISHED}"));
+            let backup = backup_folder
+                .join(EXTRAS_FOLDER)
+                .join(format!("layout-{number}{FINISHED}"));
             access.rename(&file, &backup)?;
         }
+    }
+
+    Ok(())
+}
+
+/// Deletes old copies of the database from the backups. The newest copy always
+/// stays. See section 6 of
+/// `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
+///
+/// # Errors
+///
+/// Returns an [`AccessError`] if a folder cannot be read or a file cannot be
+/// deleted.
+pub fn delete_old_backups(access: &LayoutAccess, now: UtcDateTime) -> Result<(), AccessError> {
+    let mut copies = Vec::new();
+
+    for (time, backup_folder) in backup_folders(access)? {
+        for (number, file) in numbered_copies(access, &backup_folder.join(EXTRAS_FOLDER))? {
+            copies.push((time, (number, backup_folder.clone(), file)));
+        }
+    }
+
+    // The clock can be wrong, so the newest copy is found by its number.
+    let newest = newest_number(copies.iter().map(|(_, (number, ..))| *number));
+    copies.retain(|(_, (number, ..))| Some(*number) != newest);
+
+    for (_, backup_folder, file) in outdated(copies, now) {
+        access.remove(&file)?;
+        access.remove_empty_folder(&backup_folder.join(EXTRAS_FOLDER))?;
+        access.remove_empty_folder(&backup_folder)?;
     }
 
     Ok(())
@@ -169,8 +203,11 @@ pub fn remove_unfinished_copies(access: &LayoutAccess) -> Result<(), AccessError
     Ok(())
 }
 
-fn numbered_copies(access: &LayoutAccess) -> Result<Vec<(u32, PathBuf)>, AccessError> {
-    let files = access.list(&access.extras_folder())?.unwrap_or_default();
+fn numbered_copies(
+    access: &LayoutAccess,
+    folder: &Path,
+) -> Result<Vec<(u32, PathBuf)>, AccessError> {
+    let files = access.list(folder)?.unwrap_or_default();
     let numbered = files
         .into_iter()
         .filter_map(|file| Some((copy_number(&file, FINISHED)?, file)));

@@ -1,6 +1,6 @@
-//! Writes and removes files in a layout's `dispatch-r` folder. Only Dispatch-R
-//! uses that folder. If a file is outside the folder, this code refuses to
-//! change it.
+//! Writes and removes files and folders in a layout's `dispatch-r` folder. Only
+//! Dispatch-R uses that folder. If a path leads outside the folder, this code
+//! refuses to change anything there.
 //!
 //! The [cap-std](https://github.com/bytecodealliance/cap-std) crate can also
 //! keep a program inside one folder. We do not use cap-std here, because it
@@ -16,7 +16,7 @@ use super::flush::flush_folder_of;
 use super::free_name::{exchange, move_to_free_name};
 use super::{AccessError, LayoutAccess, has_name_windows_trims, if_present, is_inside};
 
-const EXTRAS_FOLDER: &str = "dispatch-r";
+pub(crate) const EXTRAS_FOLDER: &str = "dispatch-r";
 
 impl LayoutAccess {
     /// Returns the path of the layout's `dispatch-r` folder.
@@ -61,6 +61,25 @@ impl LayoutAccess {
     pub fn remove(&self, file: &Path) -> Result<(), AccessError> {
         let found = self.find_to_change(file)?;
         remove_and_flush(&found.file).map_err(|error| unwritable(file, error))
+    }
+
+    /// Removes a folder if it is empty. If the folder has something in it or is
+    /// already gone, this function succeeds and changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccessError`] if the folder is outside `dispatch-r`, if
+    /// there is a link at `dispatch-r` or below it, or if the folder cannot be
+    /// removed.
+    pub fn remove_empty_folder(&self, folder: &Path) -> Result<(), AccessError> {
+        let found = self.find_to_change(folder)?.file;
+
+        match fs::remove_dir(found) {
+            Err(error) if error.kind() == ErrorKind::DirectoryNotEmpty => Ok(()),
+            answer => if_present(answer)
+                .map(drop)
+                .map_err(|error| unwritable(folder, error)),
+        }
     }
 
     /// Swaps two files in one step. If the disk or the share cannot swap files,

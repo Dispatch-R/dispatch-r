@@ -16,6 +16,8 @@ mod changes;
 mod flush;
 mod free_name;
 
+pub(crate) use changes::EXTRAS_FOLDER;
+
 use std::error::Error;
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
@@ -52,7 +54,7 @@ pub enum AccessError {
     /// This path does not lead to a file inside the layout's `dispatch-r`
     /// folder. Dispatch-R changes files only inside that folder.
     NotOurs(PathBuf),
-    /// This file could not be written or removed.
+    /// This file or folder could not be written or removed.
     Unwritable(PathBuf, io::Error),
 }
 
