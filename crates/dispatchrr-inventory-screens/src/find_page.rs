@@ -7,7 +7,7 @@ use dispatchrr_web_shell::browser::show_from_top;
 use dispatchrr_web_shell::words::{message, message_with};
 
 use crate::Find;
-use crate::layout_items::{LayoutItems, Notice};
+use crate::layout_items::{DamagedFile, FileContents, LayoutItems, Notice};
 
 /// Draws the Find screen with the list from the server. While the page is open,
 /// it asks the server for a newer list again and again. The caller has to share
@@ -27,7 +27,6 @@ pub fn FindPage() -> Element {
             layout.pause().await;
         }
     });
-    let is_newest = use_memo(move || layout.notice().is_none());
     let try_again = move |_| {
         // If a request is still under way, this line stops it first.
         requests.restart();
@@ -38,7 +37,11 @@ pub fn FindPage() -> Element {
     };
     let notice = layout.notice();
     let class = notice.is_some().then_some("notice");
-    let paragraphs = notice.map(|notice| describe(notice, &layout)).transpose()?;
+
+    let paragraphs = match &notice {
+        Some(notice) => describe(notice, &layout)?,
+        None => Vec::new(),
+    };
 
     rsx! {
         if !layout.has_list() {
@@ -54,7 +57,7 @@ pub fn FindPage() -> Element {
         // This box stays on the page while its text changes. A screen reader
         // then announces every change.
         div { role: "status", class, "data-announce": "",
-            for text in paragraphs.into_iter().flatten() {
+            for text in paragraphs.clone() {
                 p { {text} }
             }
         }
@@ -70,37 +73,54 @@ pub fn FindPage() -> Element {
         }
 
         if layout.has_list() {
-            Find { list: layout.list, typed: layout.typed, is_newest }
+            Find { list: layout.list, typed: layout.typed, notice: paragraphs }
         }
     }
 }
 
 // Returns the paragraphs of the message.
-fn describe(notice: Notice, layout: &LayoutItems) -> Result<Vec<String>> {
+fn describe(notice: &Notice, layout: &LayoutItems) -> Result<Vec<String>> {
     let paragraphs = match notice {
         Notice::GettingList => vec![message("inventory-getting-list")?],
         Notice::CannotDownload => vec![
             message("inventory-no-list")?,
             message("inventory-check-connection")?,
         ],
-        Notice::NoConnection(time) => {
-            let args = date_and_time(layout, time)?;
-            vec![message_with("inventory-no-connection", &args)?]
+        Notice::NoConnection(old_list) => {
+            let args = date_and_time(layout, old_list.time)?;
+            let whole_list = message_with("inventory-no-connection", &args)?;
+            [vec![whole_list], describe_files(&old_list.damaged)?].concat()
         }
-        Notice::NoNewerList(time) => {
-            let args = date_and_time(layout, time)?;
-            vec![message_with("inventory-no-newer-list", &args)?]
+        Notice::NoNewerList(old_list) => {
+            let args = date_and_time(layout, old_list.time)?;
+            let whole_list = message_with("inventory-no-newer-list", &args)?;
+            [vec![whole_list], describe_files(&old_list.damaged)?].concat()
         }
-        Notice::NoFolder => vec![
-            message("inventory-no-folder")?,
-            message("inventory-no-folder-yet")?,
-        ],
-        // TODO: Say which file is damaged. A person needs to know that to
-        // repair the layout.
+        Notice::NoFolder => vec![message("inventory-no-folder")?],
+        Notice::DamagedFiles(files) => describe_files(files)?,
         Notice::NoList => vec![message("inventory-no-list")?],
     };
 
     Ok(paragraphs)
+}
+
+fn describe_files(files: &[DamagedFile]) -> Result<Vec<String>> {
+    files.iter().map(describe_file).collect()
+}
+
+// Writes the message about one damaged file.
+fn describe_file(file: &DamagedFile) -> Result<String> {
+    let mut args = FluentArgs::new();
+    args.set("file", file.name.as_str());
+
+    let text = match (file.contents, file.shows_older_records) {
+        (_, false) => message_with("inventory-cannot-read-file", &args),
+        (FileContents::Places, true) => message_with("inventory-old-places", &args),
+        (FileContents::Cars, true) => message_with("inventory-old-cars", &args),
+        (FileContents::Locomotives, true) => message_with("inventory-old-locomotives", &args),
+    };
+
+    Ok(text?)
 }
 
 fn date_and_time(layout: &LayoutItems, time: f64) -> Result<FluentArgs<'static>> {

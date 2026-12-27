@@ -55,11 +55,11 @@ impl Results {
 const TYPING_PAUSE: Duration = Duration::from_millis(250);
 
 /// Draws the Find screen, which searches `list`. If the caller replaces the
-/// list, the person sees the new list after their next search. If `is_newest`
-/// changes, the person sees the caller's list at once.
+/// list, the new rows show after the next search. The caller shows `notice`
+/// above the screen. If `notice` changes, the new rows show at once.
 ///
-/// TODO: If the server could not read part of the layout, show which part. The
-/// list can be out of date, and a person needs to know that.
+/// TODO: If the server cannot open a folder of the layout, it can still send an
+/// old list. Show a message above that list.
 ///
 /// TODO: If the search box is empty, show the person's recent items above the
 /// list. Show the items that belong to the person there too. See UI-38 in
@@ -72,7 +72,7 @@ const TYPING_PAUSE: Duration = Duration::from_millis(250);
 pub fn Find(
     list: ReadSignal<ItemSearch>,
     typed: Signal<String>,
-    is_newest: ReadSignal<bool>,
+    notice: ReadSignal<Vec<String>>,
 ) -> Element {
     // The caller keeps the text of the search box.
     let mut typed = typed;
@@ -101,9 +101,9 @@ pub fn Find(
         }
     });
     use_effect(move || {
-        // The caller shows a message above the rows if its list may be old.
-        // When the message appears or goes away, it moves the rows anyway.
-        is_newest.read();
+        // If the message above the rows changes, it can move the rows anyway.
+        // It can also give the time of the newest list.
+        notice.read();
         let search = results.peek().search.clone();
         results.set(Results::new(&list.peek(), search));
     });
