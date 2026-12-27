@@ -35,6 +35,12 @@ saved.
 the copy a number. A newer copy always gets a higher number. The caller can
 write the copy into the layout's folder.
 
+`LayoutDatabase::open_copy` opens such a copy. The copy can be damaged, or come
+from a stranger. The function compares the tables in the copy with the tables
+that Dispatch-R makes. It then checks the whole file. If the copy fails one of
+these checks, the function returns an error. The function also changes the copy.
+The caller first brings the copy from the layout's folder into the data folder.
+
 TODO: Use this crate in the server. The server needs this crate to save a
 change.
 
@@ -42,9 +48,10 @@ TODO: Save the file list of each save. If the power fails during a save,
 Dispatch-R needs the list to finish the save. See section 2 of record 0007 for
 the contents of the list.
 
-TODO: Read a copy from the layout's folder. If a layout moves to another
-computer, Dispatch-R on that computer needs the history and facts from the copy.
-See section 7 of record 0007 for the rules.
+TODO: Find the newest copy in the layout's folder and open it. If a layout moves
+to another computer, Dispatch-R on that computer needs the history and facts
+from the copy. If the database is damaged, Dispatch-R needs the copy too. See
+section 7 of record 0007 for the rules.
 
 TODO: Save the state of the layout. A layout can be handed over to another
 program, checked out to another computer, or read-only. Dispatch-R must still

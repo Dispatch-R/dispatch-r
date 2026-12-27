@@ -56,13 +56,29 @@ fn sql_text(path: &Path) -> ToSqlOutput<'_> {
 fn check(copy: &Path) -> Result<(), CopyError> {
     let connection =
         Connection::open_with_flags_and_vfs(copy, OpenFlags::SQLITE_OPEN_READ_WRITE, FILE_LOCK)?;
-    let answer: String = connection.query_row("PRAGMA integrity_check(1)", [], |row| row.get(0))?;
 
-    if answer != "ok" {
-        return Err(CopyError::Damaged(answer));
+    if let Some(mistake) = find_mistake(&connection)? {
+        return Err(CopyError::Damaged(mistake));
     }
 
     Ok(())
+}
+
+// SQLite's integrity check skips foreign keys
+// (https://sqlite.org/pragma.html#pragma_integrity_check). Foreign keys need a
+// check of their own.
+pub(super) fn find_mistake(connection: &Connection) -> rusqlite::Result<Option<String>> {
+    let answer: String = connection.query_row("PRAGMA integrity_check(1)", [], |row| row.get(0))?;
+
+    if answer != "ok" {
+        return Ok(Some(answer));
+    }
+
+    if connection.prepare("PRAGMA foreign_key_check")?.exists([])? {
+        return Ok(Some("a row refers to a missing row".to_owned()));
+    }
+
+    Ok(None)
 }
 
 impl From<rusqlite::Error> for CopyError {
