@@ -9,17 +9,19 @@ use std::path::{Path, PathBuf};
 
 use dispatchrr_layout_data::LayoutDatabase;
 use dispatchrr_server_shell::database_copy::{
-    DatabaseCopy, DatabaseCopyError, copy_database, newest_copy_number, remove_unfinished_copies,
-    write_database_copy,
+    DatabaseCopy, DatabaseCopyError, copy_database, delete_old_backups, newest_copy_number,
+    remove_unfinished_copies, write_database_copy,
 };
 use dispatchrr_server_shell::layout_access::LayoutAccess;
 use tempfile::{TempDir, tempdir};
+use time::macros::utc_datetime;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
 const LAYOUT_ID: &str = "3lzy4tq2wsk2b";
 const TEMPORARY_FILE: &str = "data/layout.sqlite3.copy";
 const BACKUPS: &str = "Club.jmri/dispatch-r/backups/2026-12-24";
+const COPIES_IN_BACKUPS: &str = "Club.jmri/dispatch-r/backups/2026-12-24/dispatch-r";
 
 /// `Club.jmri` is the layout's folder, and `data` is Dispatch-R's data folder.
 struct Computer {
@@ -113,7 +115,7 @@ fn an_older_copy_becomes_a_backup() -> TestResult {
 
     let extras = computer.names_in("Club.jmri/dispatch-r")?;
     assert_eq!(extras, names(["layout-2.sqlite3"]));
-    let backup = fs::read(computer.path(BACKUPS).join("layout-1.sqlite3"))?;
+    let backup = fs::read(computer.path(COPIES_IN_BACKUPS).join("layout-1.sqlite3"))?;
     assert!(backup == first, "the backup differs from the first copy");
     Ok(())
 }
@@ -130,7 +132,7 @@ fn a_new_copy_has_the_highest_number_and_every_older_copy_moves() -> TestResult 
 
     let extras = computer.names_in("Club.jmri/dispatch-r")?;
     assert_eq!(extras, names(["layout-41.sqlite3"]));
-    let backups = computer.names_in(BACKUPS)?;
+    let backups = computer.names_in(COPIES_IN_BACKUPS)?;
     assert_eq!(backups, names(["layout-9.sqlite3", "layout-40.sqlite3"]));
     Ok(())
 }
@@ -245,6 +247,59 @@ fn an_error_gives_its_reason() -> TestResult {
     Ok(())
 }
 
+// Each file in a backup folder keeps its path from the layout's folder.
+#[test]
+fn old_backups_are_deleted_and_the_newest_one_stays() -> TestResult {
+    let mut computer = Computer::new()?;
+    let folders = ["10", "20", "25", "30"].map(|minute| {
+        format!("Club.jmri/dispatch-r/backups/2026-12-24T18-{minute}-00Z.3m2vhcx4n7k2e")
+    });
+    computer.write_copy()?;
+
+    for folder in &folders {
+        let copy = computer.copy_database()?;
+        write_database_copy(&computer.access, &copy, &computer.path(folder))?;
+    }
+
+    fs::write(computer.path(&folders[2]).join("roster.xml"), "PHW 10")?;
+    delete_old_backups(&computer.access, utc_datetime!(2026-12-24 18:30))?;
+
+    let first = computer.names_in(&format!("{}/dispatch-r", folders[0]))?;
+    assert_eq!(first, names(["layout-1.sqlite3"]));
+    assert!(!computer.path(&folders[1]).exists());
+    assert!(!computer.path(&folders[2]).join("dispatch-r").exists());
+    assert_eq!(computer.names_in(&folders[2])?, names(["roster.xml"]));
+    let last = computer.names_in(&format!("{}/dispatch-r", folders[3]))?;
+    assert_eq!(last, names(["layout-4.sqlite3"]));
+    Ok(())
+}
+
+// The clock was a year ahead when the older of the two copies was replaced.
+#[test]
+fn the_newest_backup_stays_however_old_it_is() -> TestResult {
+    let mut computer = Computer::new()?;
+    computer.write_copy()?;
+    let folders = ["2026-12-24", "2025-12-24"]
+        .map(|day| format!("Club.jmri/dispatch-r/backups/{day}T18-30-00Z.3m2vhcx4n7k2e"));
+
+    for folder in &folders {
+        let copy = computer.copy_database()?;
+        write_database_copy(&computer.access, &copy, &computer.path(folder))?;
+    }
+
+    // A stranger can put a file with a high number in the backups.
+    let odd_copy = computer
+        .path(&folders[0])
+        .join("dispatch-r/layout-4294967295.sqlite3");
+    fs::write(odd_copy, "not a copy")?;
+    delete_old_backups(&computer.access, utc_datetime!(2027-12-24 18:30))?;
+
+    assert!(!computer.path(&folders[0]).exists());
+    let newest = computer.names_in(&format!("{}/dispatch-r", folders[1]))?;
+    assert_eq!(newest, names(["layout-2.sqlite3"]));
+    Ok(())
+}
+
 #[test]
 fn an_unfinished_copy_is_removed() -> TestResult {
     let computer = Computer::new()?;
@@ -293,8 +348,11 @@ fn an_older_copy_stays_if_no_new_copy_can_be_written() -> TestResult {
 fn a_new_copy_stays_if_the_older_copy_cannot_move() -> TestResult {
     let mut computer = Computer::new()?;
     computer.write_copy()?;
-    fs::create_dir_all(computer.path(BACKUPS))?;
-    fs::write(computer.path(BACKUPS).join("layout-1.sqlite3"), "a backup")?;
+    fs::create_dir_all(computer.path(COPIES_IN_BACKUPS))?;
+    fs::write(
+        computer.path(COPIES_IN_BACKUPS).join("layout-1.sqlite3"),
+        "a backup",
+    )?;
 
     let failure = computer.write_copy().err().ok_or("the copy was written")?;
 
@@ -310,7 +368,7 @@ fn a_new_copy_stays_if_the_older_copy_cannot_move() -> TestResult {
     assert!(failure.source().is_some());
     let extras = computer.names_in("Club.jmri/dispatch-r")?;
     assert_eq!(extras, names(["layout-1.sqlite3", "layout-2.sqlite3"]));
-    let backup = fs::read_to_string(computer.path(BACKUPS).join("layout-1.sqlite3"))?;
+    let backup = fs::read_to_string(computer.path(COPIES_IN_BACKUPS).join("layout-1.sqlite3"))?;
     assert_eq!(backup, "a backup");
     Ok(())
 }
