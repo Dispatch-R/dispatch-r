@@ -62,6 +62,11 @@ Broken: CONTRIBUTING.md, under "Gone".
 Good: under "Rules" in CONTRIBUTING.md.
 Broken: see "Absent" in CONTRIBUTING.md.
 MD
+cat >docs/process/llm-agents.md <<'MD'
+# Agents in detail
+
+Run `scripts/lost.sh`.
+MD
 cat >docs/process/checks.md <<'MD'
 # Checks
 
@@ -167,6 +172,7 @@ docs/architecture/0002-safety.md:19: docs/architecture/0001-storage.md has no se
 expected="AGENTS.md: \`notes/draft.txt\` $untracked
 AGENTS.md: \`scripts/missing.sh\` $untracked
 docs/process/checks.md: \`scripts/nowhere.sh\` $untracked
+docs/process/llm-agents.md: \`scripts/lost.sh\` $untracked
 .github/workflows/ci.yml: \`scripts/*.py\` matches no file git tracks
 .github/workflows/ci.yml: \`scripts/gone.sh\` $untracked
 CODE_QUALITY.md:4: CONTRIBUTING.md has no heading \"Nope\"
@@ -203,6 +209,7 @@ sed -i '3d' AGENTS.md
 echo '## Nope' >>CONTRIBUTING.md
 expect "with fixes not yet staged" "AGENTS.md: \`notes/draft.txt\` $untracked
 docs/process/checks.md: \`scripts/nowhere.sh\` $untracked
+docs/process/llm-agents.md: \`scripts/lost.sh\` $untracked
 .github/workflows/ci.yml: \`scripts/*.py\` matches no file git tracks
 .github/workflows/ci.yml: \`scripts/gone.sh\` $untracked
 CODE_QUALITY.md:6: CONTRIBUTING.md has no heading \"Gone\"
@@ -220,6 +227,7 @@ expect "a guide git does not track" "AGENTS.md: \`notes/draft.txt\` $untracked
 AGENTS.md: \`scripts/missing.sh\` $untracked
 CODE_QUALITY.md: this guide is missing, or not tracked by git; \`git add\` it
 docs/process/checks.md: \`scripts/nowhere.sh\` $untracked
+docs/process/llm-agents.md: \`scripts/lost.sh\` $untracked
 .github/workflows/ci.yml: \`scripts/*.py\` matches no file git tracks
 .github/workflows/ci.yml: \`scripts/gone.sh\` $untracked
 $sections
