@@ -304,13 +304,15 @@ can also come earlier if wanted.
     Dispatch-R both lost them.
   - Keeping the data folder of Dispatch-R on a network share. Dispatch-R warns
     you at every start. If the connection or the file server fails at the wrong
-    moment, the data can be damaged. Dispatch-R then offers to go back to the
-    last copy in the layout's folder. You lose the changes that you made after
-    that copy. Sign-ins have no copy there. If they are damaged, you need your
-    own backup of the data folder, or you set up Dispatch-R again. If the
-    layout's folder is on the same file server, one failure can damage the data
-    and the copy. If two running copies of Dispatch-R share one data folder,
-    changes can also be lost.
+    moment, the data can be damaged. Dispatch-R then restores the last good copy
+    from the layout's folder. You lose the changes that you made after that
+    copy. If no good copy is left, you can still open the layout. You then lose
+    everything that JMRI's files do not hold, such as track diagrams, prices,
+    and history. Sign-ins have no copy in the layout's folder. If they are
+    damaged, you need your own backup of the data folder, or you set up
+    Dispatch-R again. If the layout's folder is on the same file server, one
+    failure can damage the data and the copy. If two running copies of
+    Dispatch-R share one data folder, changes can also be lost.
 
 ## Hardware
 

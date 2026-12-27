@@ -389,16 +389,25 @@ has no place for. Section 7 lists its contents.
   read or written, Dispatch-R still runs, but it saves nothing. If the computer
   falls asleep just after its program has read the mark, that one save can still
   be lost.
-- **If the database is damaged, Dispatch-R goes back to the last copy.**
-  Dispatch-R does not work with a damaged database. It asks a person first. If
-  the person agrees, Dispatch-R moves the damaged database, and the files that
-  SQLite keeps beside it, to a backup folder in its data folder. Dispatch-R then
-  starts with the newest whole copy from the layout's folder (section 8). The
-  changes after that copy are lost, and Dispatch-R shows the time of the copy.
-  Dispatch-R writes a copy into the layout's folder a few seconds after a
-  change. While the layout's folder is out of reach or the layout is handed
-  over, Dispatch-R writes no copy. The changes made during that time are then
-  lost too.
+- **If the database is damaged, Dispatch-R restores the newest good copy by
+  itself.** Dispatch-R does not work with a damaged database. It moves the
+  damaged database, and the files that SQLite keeps beside it, to a backup
+  folder in its data folder. Dispatch-R then starts with the newest good copy
+  from the layout's folder. If that copy is damaged too, Dispatch-R takes the
+  newest good copy from the backups (section 6). The changes after that copy are
+  lost. The first screen that connects shows the time of the copy. If the copy
+  came from the backups, the screen also asks the dispatcher to issue again
+  every track warrant that is newer than the copy. Dispatch-R writes a copy into
+  the layout's folder a few seconds after a change. While the layout's folder is
+  out of reach or the layout is handed over, Dispatch-R writes no copy. The
+  changes made during that time are then lost too.
+- **If no good copy is left, a person can still open the layout.** If Dispatch-R
+  cannot reach the layout's folder, it first asks for the drive or the file
+  server, because a copy may be there. A message then warns that everything that
+  the home program's files do not hold is lost, such as track diagrams, track
+  warrants, prices, and history. If the person agrees, Dispatch-R moves the
+  damaged database to the backup folder and opens the layout with a new
+  database.
 - **A person can open a copy without Dispatch-R.** Free programs, such as [DB
   Browser for SQLite](https://sqlitebrowser.org/), show the tables in it.
 - **An older Dispatch-R cannot open the database of a newer one.** It shows what
@@ -521,8 +530,10 @@ has no place for. Section 7 lists its contents.
   - This install has never opened the layout.
   - The change log in the folder does not have the save mark in that note.
 
-  In one case, the save mark is missing and Dispatch-R still does not ask. A
-  file server that loses its power can bring back an older copy. Dispatch-R then
+  In two cases, the save mark is missing and Dispatch-R still does not ask. The
+  first case is a damaged database that Dispatch-R has just restored from a copy
+  in the same folder (section 7). The second case is a file server that loses
+  its power. The file server can then bring back an older copy. Dispatch-R
   checks two things in its own change log. The log has every change that is in
   the folder's copy. The log also shows that the copy lacks only changes from
   the last 10 minutes before Dispatch-R lost touch with the folder. If both are
@@ -637,8 +648,12 @@ What JMRI's files hold is described in
 - A second program on the same computer cannot open a database that is in use.
 - A test pauses a program, and a second program takes the data folder. When the
   paused program runs again, it saves nothing more.
-- A test damages the database. Dispatch-R asks, and then starts with the newest
-  copy. The damaged database is still there.
+- A test damages the database. Dispatch-R starts with the newest copy and shows
+  its time. The damaged database is still there. If the newest copy is damaged
+  too, Dispatch-R starts with an older copy from the backups. The next change is
+  then saved, although nobody has answered a question.
+- A test damages the database and every copy. Dispatch-R warns about what is
+  lost. If the person agrees, the layout opens with a new database.
 - A test issues a track warrant while the layout's folder cannot be written.
   Dispatch-R refuses it. After each warrant that Dispatch-R does issue, a second
   install that opens the folder finds the warrant.
