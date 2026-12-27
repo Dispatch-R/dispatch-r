@@ -8,7 +8,7 @@ use dispatchrr_layout_data::{LayoutDatabase, RequestState, SaveError, SaveMark};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tempfile::tempdir;
-use time::macros::datetime;
+use time::macros::utc_datetime;
 
 use crate::made_up_request::{
     CAR, FIRST, LAYOUT, SECOND, TestResult, database, move_car, person, place_of_car, stamp,
@@ -42,6 +42,7 @@ fn the_time_of_a_save_is_kept_in_utc() -> TestResult {
     let reader = Connection::open(folder.path().join("layout.sqlite3"))?;
     let time: String = reader.query_row("SELECT saved_at FROM request", [], |row| row.get(0))?;
     assert!(time.starts_with("2026-12-24 18:30:00"), "{time}");
+    assert!(time.ends_with('Z'), "{time}");
     Ok(())
 }
 
@@ -123,7 +124,7 @@ fn waiting_changes_are_listed_in_the_order_of_their_saves() -> TestResult {
     let mut database = database(&folder)?;
     database.save(&move_car(SECOND, "shelf 3", 1)?)?;
     let mut later = move_car(FIRST, "shelf 4", 2)?;
-    later.saved_at = datetime!(2020-01-01 00:00 UTC);
+    later.saved_at = utc_datetime!(2020-01-01 00:00);
     let mut written = later.changes[0].clone();
     written.is_waiting = false;
     let mut last = later.changes[0].clone();

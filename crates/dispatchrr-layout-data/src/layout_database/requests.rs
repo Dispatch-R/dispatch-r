@@ -10,7 +10,6 @@ use rusqlite::types::FromSqlError;
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::Value;
-use time::UtcOffset;
 
 use super::LayoutDatabase;
 use crate::{
@@ -18,9 +17,9 @@ use crate::{
 };
 
 impl LayoutDatabase {
-    /// Saves the request with its changes and facts. If the call fails, nothing
-    /// of the request is saved. The caller first compares the old value of each
-    /// change with the layout.
+    /// Saves the request. If saving fails, none of it is saved. Before each
+    /// save, the caller compares the old values with the layout. The caller
+    /// also calls `RunningMark::check` (in `dispatchrr-server-shell`).
     ///
     /// # Errors
     ///
@@ -170,7 +169,7 @@ fn save_request(transaction: &Transaction<'_>, request: &SavedRequest) -> rusqli
             id,
             to_json(request.stamp.fingerprint)?,
             to_json(request.sender)?,
-            request.saved_at.to_offset(UtcOffset::UTC),
+            request.saved_at,
             request.save_mark.0,
         ],
     )?;
