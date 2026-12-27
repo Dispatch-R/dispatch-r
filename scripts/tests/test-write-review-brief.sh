@@ -36,7 +36,7 @@ lacks() { if grep -qF -e "$1" "$out/$2"; then fail "$2 has \"$1\""; fi; }
 
 # Fails if the brief still holds a blank from docs/process/review.md.
 no_blank() {
-    for blank in "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no"; do
+    for blank in "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages"; do
         lacks "$blank" brief.md
     done
 }
@@ -70,6 +70,8 @@ has "names a report" brief.md
 lacks "$by_agent" brief.md
 lacks "treat the work as an AI agent's" brief.md
 lacks "Question every entry" brief.md
+lacks "Passages about the subject of the work" brief.md
+has "Search the project's Markdown files yourself" brief.md
 has "$opening" brief.md
 has "git diff $base $tree" brief.md
 has "$out/commit" brief.md
@@ -146,10 +148,29 @@ has "These are the comments and messages of some code" message
 [ ! -e "$out/brief.md" ] || fail "--dry-run writes the brief"
 
 git config dispatchr.agent true
-brief change --type "a note" --comment-read "$out/passed" --message "$out/commit"
+echo '- notes.md: "one"' >"$out/passages"
+echo '- docs/process/review.md: "[The git command that shows the entries. If the"' >>"$out/passages"
+brief change --type "a note" --comment-read "$out/passed" --message "$out/commit" --passages "$out/passages"
+has "[The git command that shows the entries" brief.md
 has "the commit message in \`$out/commit\`. $by_agent" brief.md
-brief file notes.md --type "a plan"
+has '- notes.md: "one"' brief.md
+has "Search the project's Markdown files yourself" brief.md
+brief file notes.md --type "a plan" --passages none
+no_blank
 has "the file \`notes.md\`. $by_agent" brief.md
+has "Passages about the subject of the work:** none" brief.md
+
+said=$(python3 "$root/scripts/write-review-brief.py" file notes.md --type "a plan" --out "$out/unwritten.md" 2>&1) &&
+    fail "An agent left out --passages, and the script did not report it: $said"
+echo "$said" >"$out/message"
+has "--passages" message
+: >"$out/empty"
+for passages in "$out/empty" "$out/missing"; do
+    said=$(python3 "$root/scripts/write-review-brief.py" file notes.md --type "a plan" --passages "$passages" --out "$out/unwritten.md" 2>&1) &&
+        fail "\"$passages\" holds no list, but the script accepted it: $said"
+done
+
+[ ! -e "$out/unwritten.md" ] || fail "The script wrote a brief without a list of passages"
 
 git config dispatchr.agent maybe
 said=$(python3 "$root/scripts/write-review-brief.py" file notes.md --type "a plan" --out "$out/unwritten.md" 2>&1) &&
@@ -159,7 +180,7 @@ has "dispatchr.agent" message
 [ ! -e "$out/unwritten.md" ] || fail "The script wrote a brief without knowing who did the work"
 
 git config dispatchr.agent false
-CLAUDE_CODE_CHILD_SESSION=1 brief file notes.md --type "a plan"
+CLAUDE_CODE_CHILD_SESSION=1 brief file notes.md --type "a plan" --passages none
 has "the file \`notes.md\`. $by_agent" brief.md
 CLAUDE_CODE_CHILD_SESSION=0 brief file notes.md --type "a plan"
 lacks "$by_agent" brief.md

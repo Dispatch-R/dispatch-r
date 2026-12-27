@@ -68,6 +68,24 @@ What follows from the difference:
   send. Do three rounds, as that file explains. Start again at round one
   whenever the person you are working for overrules a decision of yours or volunteers guidance that
   changes the work under review.
+- **Passages about the subject of your work.** If your work changes what
+  Dispatch-R shows, saves, or accepts, search for passages about the same
+  subject before you write the first draft. If your work changes a rule of the
+  project, do the same. Search every Markdown file in the project. Also search
+  for other names for the subject. Quote each passage in a file, and add the
+  name of the document it comes from. Write only quotes in that file, with no
+  comments of your own. The file is never committed. The review brief gives a
+  copy of the list to each reviewer. If your change would reverse a decision or
+  go against a requirement, ask the project's owner before you write the draft.
+  If your change would make any other passage false, edit that passage in the
+  same change.
+- **Asking the owner to approve a text.** This rule covers text for the
+  repository and text for a screen. Before you ask, save the text in a file
+  outside the repository, and run `pre-commit run vale --files <the file>.md`.
+  Then have a new reviewer compare the old text with the new text. To write the
+  brief, run `scripts/write-review-brief.py file` on the new text, and quote
+  the old text in the list of passages. If the new text leaves out a fact, tell
+  the owner which fact when you ask.
 - **Matching JMRI.** CONTRIBUTING.md splits the work into writing down what JMRI
   does, and then writing the code from that. A different agent does each step.
   An agent remembers what it has read. If an agent has opened JMRI's source for
