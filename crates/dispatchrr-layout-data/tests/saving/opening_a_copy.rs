@@ -61,6 +61,25 @@ fn a_damaged_copy_is_refused() -> TestResult {
     Ok(())
 }
 
+// Bytes 18 and 47 hold numbers of the file format
+// (https://sqlite.org/fileformat2.html).
+#[test]
+fn a_copy_with_a_damaged_format_number_is_refused() -> TestResult {
+    for place in [18, 47] {
+        let folder = tempdir()?;
+        let copy = copy_with_one_request(&folder)?;
+        let mut contents = fs::read(&copy)?;
+        contents[place] = 9;
+        fs::write(&copy, contents)?;
+
+        let answer = LayoutDatabase::open_copy(&copy, LAYOUT.parse()?);
+
+        assert!(matches!(answer, Err(OpenError::Damaged(_))), "{answer:?}");
+    }
+
+    Ok(())
+}
+
 #[test]
 fn a_copy_with_a_change_that_belongs_to_no_request_is_refused() -> TestResult {
     let folder = tempdir()?;

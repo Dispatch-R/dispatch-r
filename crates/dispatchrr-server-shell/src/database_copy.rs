@@ -5,6 +5,7 @@
 //! hands the layout over, checks the layout out, or issues a track warrant. The
 //! copy has to be in the folder before the next step starts.
 
+use std::cmp::Reverse;
 use std::error::Error;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -200,6 +201,29 @@ pub fn remove_unfinished_copies(access: &LayoutAccess) -> Result<(), AccessError
     }
 
     Ok(())
+}
+
+/// Lists the copies in the layout's folder. The newest copy comes first.
+pub(crate) fn copies_in_folder(access: &LayoutAccess) -> Result<Vec<PathBuf>, AccessError> {
+    let copies = numbered_copies(access, &access.extras_folder())?;
+    Ok(newest_first(copies))
+}
+
+/// Lists the copies in the backups. The newest copy comes first.
+pub(crate) fn copies_in_backups(access: &LayoutAccess) -> Result<Vec<PathBuf>, AccessError> {
+    let mut copies = Vec::new();
+
+    for (_, backup_folder) in backup_folders(access)? {
+        copies.extend(numbered_copies(access, &backup_folder.join(EXTRAS_FOLDER))?);
+    }
+
+    Ok(newest_first(copies))
+}
+
+fn newest_first(mut copies: Vec<(u32, PathBuf)>) -> Vec<PathBuf> {
+    copies.retain(|(number, _)| *number <= HIGHEST_NUMBER);
+    copies.sort_by_key(|(number, _)| Reverse(*number));
+    copies.into_iter().map(|(_, file)| file).collect()
 }
 
 fn numbered_copies(

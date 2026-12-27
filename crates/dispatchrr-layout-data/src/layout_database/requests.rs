@@ -6,10 +6,11 @@
 use std::collections::BTreeMap;
 
 use dispatchrr_core::{PermanentId, RequestStamp};
-use rusqlite::types::FromSqlError;
+use rusqlite::types::{FromSql, FromSqlError};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::Value;
+use time::UtcDateTime;
 
 use super::LayoutDatabase;
 use crate::{
@@ -75,12 +76,22 @@ impl LayoutDatabase {
     ///
     /// Returns an error if `SQLite` cannot read the database.
     pub fn save_mark(&self) -> rusqlite::Result<Option<SaveMark>> {
+        Ok(self.of_newest_save("save_mark")?.map(SaveMark))
+    }
+
+    /// Returns the time of the newest save. A new layout has no such time.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `SQLite` cannot read the database.
+    pub fn last_saved_at(&self) -> rusqlite::Result<Option<UtcDateTime>> {
+        self.of_newest_save("saved_at")
+    }
+
+    fn of_newest_save<T: FromSql>(&self, column: &str) -> rusqlite::Result<Option<T>> {
+        let query = format!("SELECT {column} FROM request ORDER BY number DESC, id DESC LIMIT 1");
         self.connection
-            .query_row(
-                "SELECT save_mark FROM request ORDER BY number DESC, id DESC LIMIT 1",
-                [],
-                |row| row.get(0).map(SaveMark),
-            )
+            .query_row(&query, [], |row| row.get(0))
             .optional()
     }
 

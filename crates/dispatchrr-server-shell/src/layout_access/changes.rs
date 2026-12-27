@@ -201,7 +201,7 @@ fn refuse_link(asked: &Path, path: &Path) -> Result<(), AccessError> {
     Ok(())
 }
 
-fn make_folders(folders: &[PathBuf]) -> io::Result<()> {
+pub(crate) fn make_folders(folders: &[PathBuf]) -> io::Result<()> {
     for folder in folders {
         let made = fs::create_dir(folder);
 
@@ -219,10 +219,14 @@ fn make_folders(folders: &[PathBuf]) -> io::Result<()> {
 
 fn write_and_flush(found: &FileToChange, contents: &[u8]) -> io::Result<()> {
     make_folders(&found.folders)?;
-    let mut new_file = File::create_new(&found.file)?;
+    write_new_file(&found.file, contents)
+}
+
+pub(crate) fn write_new_file(file: &Path, contents: &[u8]) -> io::Result<()> {
+    let mut new_file = File::create_new(file)?;
     new_file.write_all(contents)?;
     new_file.sync_all()?;
-    flush_folder_of(&found.file)
+    flush_folder_of(file)
 }
 
 fn remove_and_flush(file: &Path) -> io::Result<()> {
@@ -252,7 +256,11 @@ fn write_over(file: &Path, contents: &[u8]) -> io::Result<()> {
 
 fn rename_and_flush(from: &Path, to: &FileToChange) -> io::Result<()> {
     make_folders(&to.folders)?;
-    let to = &to.file;
+    move_and_flush(from, &to.file)
+}
+
+// If another file already has the new name, neither file changes.
+pub(crate) fn move_and_flush(from: &Path, to: &Path) -> io::Result<()> {
     move_to_free_name(from, to)?;
     // Flush the folder with the new name first. If the power fails before the
     // other folder is flushed, the file still has at least one name.
