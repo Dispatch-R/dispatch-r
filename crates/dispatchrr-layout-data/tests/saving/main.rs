@@ -2,6 +2,7 @@
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules that
 //! these tests check.
 
+mod comparing;
 mod copying;
 mod joining;
 mod made_up_request;

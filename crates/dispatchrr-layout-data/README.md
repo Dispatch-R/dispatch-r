@@ -47,6 +47,11 @@ that Dispatch-R makes. It then checks the whole file. If the copy fails one of
 these checks, the function returns an error. The function also changes the copy.
 The caller first brings the copy from the layout's folder into the data folder.
 
+`LayoutDatabase::compare` compares the database with the copy from the layout's
+folder. The result shows whether the copy, the database, or both have changes
+that the other lacks. The result also shows if a person may have put an older
+version of the layout's folder back.
+
 `LayoutDatabase::join` adds the changes from another install to the database.
 The caller first makes a backup of both databases. The function takes a copy of
 the other database. If both installs changed the same fact, the value from the

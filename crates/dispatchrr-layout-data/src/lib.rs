@@ -11,7 +11,7 @@ mod layout_database;
 mod open_error;
 mod saved_request;
 
-pub use layout_database::{Clash, CopyError, LayoutDatabase};
+pub use layout_database::{Clash, CopyError, CopyState, LayoutDatabase};
 pub use open_error::OpenError;
 pub use saved_request::{
     RequestSender, RequestState, SaveError, SaveMark, SavedChange, SavedRequest, UndoValues,
