@@ -544,6 +544,23 @@ gives `--since` and the tree that the first reader read.
 If the agent changes a document, the same reader also reads the changed
 sentences of the document.
 
+If a reader marks sentences, the agent writes a decisions file before the full
+review. For each marked sentence, the file holds the quote from the report and
+then a line that starts with `Decision:`. On that line, the agent writes how
+it handled the sentence, and gives the reason. For example:
+
+```text
+> The cars are moved.
+
+Decision: I rebuilt the sentence so that it names the cars.
+```
+
+Save the decisions file outside the repository. Put it in a folder that the full
+reviewer is not given. Give the file to `write-review-brief.py change` with
+`--comment-decisions`. The script refuses a report that asks for changes and
+quotes no sentence. The script also refuses a quoted sentence that has no
+decision.
+
 Do the full review after the last comment read. A rebuilt comment can read well
 and still be wrong about the code, and only the full review compares the two.
 
@@ -704,6 +721,10 @@ is built like one of them:
 A clumsy sentence is a finding here even when it is correct. Quote it, say what
 stopped you, and suggest a sentence built another way. Swapping one word for
 another is not a fix. Do not judge the code or the need for a comment.
+
+Quote each sentence that you mark, word for word. Put the quote on lines of its
+own, and start each of those lines with `> `. Do not start any other line with
+`>`.
 
 End with one line:
 
