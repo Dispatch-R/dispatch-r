@@ -95,7 +95,7 @@ class SpeedChecks(unittest.TestCase):
     def test_without_a_commit_each_benchmark_runs_once_against_its_limit(self):
         result, commands = self.run_script()
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(len(commands), 3)
+        self.assertEqual(len(commands), 4)
         self.assertNotIn("baseline", " ".join(commands))
 
     def test_each_benchmark_of_the_commit_is_counted_there_and_compared_here(self):
@@ -168,6 +168,7 @@ class RealCargo(unittest.TestCase):
         self.write_benchmark("jmri-records", "mega", version)
         self.write_benchmark("alias-search", "search", version)
         self.write_benchmark("dispatchrr-inventory", "item_search", version)
+        self.write_benchmark("dispatchrr-equipment", "locomotive_link", version)
 
     def test_each_run_executes_the_code_of_its_own_side(self):
         folder = tempfile.TemporaryDirectory()
@@ -186,7 +187,7 @@ class RealCargo(unittest.TestCase):
         result = subprocess.run(command, cwd=self.repo, env=environment, capture_output=True, text=True, check=False)
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        packages = ["jmri-records", "alias-search", "dispatchrr-inventory"]
+        packages = ["jmri-records", "alias-search", "dispatchrr-inventory", "dispatchrr-equipment"]
         expected = [f"{package} {version}" for version in ("old", "new") for package in packages]
         self.assertEqual(log.read_text().splitlines(), expected)
 

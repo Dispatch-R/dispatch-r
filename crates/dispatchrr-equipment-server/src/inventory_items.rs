@@ -9,7 +9,7 @@ use std::mem;
 use dispatchrr_equipment::{
     DccRecord, EquipmentRecord, InventoryItem, ItemEntry, ItemKeys, ItemPlace, ItemReading,
     LabelCodes, LayoutSettings, LinkEntry, ModelDetails, Place, PlaceLookup, RecordKeys,
-    RoadNumber, SuggestedCodes, link_records, suggest_codes,
+    RecordLinks, RoadNumber, SuggestedCodes, link_records, suggest_codes,
 };
 
 /// The records that the list of cars and locomotives is built from.
@@ -49,9 +49,12 @@ impl InventoryRecords {
 
         items.extend(locomotives);
         let dcc_was_read = self.dcc_was_read && self.dcc.is_some();
-        let dcc = dcc_items(self.dcc.unwrap_or_default(), &places, settings);
-        let only_dcc = link_dcc_records(&mut items, &dcc_keys, dcc, dcc_was_read);
-        items.extend(only_dcc);
+        let dcc = self.dcc.unwrap_or_default();
+        let to_link = dcc.iter().map(with_number_from_key).collect();
+        let to_link = dcc_items(to_link, &places, settings);
+        let links = link_items(&items, &dcc_keys, &to_link, dcc_was_read);
+        add_dcc_records(&mut items, &dcc_keys, &to_link, &links);
+        items.extend(unlinked_items(dcc_items(dcc, &places, settings), &links));
         items
     }
 
@@ -87,6 +90,28 @@ fn dcc_items(
     records.into_iter().zip(readings).map(dcc_item).collect()
 }
 
+// Some people leave the road name and number out of a DCC record, and give the
+// record a key such as `Santa Fe 2650`. We use this number to look for the
+// equipment record. If the key has a label code, the linked item gets it. If we
+// find no equipment record, the Find screen shows the key as a name.
+fn with_number_from_key(record: &DccRecord) -> DccRecord {
+    let mut record = record.clone();
+    let common = &mut record.common;
+
+    if !common.road_name.is_empty() || !common.full_road_number.is_empty() {
+        return record;
+    }
+
+    if let Some((road, number)) = record.key.rsplit_once(' ')
+        && number.starts_with(|first: char| first.is_ascii_digit())
+    {
+        common.road_name = String::from(road);
+        common.full_road_number = String::from(number);
+    }
+
+    record
+}
+
 fn read_all<'a>(
     records: impl Iterator<Item = impl Into<ItemEntry<'a>>>,
     places: &PlaceLookup<'_>,
@@ -100,19 +125,25 @@ fn read_all<'a>(
     }
 }
 
-// Finds the DCC record of each car and locomotive, and fills in the DCC key and
-// label code. Marks each item whose DCC record could not be read. Returns the
-// locomotives that have only a DCC record.
-fn link_dcc_records(
+fn link_items(
+    items: &[InventoryItem],
+    dcc_keys: &[Option<String>],
+    dcc: &[InventoryItem],
+    dcc_was_read: bool,
+) -> RecordLinks {
+    let equipment_entries = link_entries(items, dcc_keys.iter().map(Option::as_deref));
+    let dcc_entries = link_entries(dcc, dcc.iter().map(InventoryItem::dcc_key));
+    link_records(&equipment_entries, &dcc_entries, dcc_was_read)
+}
+
+// Fills in the DCC key and label code of each linked car and locomotive. Marks
+// each item whose DCC record could not be read.
+fn add_dcc_records(
     items: &mut [InventoryItem],
     dcc_keys: &[Option<String>],
-    dcc: Vec<InventoryItem>,
-    dcc_was_read: bool,
-) -> Vec<InventoryItem> {
-    let equipment_entries = link_entries(items, dcc_keys.iter().map(Option::as_deref));
-    let dcc_entries = link_entries(&dcc, dcc.iter().map(InventoryItem::dcc_key));
-    let links = link_records(&equipment_entries, &dcc_entries, dcc_was_read);
-
+    dcc: &[InventoryItem],
+    links: &RecordLinks,
+) {
     for link in &links.pairs {
         let item = items.get_mut(link.equipment);
         let entry = dcc.get(link.dcc);
@@ -128,7 +159,10 @@ fn link_dcc_records(
             mark_dcc_unreadable(item);
         }
     }
+}
 
+// Returns the locomotives that have only a DCC record.
+fn unlinked_items(dcc: Vec<InventoryItem>, links: &RecordLinks) -> Vec<InventoryItem> {
     let linked: HashSet<_> = links.pairs.iter().map(|link| link.dcc).collect();
     let entries = dcc.into_iter().enumerate();
     entries

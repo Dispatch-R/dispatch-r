@@ -677,6 +677,33 @@ fn the_inventory_list_uses_the_settings() {
     assert!(items.iter().all(|item| item.needs_label_code));
 }
 
+// In the changed roster, PHW 10 and C&E 1701 both have the address 10. The
+// display model has the address 11, and PHW 11 has no DCC record.
+#[test]
+fn a_dcc_address_does_not_pair_a_locomotive() {
+    let (folder, mut layout) = copy_sample().unwrap();
+    let roster = folder.path().join("drive").join(FILES[3]);
+    let text = fs::read_to_string(&roster).unwrap();
+    let changed = text
+        .replace(r#"dccAddress="1701""#, r#"dccAddress="10""#)
+        .replace(r#"number="1701""#, r#"number="10""#)
+        .replace("<number>1701<", "<number>10<")
+        .replace(r#"dccAddress="""#, r#"dccAddress="11""#)
+        .replace(r#"number="""#, r#"number="11""#)
+        .replace("<number />", "<number>11</number>");
+    assert_eq!(changed.matches(r#"dccAddress="10""#).count(), 2);
+    assert_eq!(changed.matches(r#"dccAddress="11""#).count(), 1);
+    fs::write(&roster, changed).unwrap();
+
+    layout.refresh();
+
+    assert_eq!(layout.dcc().contents().map(Vec::len), Some(3));
+    let items = layout.inventory_items(None).unwrap();
+    let paired = items.iter().filter(|item| !item.is_unpaired());
+    let keys: Vec<_> = paired.filter_map(InventoryItem::dcc_key).collect();
+    assert_eq!(keys, ["PHW 10"]);
+}
+
 #[test]
 fn the_sample_layout_has_a_car_in_a_box_and_two_items_on_the_workbench() {
     let (_folder, mut layout) = copy_sample().unwrap();

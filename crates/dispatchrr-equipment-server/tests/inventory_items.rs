@@ -430,6 +430,105 @@ fn a_display_model_with_only_a_dcc_record_needs_a_label_code() {
     assert!(display_model.needs_label_code);
 }
 
+// Returns the DCC key of each locomotive with an equipment record. The road
+// numbers of the DCC records are empty.
+fn dcc_keys_found(locomotives: &[(&str, &str)], keys: &[&str]) -> Vec<Option<String>> {
+    let locomotives = locomotives.iter();
+    let locomotives: Vec<_> = locomotives
+        .map(|(road, number)| equipment(&format!("{road}{number}"), road, number))
+        .collect();
+    let length = locomotives.len();
+    let dcc = keys.iter().map(|key| dcc(key, "", "")).collect();
+    let items = records(vec![], locomotives, dcc).items(Some(&confirmed()));
+    let found = items.iter().take(length);
+    found
+        .map(|item| item.dcc_key().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn a_dcc_record_without_a_road_number_is_paired_by_the_number_in_its_key() {
+    for (road, number, key) in [
+        ("ATSF", "2650", "Santa Fe 2650"),
+        ("ATSF", "2650", "ATSF 2650"),
+        ("ATSF", "2650-0042", "Santa Fe 2650"),
+        ("ATSF", "2650", "Santa Fe 2650-0042"),
+        ("ATSF", "2650-1", "Santa Fe 2650"),
+        // These road names are not on Dispatch-R's list of railroads.
+        ("PHW", "2650", "PHW 2650"),
+        ("Pine Hollow", "400", "Pine Hollow 400"),
+    ] {
+        let found = dcc_keys_found(&[(road, number)], &[key]);
+        assert_eq!(found, [Some(key.to_owned())]);
+    }
+}
+
+#[test]
+fn a_key_that_is_not_a_road_name_and_a_number_pairs_nothing() {
+    let locomotives = [("ATSF", "2650"), ("", "2650"), ("Consist:", "Freight")];
+    let keys = ["Consist: Freight", "2650", "Santa Fe", "PHW 2650"];
+    assert_eq!(dcc_keys_found(&locomotives, &keys), [None, None, None]);
+}
+
+#[test]
+fn a_number_from_a_key_can_block_a_pair() {
+    let twice = ["Santa Fe 2650", "ATSF 2650"];
+    assert_eq!(dcc_keys_found(&[("ATSF", "2650")], &twice), [None]);
+    let twice = [("ATSF", "2650"), ("Santa Fe", "2650")];
+    assert_eq!(dcc_keys_found(&twice, &["ATSF 2650"]), [None, None]);
+
+    let locomotives = vec![equipment("A", "ATSF", "2650")];
+    let records = records(
+        vec![],
+        locomotives,
+        vec![dcc("Santa Fe 2650", "", ""), dcc("Old", "ATSF", "2650")],
+    );
+    let items = records.items(Some(&confirmed()));
+    assert_eq!(items.len(), 3);
+    assert!(items.iter().all(InventoryItem::is_unpaired));
+}
+
+#[test]
+fn a_key_is_not_used_if_the_dcc_record_has_a_road_name_or_a_number() {
+    for (road, number) in [("ATSF", ""), ("", "7")] {
+        let locomotives = vec![equipment("A", "ATSF", "2650")];
+        let dcc = vec![dcc("Santa Fe 2650", road, number)];
+        let items = records(vec![], locomotives, dcc).items(Some(&confirmed()));
+        assert!(items.iter().all(InventoryItem::is_unpaired));
+    }
+}
+
+#[test]
+fn a_locomotive_gets_the_label_code_from_the_key_of_its_dcc_record() {
+    let locomotives = vec![equipment("A", "ATSF", "2650")];
+    let dcc = vec![dcc("Santa Fe 2650-0042", "", "")];
+    let items = records(vec![], locomotives, dcc).items(Some(&confirmed()));
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].label_code.as_deref(), Some("0042"));
+    assert!(!items[0].needs_label_code);
+}
+
+#[test]
+fn an_item_does_not_show_the_number_from_its_key() {
+    let records = records(vec![], vec![], vec![dcc("Santa Fe 2650-0042", "", "")]);
+    let items = records.items(Some(&confirmed()));
+    assert_eq!(items[0].details, ModelDetails::default());
+    assert_eq!(items[0].road_number, RoadNumber::with_base(""));
+    assert_eq!(items[0].label_code, None);
+}
+
+#[test]
+fn a_car_with_the_number_of_a_dcc_record_is_not_paired() {
+    let cars = vec![
+        equipment("A", "ATSF", "2650"),
+        equipment("B", "ATSF", "2651"),
+    ];
+    let dcc = vec![dcc("Old", "Santa Fe", "2650"), dcc("Santa Fe 2651", "", "")];
+    let items = records(cars, vec![], dcc).items(Some(&confirmed()));
+    assert_eq!(items.len(), 4);
+    assert!(items[..2].iter().all(|car| car.dcc_key().is_none()));
+}
+
 #[test]
 fn without_settings_only_the_same_full_road_number_is_linked() {
     let items = with_dcc().items(None);

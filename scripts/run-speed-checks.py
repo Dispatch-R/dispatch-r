@@ -40,6 +40,7 @@ BENCHMARKS = (
     ("jmri-records", "mega"),
     ("alias-search", "search"),
     ("dispatchrr-inventory", "item_search"),
+    ("dispatchrr-equipment", "locomotive_link"),
 )
 BUILD_FOLDER = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve()
 

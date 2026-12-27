@@ -12,10 +12,18 @@ categories.workspace = true
 [dependencies]
 dispatchrr-core = { path = "../dispatchrr-core" }
 petgraph = { version = "0.8.3", default-features = false }
+railroad-names = { path = "../railroad-names" }
 serde = { version = "1", default-features = false, features = [
   "alloc",
   "derive",
 ] }
+
+[dev-dependencies]
+gungraun = "0.20.2"
+
+[[bench]]
+name = "locomotive_link"
+harness = false
 
 [lints]
 workspace = true

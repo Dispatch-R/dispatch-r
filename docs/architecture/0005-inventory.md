@@ -251,23 +251,38 @@ proposal already filled in, costs the person a minute.
   record, the rules in 0006, section 1 come first. Those rules can also keep a
   locomotive out of the steps here. Dispatch-R links all other Operations
   engines to roster entries in two steps. First it links those with the same
-  road name and the same full road number. The second step covers only the
-  engines and roster entries that had no match in the first step. In this step,
-  Dispatch-R compares base numbers. A base number is the road number without its
-  code or copy number. Dispatch-R looks for an engine and a roster entry with
-  the same road name and the same base number. If the engine and the roster
-  entry both have a code or copy number, Dispatch-R does not link them. In each
-  step, it links an engine and a roster entry only when neither fits any other.
-  An entry with an empty road name, road number, or base number fits nothing.
-  Everything that these two steps leave unpaired is listed for the person to
-  pair or to confirm as separate. Likely matches are suggested, such as a road
-  number that equals a DCC address (INV-44). Until the person answers, the
-  read-only screen marks these entries as unpaired. If the roster cannot be read
-  and Dispatch-R has no earlier copy of it, the screen shows "DCC record cannot
-  be read" beside each locomotive. Dispatch-R marks a locomotive as unpaired
-  only after it has read the roster. Some label codes are only in the roster.
-  Dispatch-R reads the roster before it adds any locomotive to the
-  still-to-label list.
+  road name and the same full road number, starting with the numbers that have a
+  code or a copy number. A number without either links only if no other engine
+  or roster entry that is still unlinked has the same road name and base number.
+  If one railroad has several names, such as `ATSF` and `Santa Fe`, they all
+  count as the same road name. The names come from Dispatch-R's list of
+  railroads and from the names that a person added. TODO: Add a way for a person
+  to add names. The layout's settings need a place for them first. Different
+  reporting marks never count as the same. If a name belongs to several
+  railroads, such as `Southern Railway`, it counts only as itself. The second
+  step covers only the engines and roster entries that had no match in the first
+  step. In this step, Dispatch-R compares base numbers. A base number is the
+  road number without its code or copy number. Dispatch-R looks for an engine
+  and a roster entry with the same road name and the same base number. If the
+  engine and the roster entry both have a code or copy number, Dispatch-R does
+  not link them. In each step, it links an engine and a roster entry only when
+  neither fits any other. If one list has the same road name and full road
+  number twice, Dispatch-R links neither of these entries. If a roster entry has
+  neither a road name nor a road number, Dispatch-R looks at the entry's ID. The
+  whole ID can be a road name and then a road number, such as `Santa Fe 2650`.
+  Dispatch-R then uses that road name and road number in the same steps. If the
+  ID has a label code, the engine gets it. An ID such as `Consist: Freight` has
+  no road number. If the road name, road number, or base number is still empty,
+  the entry fits nothing. Everything that these two steps leave unpaired is
+  listed for the person to pair or to confirm as separate. Likely matches are
+  suggested, such as a road number that equals a DCC address (INV-44), an ID
+  that names the locomotive, or the same number and model under another road
+  name. Until the person answers, the read-only screen marks these entries as
+  unpaired. If the roster cannot be read and Dispatch-R has no earlier copy of
+  it, the screen shows "DCC record cannot be read" beside each locomotive.
+  Dispatch-R marks a locomotive as unpaired only after it has read the roster.
+  Some label codes are only in the roster. Dispatch-R reads the roster before it
+  adds any locomotive to the still-to-label list.
 - **A car can have a decoder** that runs its lights or sound (INV-21). If the
   car's equipment record names its DCC record, the rules in 0006, section 1 pair
   the two. JMRI gives no such name, and nothing in the roster shows if an entry
