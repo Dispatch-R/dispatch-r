@@ -21,8 +21,6 @@ use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::{fmt, fs, io, path};
 
-pub(crate) use changes::EXTRAS_FOLDER;
-
 use crate::network_share::{NetworkShare, PathTarget};
 
 // Windows gives these errors if it cannot find a server or a share.
@@ -130,9 +128,6 @@ impl LayoutAccess {
         paths.map(Some).map_err(|error| unreadable(folder, error))
     }
 
-    // Follows every link in the path and returns the path of the real file or
-    // folder. Gives an error if a link leads to a missing file or folder.
-    // Returns `None` if every link works but the file or folder does not exist.
     fn find(&self, path: &Path) -> Result<Option<PathBuf>, AccessError> {
         let mut folders = self.other_folders.iter().chain([&self.layout_folder]);
 
@@ -459,8 +454,6 @@ mod tests {
         }
     }
 
-    // Windows gives error 53 if it cannot find a server, and error 67 if it
-    // cannot find a share. Rust turns both errors into `NotFound`.
     #[cfg(windows)]
     #[test]
     fn a_share_that_cannot_be_reached_is_an_error_and_not_a_missing_file() {
