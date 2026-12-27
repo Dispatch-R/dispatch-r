@@ -351,6 +351,7 @@ on its own from the repository root:
   `pre-commit run repeated-names-tests --all-files`,
   `pre-commit run changed-assertions-tests --all-files`,
   `python3 scripts/tests/test-check-change-size.py`,
+  `python3 scripts/tests/test-run-speed-checks.py`,
   `python3 tools/layout-roundtrip/tests/test_roundtrip.py`,
   `python3 tools/layout-roundtrip/tests/test_check_edited.py`,
   `pre-commit run ast-grep-tests --all-files`,
@@ -404,12 +405,18 @@ on its own from the repository root:
   `cargo bench -p dispatchrr-inventory --bench item_search` prepares a
   list of 13,000 cars and 5,000 locomotives and then searches it. If either step
   takes much more work than before, the command fails.
+  `python3 scripts/run-speed-checks.py origin/main` runs all three
+  benchmarks. A benchmark then also fails if it needs over 3% more
+  instructions than on the main branch. The automatic checks run that comparison
+  on each pull request. If the owner thinks a change is worth the extra
+  instructions, the owner adds the label "slower is fine" to the pull request.
   [Gungraun](https://github.com/gungraun/gungraun) counts processor instructions,
   so a slow or busy computer gives the same result. You need
   [Valgrind](https://valgrind.org/), which has no Windows version, and
   `cargo install gungraun-runner --locked --version <the version in Cargo.lock>`. If a
-  change is worth the extra work, raise the limit in
-  the same change. The limits are in `crates/jmri-records/benches/mega.rs`,
+  change is worth the extra work, raise the fixed limit in the same change. The
+  label turns off only the 3% comparison. The fixed limits are in
+  `crates/jmri-records/benches/mega.rs`,
   `crates/alias-search/benches/search.rs`, and
   `crates/dispatchrr-inventory/benches/item_search.rs`.
 - `cargo test -p jmri-records --test other_layouts` reads railroads that

@@ -8,13 +8,16 @@
     reason = "Gungraun's macros make public items without doc comments"
 )]
 
+#[path = "../../../tools/bench-limits/at_most.rs"]
+mod limits;
+
 use dispatchrr_equipment::{
     CommonDetails, InventoryItem, ItemKeys, ItemPlace, ModelDetails, NamedPlace, RecordKeys,
     RoadNumber,
 };
 use dispatchrr_inventory::ItemSearch;
 use gungraun::prelude::*;
-use gungraun::{Callgrind, EventKind};
+use limits::at_most;
 
 const CARS: usize = 13_000;
 const LOCOMOTIVES: usize = 5_000;
@@ -27,17 +30,6 @@ const COLORS: [&str; 3] = ["Red", "Black", "Green"];
 // search does more work. It compares that word with every word in the details
 // of the cars and locomotives.
 const QUERY: &str = "atsf boxcar weathred";
-
-/// Fails a benchmark that runs more instructions than its limit. The limit is
-/// in millions. A new compiler can change the number of instructions a little.
-/// The limits below leave about 25% to spare.
-fn at_most(million_instructions: u64) -> LibraryBenchmarkConfig {
-    let mut callgrind = Callgrind::default();
-    callgrind.hard_limits([(EventKind::Ir, million_instructions * 1_000_000)]);
-    let mut config = LibraryBenchmarkConfig::default();
-    config.tool(callgrind);
-    config
-}
 
 fn pick<const N: usize>(words: [&str; N], number: usize) -> String {
     words

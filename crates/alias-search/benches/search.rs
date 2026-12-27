@@ -7,9 +7,12 @@
     reason = "Gungraun's macros make public items without doc comments"
 )]
 
+#[path = "../../../tools/bench-limits/at_most.rs"]
+mod limits;
+
 use alias_search::SearchList;
 use gungraun::prelude::*;
-use gungraun::{Callgrind, EventKind};
+use limits::at_most;
 
 const ENTRIES: usize = 18_000;
 const TEXTS_PER_ENTRY: usize = 10;
@@ -17,17 +20,6 @@ const SYLLABLES: [&str; 16] = [
     "ka", "lo", "mi", "ra", "ten", "wix", "sul", "dan", "pe", "gri", "bo", "fan", "ul", "zer",
     "hi", "nor",
 ];
-
-/// Fails a benchmark that runs more instructions than its limit. The limit is
-/// in millions. A new compiler can change the number of instructions a little.
-/// The limits below leave about 25% to spare.
-fn at_most(million_instructions: u64) -> LibraryBenchmarkConfig {
-    let mut callgrind = Callgrind::default();
-    callgrind.hard_limits([(EventKind::Ir, million_instructions * 1_000_000)]);
-    let mut config = LibraryBenchmarkConfig::default();
-    config.tool(callgrind);
-    config
-}
 
 /// Makes a word of three syllables, such as `kalomi`.
 fn made_up_word(number: usize) -> String {
