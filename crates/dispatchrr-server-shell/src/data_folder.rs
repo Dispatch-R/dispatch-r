@@ -1,6 +1,7 @@
 //! Warns a person if the data folder is on another computer. If the network
 //! fails while SQLite saves a change, the database can be damaged
-//! (<https://www.sqlite.org/useovernet.html>).
+//! (<https://www.sqlite.org/useovernet.html>). This module also replaces files
+//! in the data folder.
 
 use std::io;
 use std::path::Path;
@@ -19,6 +20,9 @@ use macos as system;
 mod windows;
 #[cfg(windows)]
 use windows as system;
+
+mod replace_file;
+pub(crate) use replace_file::replace_file;
 
 /// The place where a data folder is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

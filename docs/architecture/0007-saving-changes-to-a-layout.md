@@ -310,6 +310,7 @@ has no place for. Section 7 lists its contents.
 | Place | Contents |
 |---|---|
 | `layouts/<layout ID>/layout.sqlite3` in the install's data folder | the database that Dispatch-R works with |
+| `layouts/<layout ID>/folder.json` in the install's data folder | the note about the layout's folder (section 8) |
 | `layouts/<layout ID>/files/` in the install's data folder | a second copy of the documents and of the files that modules keep |
 | `layouts/<layout ID>/recent/` in the install's data folder | the files saved in the last 10 minutes (section 2) |
 | `running.json` and `running.lock` in the install's data folder | the mark and the lock of the running program (this section) |

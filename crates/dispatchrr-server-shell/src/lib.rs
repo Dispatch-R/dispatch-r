@@ -9,6 +9,7 @@
 //! [`database_copy`] writes a copy of the layout's database into the layout's
 //! folder. [`database_copier`] makes such a copy after each change.
 //! [`database_restore`] replaces a damaged database with the newest good copy.
+//! [`known_layouts`] finds the database that belongs to a layout's folder.
 //! [`backups`] names the folders of the backups and chooses which old versions
 //! to delete.
 //!
@@ -32,6 +33,7 @@ pub mod database_copy;
 pub mod database_restore;
 pub mod entry_point;
 pub mod install_settings;
+pub mod known_layouts;
 pub mod last_good_copy;
 pub mod layout_access;
 pub mod layout_files;
