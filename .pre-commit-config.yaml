@@ -329,7 +329,7 @@ repos:
         name: a blank line around each multi-line block
         entry: python scripts/check-blank-lines.py
         language: python
-        additional_dependencies: &tree-sitter [tree-sitter==0.27.0, tree-sitter-rust==0.24.2]
+        additional_dependencies: &tree-sitter [&tree-sitter-core tree-sitter==0.27.0, &tree-sitter-rust tree-sitter-rust==0.24.2]
         types: [rust]
 
       - id: blank-lines-tests
@@ -344,7 +344,7 @@ repos:
         name: no two types share too many field names
         entry: python scripts/check-repeated-names.py
         language: python
-        additional_dependencies: &repeated-names [tree-sitter==0.27.0, tree-sitter-rust==0.24.2, tomli==2.5.0]
+        additional_dependencies: &repeated-names [*tree-sitter-core, *tree-sitter-rust, &tomli tomli==2.5.0]
         pass_filenames: false
         files: ^(crates/.*(\.rs|Cargo\.toml)|scripts/separate-types\.toml|scripts/check-repeated-names\.py)$
 
@@ -360,7 +360,7 @@ repos:
         name: the changed-assertions script's tests
         entry: python scripts/tests/test-changed-assertions.py
         language: python
-        additional_dependencies: [ast-grep-py==0.51.4]
+        additional_dependencies: [&ast-grep-py ast-grep-py==0.51.4]
         pass_filenames: false
         files: ^scripts/(changed-assertions\.py|tests/test-changed-assertions\.py)$
 
@@ -371,11 +371,20 @@ repos:
         pass_filenames: false
         files: ^scripts/(check-change-size\.py|tests/test-check-change-size\.py)$
 
+      - id: untested-lines-tests
+        name: the tests of check-untested-lines.py
+        entry: python scripts/tests/test-check-untested-lines.py
+        language: python
+        # Poodle needs Python 3.11. With an older Python, the other hooks still work.
+        additional_dependencies: [&poodle "poodle==1.4.0; python_version >= '3.11'"]
+        pass_filenames: false
+        files: ^scripts/(check-untested-lines\.py|untested-lines/.*|tests/test-check-untested-lines\.py)$
+
       - id: check-translations
         name: the text files have every message
         entry: python scripts/check-translations.py
         language: python
-        additional_dependencies: &compare-locales [compare-locales==9.0.5]
+        additional_dependencies: &compare-locales [&compare-locales-pin compare-locales==9.0.5]
         pass_filenames: false
         files: ^(crates/.*/i18n/|crates/.*/(src|examples)/.*\.rs$|l10n\.toml$|scripts/check-translations\.py$)
 
@@ -579,6 +588,21 @@ repos:
         id: tests
         name: tests
         entry: cargo nextest run --workspace --locked
+
+      # The list names poodle first. Our scripts and their tests need the other
+      # packages.
+      - <<: *slow-check
+        id: check-untested-lines
+        name: a test for each changed line of a Python script
+        entry: python scripts/check-untested-lines.py
+        language: python
+        additional_dependencies:
+          - *poodle
+          - *ast-grep-py
+          - *compare-locales-pin
+          - *tomli
+          - *tree-sitter-core
+          - *tree-sitter-rust
 
       - <<: *slow-check
         id: doctests

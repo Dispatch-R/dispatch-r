@@ -386,6 +386,7 @@ on its own from the repository root:
   `pre-commit run blank-lines-tests --all-files`,
   `pre-commit run repeated-names-tests --all-files`,
   `pre-commit run changed-assertions-tests --all-files`,
+  `pre-commit run untested-lines-tests --all-files`,
   `python3 scripts/tests/test-check-change-size.py`,
   `python3 scripts/tests/test-run-speed-checks.py`,
   `python3 tools/layout-roundtrip/tests/test_roundtrip.py`,
@@ -466,6 +467,17 @@ on its own from the repository root:
   The nightly run downloads them all, and fails if one is missing.
 - On a pull request: `git diff origin/main... > changes.diff` then
   `cargo mutants --in-diff changes.diff` mutates only the changed code.
+- Python lines with no test:
+  `pre-commit run check-untested-lines --all-files --hook-stage manual` breaks
+  the changed lines of a Python script one by one. After each edit, it runs the
+  script's tests. If every test still passes, the command reports the line.
+  `sh scripts/run-checks.sh` runs this check too. The check uses
+  [poodle](https://github.com/WiredNerd/poodle). Poodle needs Python 3.11 or
+  newer. The check can take several minutes, because it runs the tests again for
+  each edit. The check does not run on Windows. The check skips
+  `tools/screen-check`. The top of `scripts/check-untested-lines.py` lists the
+  code that the check does not break. It also explains how to leave out a line
+  that no test can check.
 - Complicated code: first run
   `cargo llvm-cov --workspace --locked --lcov --output-path lcov.info` (needs
   [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)). Then run
