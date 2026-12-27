@@ -12,8 +12,9 @@
 # the commit gives the release number. To update them all, run
 # `pre-commit autoupdate --freeze`. The Rust (https://www.rust-lang.org/) tests,
 # clippy (https://github.com/rust-lang/rust-clippy), and the screen check are
-# too slow to run on every commit. To run those yourself, use the commands in
-# docs/process/checks.md.
+# too slow to run on every commit. To run the fast checks, the tests, and Clippy
+# with one command, use scripts/run-checks.sh. docs/process/checks.md describes
+# the screen check.
 
 minimum_pre_commit_version: "4.4.0"
 default_install_hook_types: [pre-commit, commit-msg, pre-push, post-commit]
@@ -252,7 +253,7 @@ repos:
         language: unsupported
         pass_filenames: false
         always_run: true
-        stages: [pre-commit]
+        stages: [pre-commit, manual]
         # Shows "nothing searched" when this computer has no private list.
         verbose: true
 
@@ -549,3 +550,133 @@ repos:
         language: unsupported
         pass_filenames: false
         files: ^(scripts/review-gate\.py|scripts/run-review-gate\.sh|scripts/tests/(review-gate-callers\.txt|test-review-gate-callers\.py)|\.claude/settings\.json|\.pre-commit-config\.yaml)$
+
+  # Each check below is too slow for every commit or needs a tool that you
+  # install yourself. scripts/run-checks.sh runs them all.
+  #
+  # TODO: let .github/workflows/ci.yml run these hooks by their IDs. Each command
+  # is written in both files today, so a check can pass on your computer and fail
+  # on GitHub (https://github.com/).
+  - repo: local
+    hooks:
+      - &slow-check
+        id: clippy
+        name: clippy
+        entry: cargo clippy --workspace --all-targets --locked -- -D warnings
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
+      - <<: *slow-check
+        id: tests
+        name: tests
+        entry: cargo nextest run --workspace --locked
+
+      - <<: *slow-check
+        id: doctests
+        name: the examples in the doc comments
+        entry: cargo test --doc --workspace --locked
+
+      - <<: *slow-check
+        id: web-build
+        name: the web page builds
+        entry: cargo build -p dispatchrr-web -p dispatchrr-equipment -p dispatchrr-inventory --target wasm32-unknown-unknown --locked
+
+      - <<: *slow-check
+        id: doc-build
+        name: the documentation of every crate builds
+        entry: env RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --no-deps --locked
+
+      - <<: *slow-check
+        id: each-feature
+        name: each Cargo feature builds by itself
+        entry: cargo hack --each-feature check --workspace --locked
+
+      - <<: *slow-check
+        id: cargo-deny
+        name: the licenses and sources of the crates we use
+        entry: cargo deny --log-level error check bans sources licenses
+
+      - <<: *slow-check
+        id: cargo-machete
+        name: no unused dependencies
+        entry: cargo machete
+
+      - <<: *slow-check
+        id: check-comment-density
+        name: no crate has too many comments
+        entry: python3 scripts/check-comment-density.py
+
+      - <<: *slow-check
+        id: comment-density-tests
+        name: the tests of check-comment-density.py
+        entry: python3 scripts/tests/test-check-comment-density.py
+
+      # This hook measures how big the pull request will be. It counts the
+      # commits of this branch and the staged changes.
+      - <<: *slow-check
+        id: check-branch-size
+        name: the changes of the whole branch are under the size limit
+        entry: sh -c 'base=$(git merge-base origin/main HEAD) && python3 scripts/check-change-size.py --cached "$base"'
+
+      - <<: *slow-check
+        id: jscpd
+        name: no copied and pasted code
+        entry: npx --no-install --prefix tools/screen-check/lint jscpd
+
+      - <<: *slow-check
+        id: eslint
+        name: eslint
+        entry: >-
+          npx --no-install --prefix tools/screen-check/lint eslint
+          --config tools/screen-check/lint/eslint.config.mjs
+          --suppressions-location tools/screen-check/lint/eslint-suppressions.json
+          tools/screen-check/js
+
+      - <<: *slow-check
+        id: prettier
+        name: prettier
+        entry: >-
+          npx --no-install --prefix tools/screen-check/lint prettier --check
+          "tools/screen-check/js/*.js" "tools/screen-check/js/init/*.js"
+          "tools/screen-check/lint/*.mjs"
+
+      - <<: *slow-check
+        id: stylelint
+        name: stylelint
+        entry: >-
+          npx --no-install --prefix tools/screen-check/lint stylelint
+          --config tools/screen-check/lint/stylelint.config.mjs "crates/**/*.css"
+
+      - <<: *slow-check
+        id: licensee
+        name: the licenses of the Node packages
+        entry: sh -c 'cd tools/screen-check/lint && npx --no-install licensee --errors-only'
+
+      - <<: *slow-check
+        id: vulture
+        name: no unused Python code
+        entry: vulture tools/ scripts/ --min-confidence 80 --exclude node_modules
+
+      - <<: *slow-check
+        id: actionlint
+        name: actionlint
+        entry: actionlint
+
+      - <<: *slow-check
+        id: zizmor
+        name: zizmor
+        entry: zizmor --offline .github/workflows
+
+      - <<: *slow-check
+        id: gitleaks
+        name: no passwords, tokens, or keys
+        entry: gitleaks git --redact --no-banner .
+
+      - id: lychee
+        name: every link to a file in the repository works
+        entry: lychee --offline --no-progress
+        language: unsupported
+        types: [markdown]
+        stages: [manual]
