@@ -42,8 +42,11 @@ pub struct ListOutcome<E> {
     pub result: Result<(), FailureReason<E>>,
     /// The temporary files that could not be renamed or removed.
     pub left_behind: LeftBehind<E>,
-    /// The temporary names of new files with the wrong contents. Dispatch-R may
-    /// have stopped while it wrote such a file, or another program may have
-    /// changed the file.
+    /// The temporary names of new files with other contents than the list has.
+    /// Such a file may be half written, or another program may have changed it.
+    /// It can also be the old file after a swap.
     pub incomplete: Vec<PathBuf>,
+    /// The problems of the clean-up after a failure. Show them to the person. A
+    /// file of the home program may still have only its temporary name.
+    pub not_cleaned_up: Vec<FailureReason<E>>,
 }

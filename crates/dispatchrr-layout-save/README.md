@@ -6,11 +6,15 @@ leaves the other program's work alone. See
 [record 0007](../../docs/architecture/0007-saving-changes-to-a-layout.md) for the
 rules of a save.
 
-Each save has a note. The note lists the files and records the changes that are
-being saved. A save checks the files, writes the note, and writes every new file
-under a temporary name. Then it copies each old file and puts the new file in its
-place. At the end, the save removes the note. The old files of a home program
-stay in the folder under temporary names.
+The crate has two ways to save several files. The `save` function keeps a note
+in the layout's folder. The `write_list` function works from a list that the
+caller keeps. The caller can keep the list in a database.
+
+Each call of `save` has a note. The note lists the files and records the changes
+that are being saved. A save checks the files, writes the note, and writes every
+new file under a temporary name. Then it copies each old file and puts the new
+file in its place. At the end, the save removes the note. The old files of a
+home program stay in the folder under temporary names.
 
 The crate never opens a file. The caller hands over the functions that read and
 write files. An automatic check refuses code that opens a file in this crate. See
@@ -81,32 +85,35 @@ that file as it is. The caller then ends the save. If `write_list` fails for any
 other reason, the caller keeps the list and tries again later. To find out which
 case it is, call `FailureReason::is_change_by_another_program`.
 
-TODO: Clean up after a failed `write_list`. An earlier try can have stopped just
-after it moved an old file aside. If the next try fails at another file, the old
-file has to get its real name back. The home program cannot find the file under
-a temporary name. If the caller ends the save, the new files that the save did
-not use also have to be removed. If one of them is only half written, the result
-has to name it.
+An earlier try can have stopped just after it moved an old file aside. If the
+next try fails at another file, `write_list` gives the old file its real name
+back. Otherwise the home program could not find the file. If that does not work,
+`not_cleaned_up` has the reason. To find the files that have a temporary name,
+`write_list` lists each folder several times within a few seconds, because a
+share can report a file late. The time of this search does not depend on the
+number of files on the list.
+
+If another program changed a file, `write_list` also removes the new files that
+the save no longer needs. If a new file does not have the contents from the
+list, that file stays, and `incomplete` has its name.
 
 TODO: Use the list in the server. The server must store the list before it calls
-`write_list`, and remove the list after the save.
+`write_list`, and remove the list after the save. If `incomplete` has any files,
+or if `not_cleaned_up` has any problems, the server must show them to the
+person.
 
-TODO: Keep the `.bak` files of the home program up to date. If people want the
-version from before the last save, they look in the file whose name ends in
-`.bak`. The caller can put that file on the list too.
-
-TODO: Before the next save, check each old file that `write_list` kept, and
-delete the file if nobody changed it. Until then, the old files pile up in the
-folder.
+TODO: Keep the `.bak` files of the home program up to date. If the home program
+keeps such a file, it holds the version from before the last save, and people
+look for that version there. The caller can put that file on the list too.
 
 TODO: If a save of the home program's files cannot be finished, put the old
 files back from their copies. The changes of that save also have to be kept.
 Until then, such a save keeps the note and the temporary files. That note also
 blocks every later save.
 
-TODO: Another program can change an old file of a home program after a save has
-stopped. Give that old file its name back. Until then, the file keeps its
-temporary name.
+TODO: Another program can change an old file of the home program after the
+function `save` has stopped. Give that old file its name back, as `write_list`
+does. Until then, the file keeps its temporary name.
 
 TODO: If another program changed a file of a stopped save that has files of the
 home program, end that save. Keep both the other program's version and the
@@ -129,10 +136,10 @@ then, the file stays in the folder.
 TODO: Hand the note's contents to the change log. If a recovery finishes a save,
 the log has to show what that save changed.
 
-TODO: When a save starts, remove the old files that the last save kept. Check
-each file against its old fingerprint first. Another program may have written to
-the file. The change log has to keep the fingerprints for this check. Until the
-TODO is done, the old files pile up in the folder.
+TODO: When `save` or `write_list` starts, remove the old files that the last
+save kept. Check each file against its old fingerprint first. Another program
+may have written to the file. The change log has to keep the fingerprints for
+this check. Until the TODO is done, the old files pile up in the folder.
 
 ## Crates we compared
 
