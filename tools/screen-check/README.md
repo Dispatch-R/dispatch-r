@@ -348,7 +348,7 @@ criterion the check covers.
 | `skip-link` | controls before the main content with no skip link in front of them, or a skip link that is covered or out of view when it has focus | 2.4.1, 2.4.7 |
 | `new-tab` | a link that opens a new tab without a warning (put `data-new-tab` on the warning) | (project rule) |
 | `text-outside-box` | text sticking out of its control, card, or tile | 1.4.4, 1.4.10 |
-| `part-over-text` | a painted part (a toggle, a bar, a picture) lying over text in the same control | 1.4.3 |
+| `part-over-text` | a painted part (a toggle, a bar, a picture) lying over text in the same control (the name of an empty radio button or checkbox may be drawn on top of it) | 1.4.3 |
 | `field-hint` | an empty field with no hint, a search field whose hint does not end in an ellipsis, or a hint wider than its field | 3.3.2 |
 | `long-language` | layout problems that appear with other shapes of text, before translation files exist: **long** (the pseudo-localization library's accented text, grown as translation grows it: labels up to 10 characters to three times, running text by a third), **right to left** (its bidi text, with the page set to `dir=rtl`), **short** (each text one to three CJK characters, where controls must still meet the minimum size and CJK must not draw as boxes), and **tall** (stacked marks above and below, as in Thai: letters whose ink is clipped by their box or line height are reported as `ink-clipped`); runs at 360 and 412, and each finding names the text shape that caused it. If a word is marked `translate="no"`, the check leaves it as it is in all four shapes. Mark each road name this way | 1.4.4, 1.4.10 (the translation rules) |
 | `console` | console errors and uncaught exceptions | (project rule) |
