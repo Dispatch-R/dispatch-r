@@ -34,6 +34,7 @@ December 28, 2026. No trial on the list has ended.
 | Write the retro when the pull request opens | December 27 | Merged pull requests without a finished retro | not known |
 | [Choose the model](choose-a-model.md) from a table | December 27 | The cost of each accepted pull request | not known |
 | [Check the quotes](../docs/process/review.md) of a reviewer | December 28 | Wrong quotes, and right quotes that the script reported | not known |
+| [Leave a short note](retros.md#leave-a-note-for-other-agents) that a program shows to other agents when they do similar work | December 28 | Problems that notes prevented in each pull request, and times that a note misled an agent | not known |
 
 ## Ideas that we changed or dropped
 

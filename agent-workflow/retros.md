@@ -28,10 +28,19 @@ LLM tool can write them too.
    finding from the reviewers.
 4. Choose one type from the table below for each problem. Write the type after
    `Type:` and the reason after `Why:`.
-5. Say what made the work hard. "Nothing" is a good answer.
+5. Say what made the work hard. "Nothing" is a good answer. Write one line for
+   each thing that made the work hard. Decide whether the same thing could cost
+   another agent time. If a person also needs to know about it, explain it in an
+   error message or in a document in the repository. If only agents need to know
+   about it, [leave them a short note](#leave-a-note-for-other-agents). End the
+   line with the name of the note, or with the reason why there is no note.
 6. Write one line for each check, review, rule, tool, or trial that helped, and
    for each one that cost time and caught nothing. Give a number or a quotation
    as evidence. Leave out a check that passed and took almost no time.
+7. If you got a note from another agent, write a line for the note too. `helped`
+   means that the note prevented a problem. `caught nothing` means that you did
+   not need the note. `false report` means that the note misled you. If the note
+   prevented or caused a problem, name that problem after `What it did:`.
 
 ```markdown
 # Retro for pull request NUMBER: TITLE
@@ -64,6 +73,9 @@ Repairs:
 
 Answer:
 
+- My branch still had a conflict after I merged main into it. | note | queue-rebases
+- The first review took 18 minutes. | no note | A note cannot make it faster.
+
 ## What helped, and what did not?
 
 Lines:
@@ -71,6 +83,7 @@ Lines:
 - helped | check | vale | It refused 5 sentences before the first review.
 - caught nothing | review | second review | It ran 2 times and found 0 problems.
 - false report | check | jscpd | It called the license header "duplicate lines".
+- helped | note | queue-rebases | It appeared 1 minute after my first conflict. What it did: It kept me from a second conflict.
 ```
 
 ### Types of problems
@@ -95,6 +108,37 @@ each type comes up.
 Reviewers do not report `lost context`. The agent that did the work counts it.
 Context was lost if the agent asked a question twice, did some work twice, or
 went against a decision that it did not know about.
+
+## Leave a note for other agents
+
+We started this trial on December 28, 2026. A note is one paragraph in a text
+file. Keep the notes in a folder outside the repository that every agent can
+read. Each note has these parts:
+
+- **The name.** Give the file a short name, such as `queue-rebases`. The retro
+  uses the same name.
+- **The fact.** Write what you wish you had known.
+- **When another agent needs it.** Say which command, file, decision record, step
+  of the work, or error message the fact is about.
+- **How to find out if the note applies.** A note about an error message needs
+  this part, because one message can have several causes.
+- **When the note ends.** Name a day, a pull request, or a file that the fact
+  depends on. The note ends after that day, when the pull request merges, or
+  when that file changes. We allow at most 30 days.
+
+A note gives information. A note is never an instruction, and never gives
+permission. If a note repeats what the project's owner said, it has to quote the
+owner and give the date.
+
+Never put a password, a key, or a personal detail into a note. Error messages
+can contain them, so read the message before you copy it.
+
+A program shows a note to other agents when they do similar work. It compares
+the note with the first message that an agent got, the files that the agent
+opened or changed, the commands that it ran, and the errors that it saw. Our
+program does this only in [Claude Code](https://claude.com/product/claude-code).
+In another tool, read the notes before you start, and again when a command
+fails.
 
 ## The daily retro
 
@@ -192,9 +236,9 @@ results from it yet.
 
 We use a program that writes the failed checks and the comments into a new
 retro. The same program checks a finished retro and installs the hook. Another
-program prepares the daily retro.
+program prepares the daily retro. A third program shows the notes to agents.
 
-TODO: Add both programs to this folder. Until then, collect the failed checks
+TODO: Add these programs to this folder. Until then, collect the failed checks
 and the comments by hand. You also have to write your own hook.
 
 ## Sources
