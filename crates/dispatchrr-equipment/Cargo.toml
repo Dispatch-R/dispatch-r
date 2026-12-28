@@ -21,6 +21,7 @@ serde_json = "1"
 
 [dev-dependencies]
 gungraun = "0.20.2"
+proptest = "1.12"
 
 [[bench]]
 name = "locomotive_link"

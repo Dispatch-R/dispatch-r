@@ -1318,6 +1318,7 @@ dependencies = [
  "dispatchrr-core",
  "gungraun",
  "petgraph",
+ "proptest",
  "railroad-names",
  "serde",
  "serde_json",
