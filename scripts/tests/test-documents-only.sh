@@ -71,6 +71,11 @@ git rm -q docs/VISION.md
 commit "Delete a document"
 expect true HEAD^ "a deleted document"
 
+sh "$root/scripts/documents-only.sh" --is-document docs/VISION.md || fail "docs/VISION.md is a document"
+for file in docs/install.md scripts/write-review-brief.py ""; do
+    ! sh "$root/scripts/documents-only.sh" --is-document "$file" || fail "'$file' is not on the list of documents"
+done
+
 expect false HEAD~2 "code in an earlier commit of the change"
 expect false HEAD "a change with no files"
 expect false "" "no commit to compare with"

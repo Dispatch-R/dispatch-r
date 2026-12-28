@@ -37,9 +37,14 @@ sh scripts/run-checks.sh
 
 To check a commit message too, save the message in a file and add the name of
 the file to the command. If you have not installed the tool for a check, the
-check fails. The output then names the tool. The other checks still run. The
-descriptions below link to the tools. Do not edit files during the run. If a
-file changes while a check runs, pre-commit reports that the check failed.
+check fails. The output then names the tool. The descriptions below link to the
+tools. Do not edit files during the run. If a file changes while a check runs,
+pre-commit reports that the check failed.
+
+The quick checks run first. They look at wording, comments, and paths, among
+other things. If a quick check fails, the command stops at once. The slow checks
+run after every quick check has passed. If a slow check fails, the other slow
+checks still run.
 
 At the end, the command names each check that failed. If you staged all your
 changes and every check passed, the command records that the staged files passed.
@@ -49,6 +54,25 @@ review brief looks for this record. To look for it yourself, run
 `git write-tree` prints. If `SKIP` names a check, the command prints that the
 check did not run. If `SKIP` names any check other than `check-branch-size`, the
 command saves no record.
+
+A later run can skip the slowest tests. They are the tests of our programs, most
+tests of our scripts, and the check for [Python](https://www.python.org/) lines
+with no test. In `.pre-commit-config.yaml`, they have the alias `program-tests`.
+The command skips them if only comments and documents changed since the last run
+in which every check passed. `scripts/compare-without-comments.py` finds out
+whether anything else changed. If that script cannot find out, every check runs.
+The checks that read comments always run. They include
+[Clippy](https://github.com/rust-lang/rust-clippy), the tests of the examples in
+the doc comments, and the build of the documentation. You can ask for a review
+after a run that skipped the slowest tests. Before you push, run every check on
+the files that you are going to push:
+
+```sh
+sh scripts/run-checks.sh --full
+```
+
+If an LLM agent pushes, and the last run on the pushed files skipped the slowest
+tests, the hook `every-check-ran` refuses the push.
 
 The command leaves out these checks of a pull request:
 
@@ -411,6 +435,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-commit-wording.py` (needs Vale),
   `python3 scripts/tests/test-check-agent-wording.py` (needs Vale),
   `pre-commit run blank-lines-tests --all-files`,
+  `pre-commit run compare-without-comments-tests --all-files`,
   `pre-commit run repeated-names-tests --all-files`,
   `pre-commit run changed-assertions-tests --all-files`,
   `pre-commit run describe-risk-tests --all-files`,
@@ -501,7 +526,7 @@ on its own from the repository root:
   `pre-commit run check-untested-lines --all-files --hook-stage manual` breaks
   the changed lines of a Python script one by one. After each edit, it runs the
   script's tests. If every test still passes, the command reports the line.
-  `sh scripts/run-checks.sh` runs this check too. The check uses
+  `sh scripts/run-checks.sh` runs this check with the slowest tests. The check uses
   [poodle](https://github.com/WiredNerd/poodle). Poodle needs Python 3.11 or
   newer. The check can take several minutes, because it runs the tests again for
   each edit. The check does not run on Windows. The check skips

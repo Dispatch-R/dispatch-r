@@ -153,7 +153,9 @@ to things in the repository, and leave out the address of your agent session.
 
 Your work reaches the main branch only through a pull request, which a person
 reviews and merges. Before you push, finish the review rounds, and make sure
-that every check in `docs/process/checks.md` has passed. Before you push, read
+that every check in `docs/process/checks.md` has passed on the files that
+you are going to push. If the last run of `scripts/run-checks.sh` skipped the
+slowest tests, run it again with the option `--full`. Before you push, read
 each commit and each commit message. They must contain no personal details and
 no private references. Then push your own branch and open a pull request. Run
 each new test before you write the fix or the feature, and make sure that the
