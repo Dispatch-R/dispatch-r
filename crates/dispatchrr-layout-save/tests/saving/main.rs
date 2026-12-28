@@ -16,3 +16,5 @@ mod recover;
 mod save;
 #[cfg(test)]
 mod write_file;
+#[cfg(test)]
+mod write_list;

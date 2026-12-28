@@ -52,3 +52,16 @@ pub enum FailureReason<E> {
     /// The file with this name could not be put in place or removed.
     NotInPlace(PathBuf, Outcome<E>),
 }
+
+impl<E> FailureReason<E> {
+    /// Returns true if another program changed a file. The caller then ends the
+    /// save. If the result is false, the caller keeps the list and tries again
+    /// later.
+    pub fn is_change_by_another_program(&self) -> bool {
+        match self {
+            Self::Check(failure) => !failure.changed.is_empty(),
+            Self::NotInPlace(_, outcome) => matches!(outcome, Outcome::ChangedByAnotherProgram),
+            _ => false,
+        }
+    }
+}

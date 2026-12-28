@@ -308,6 +308,11 @@ impl Folder {
         let file = existing_file(&files, from);
         assert!(!files.contains_key(to), "a move replaced {}", to.display());
         files.insert(to.to_owned(), file);
+        let mut unwritten = self.unwritten.borrow_mut();
+
+        if unwritten.remove(from) {
+            unwritten.insert(to.to_owned());
+        }
 
         if fault == Some(Fault::HalfwayThroughAMove) {
             let waits = self.waits.get();

@@ -9,6 +9,7 @@
 mod put_extras_back;
 mod recover;
 mod write_file;
+mod write_list;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -28,6 +29,7 @@ pub use recover::{
     CleanedUp, EndedSaves, Recovered, RecoveryFailure, clean_up_ended_save, end_save, recover,
 };
 pub use write_file::write_file;
+pub use write_list::write_list;
 
 /// Saves all the files as one change, with its note at `note_path` in the
 /// extras. The result lists each file that could not be renamed or removed.

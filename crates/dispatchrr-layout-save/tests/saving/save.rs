@@ -30,6 +30,18 @@ pub const FILES: Files = [
     (LOG, Some("old log"), Some("new log")),
 ];
 
+/// What another program can do to one of the files during a save.
+pub const WRITES: [(&str, Write); 8] = [
+    (NAME, Write::IntoTheOpenFile("theirs")),
+    (NAME, Write::AtTheName),
+    (NAME, Write::RemoveTheName),
+    (ENGINES, Write::IntoTheOpenFile("theirs")),
+    (ENGINES, Write::AtTheName),
+    (ENGINES, Write::RemoveTheName),
+    (TRAINS, Write::AtTheName),
+    (TRAINS, Write::RemoveTheName),
+];
+
 pub fn layout(can_exchange: bool) -> Folder {
     layout_with_target(NAME, can_exchange)
 }
@@ -342,18 +354,7 @@ fn nothing_is_lost_if_the_files_cannot_be_read_from_some_step_on() {
 
 #[test]
 fn another_programs_work_is_never_lost() {
-    let writes = [
-        (NAME, Write::IntoTheOpenFile("theirs")),
-        (NAME, Write::AtTheName),
-        (NAME, Write::RemoveTheName),
-        (ENGINES, Write::IntoTheOpenFile("theirs")),
-        (ENGINES, Write::AtTheName),
-        (ENGINES, Write::RemoveTheName),
-        (TRAINS, Write::AtTheName),
-        (TRAINS, Write::RemoveTheName),
-    ];
-
-    for (target, write) in writes {
+    for (target, write) in WRITES {
         at_every_step(|can_exchange, step| {
             let mut folder = layout_with_target(target, can_exchange);
             folder.write = Some((step, write));
