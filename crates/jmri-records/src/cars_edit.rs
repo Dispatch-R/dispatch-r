@@ -133,7 +133,8 @@ impl From<EditError> for CarEditError {
 /// its model then gets no `weightTons`.
 ///
 /// The function returns no error for a road number that JMRI refuses, or that a
-/// locomotive has. The caller has to check both.
+/// locomotive has. The caller has to check both. See
+/// [`accepts_road_number`](crate::accepts_road_number) for the first check.
 pub fn add_cars(contents: &[u8], scale: u32, cars: &[NewCar<'_>]) -> Result<String, CarEditError> {
     let document = CAR_FILE.parse(contents)?;
     let list = CAR_FILE.find_list(&document)?;
@@ -281,7 +282,7 @@ fn attributes(
 
 /// The number of ounces in a weight, or `None` if the text is not a weight.
 /// Empty text is a car with no weight, which is 0 ounces.
-fn ounces(text: &str) -> Option<f64> {
+pub(crate) fn ounces(text: &str) -> Option<f64> {
     if text.is_empty() {
         return Some(0.0);
     }

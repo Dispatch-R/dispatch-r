@@ -12,11 +12,15 @@
 //! [`add_locomotives`] adds your locomotives to the engine file, and any new
 //! names to JMRI's lists.
 //!
+//! [`accepts_road_number`], [`accepts_weight`], and [`accepts_text`] check a
+//! value before you save it.
+//!
 //! [`Edits`] changes only the parts of a file that you ask it to. It returns
 //! the new text. Your program has to save it to the file.
 
 pub use roxmltree;
 
+mod accepted_values;
 mod cars;
 mod cars_edit;
 mod edit;
@@ -28,6 +32,7 @@ mod record_file;
 mod rolling_stock;
 mod roster;
 
+pub use accepted_values::{accepts_road_number, accepts_text, accepts_weight};
 pub use cars::{Car, read_cars};
 pub use cars_edit::{
     CarChange, CarDetails, CarEditError, NewCar, add_cars, change_cars, delete_cars,

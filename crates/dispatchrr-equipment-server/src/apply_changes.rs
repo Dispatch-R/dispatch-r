@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
-    CarChange, CarValues, ChangeProblem, LabelCodes, LayoutSettings, RecordType,
+    CarChange, CarLimits, CarValues, ChangeProblem, LabelCodes, LayoutSettings, RecordType,
 };
 use serde_json::{Map, Value};
 
@@ -57,6 +57,7 @@ pub enum ChangesResult {
 pub fn apply_changes(
     items: &BTreeMap<PermanentId, ListedItem>,
     settings: &LayoutSettings,
+    limits: &dyn CarLimits,
     changes: &[CarChange],
 ) -> ChangesResult {
     let mut items = items.clone();
@@ -64,7 +65,7 @@ pub fn apply_changes(
     let mut problems = BTreeMap::new();
 
     for (position, change) in changes.iter().enumerate() {
-        match apply_change(&items, settings, change) {
+        match apply_change(&items, settings, limits, change) {
             Ok(Some((id, item))) => {
                 items.insert(id, item.clone());
                 new_items.insert(id, item);
@@ -89,6 +90,7 @@ pub fn apply_changes(
 fn apply_change(
     items: &BTreeMap<PermanentId, ListedItem>,
     settings: &LayoutSettings,
+    limits: &dyn CarLimits,
     change: &CarChange,
 ) -> Result<Option<(PermanentId, ListedItem)>, ChangeProblem> {
     let (record, before, after) = match change {
@@ -121,10 +123,45 @@ fn apply_change(
         _ => {}
     }
 
-    // TODO: Refuse a value that the layout's program cannot read. An example is
-    // a weight that is not a number.
     check_codes(items, settings, *record, before, &after)?;
+    check_new_values(limits, before, &after)?;
     Ok(Some((*record, after)))
+}
+
+// A car can keep an old value that the layout's program refuses. Otherwise, a
+// person could not change anything else about the car.
+fn check_new_values(
+    limits: &dyn CarLimits,
+    before: Option<&ListedItem>,
+    after: &ListedItem,
+) -> Result<(), ChangeProblem> {
+    let refused = limits.refused_fields(&after.values, &after.full_road_number());
+
+    if refused.is_empty() {
+        return Ok(());
+    }
+
+    let old = before.map(all_values).transpose()?.unwrap_or_default();
+    let new = all_values(after)?;
+    let fields: Vec<_> = refused
+        .into_iter()
+        .filter(|field| old.get(*field) != new.get(*field))
+        .map(str::to_owned)
+        .collect();
+
+    if fields.is_empty() {
+        Ok(())
+    } else {
+        Err(ChangeProblem::RefusedValues { fields })
+    }
+}
+
+// Lists the values under the names of their fields. `road_number` holds the
+// full road number, because a new label code can change that number.
+fn all_values(item: &ListedItem) -> Result<Map<String, Value>, ChangeProblem> {
+    let mut values = fields(&item.values).map_err(|error| bad_values(&error))?;
+    values.insert("road_number".into(), item.full_road_number().into());
+    Ok(values)
 }
 
 // If the car already has every new value, the old values are not compared.
@@ -138,16 +175,16 @@ fn new_values(
     }
 
     let current = &item.values;
-    let bad_values = |message| ChangeProblem::BadValues { message };
-    let old = with_changes(current, was).map_err(|error| bad_values(error.to_string()))?;
-    let new = with_changes(current, now).map_err(|error| bad_values(error.to_string()))?;
+    let old = with_changes(current, was).map_err(|error| bad_values(&error))?;
+    let new = with_changes(current, now).map_err(|error| bad_values(&error))?;
 
     if new == *current {
         return Ok(new);
     }
 
     if let Some(field) = now.keys().find(|field| !was.contains_key(*field)) {
-        return Err(bad_values(format!("`was` has no old value for `{field}`")));
+        let message = format!("`was` has no old value for `{field}`");
+        return Err(ChangeProblem::BadValues { message });
     }
 
     if old != *current {
@@ -159,7 +196,16 @@ fn new_values(
 }
 
 fn with_changes(values: &CarValues, changes: &Map<String, Value>) -> serde_json::Result<CarValues> {
-    let mut fields: Map<String, Value> = serde_json::from_value(serde_json::to_value(values)?)?;
+    let mut fields = fields(values)?;
     fields.extend(changes.clone());
     serde_json::from_value(Value::Object(fields))
+}
+
+fn fields(values: &CarValues) -> serde_json::Result<Map<String, Value>> {
+    serde_json::from_value(serde_json::to_value(values)?)
+}
+
+fn bad_values(error: &serde_json::Error) -> ChangeProblem {
+    let message = error.to_string();
+    ChangeProblem::BadValues { message }
 }

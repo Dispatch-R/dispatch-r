@@ -71,6 +71,18 @@ another program follows the files and behavior of that program instead.
 - **Text is handed over as the person typed it.** Finding a label code in a road
   number or a comment is the equipment module's job, and works the same for
   every program.
+- **The storage module finds the values that its program does not accept.** If a
+  person adds or changes a car, Dispatch-R asks the storage module about the new
+  values. For example, JMRI refuses some long road numbers. Dispatch-R then
+  refuses the change and names the fields. If a car already has such a value,
+  the person can still change the car's other values.
+- **For road numbers, the module for JMRI follows JMRI 5.16.** That version
+  accepts a number such as `123456-0042`. If a person still uses JMRI 5.2, they
+  cannot edit a car with a number longer than 10 characters in JMRI's window
+  ([jmri-inventory-files](../reference/jmri-inventory-files.md#road-numbers-that-jmris-windows-refuse)).
+  TODO: Warn a person who uses JMRI 5.2 before they save a road number that is
+  longer than 10 characters. JMRI's list of cars names the version of JMRI
+  that saved it.
 
 ## 2. Reading
 
