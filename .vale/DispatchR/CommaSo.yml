@@ -1,0 +1,21 @@
+# This rule catches a sentence that gives a fact and then goes on with a comma
+# and "so". The words after "so" tell what happens because of the fact. An
+# example is `The yard is full, so the train waits.` To fix the example, start
+# with the condition: "If the yard is full, the train waits." You can also write
+# two sentences: "The yard is full. The train waits." If the reader does not
+# need the second part, delete it.
+#
+# The rule catches ", and so" too. The rule skips "so that", "so far", "and so
+# on", and "and so forth".
+#
+# Vale (https://vale.sh/) reads code in backticks as asterisks. If the pattern
+# included the word after "so", Vale could report the wrong line for a sentence
+# with code there.
+extends: existence
+message: "'%s' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'"
+level: error
+ignorecase: true
+nonword: true
+scope: sentence
+tokens:
+  - ',\s(?:and\s)?so(?=\s)(?!\s(?:far|on|forth|that)\b)'
