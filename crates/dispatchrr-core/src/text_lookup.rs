@@ -7,12 +7,16 @@
 //! [i18n-embed](https://github.com/kellpossible/cargo-i18n) only logs it.
 //! Dispatch-R has its own loader so that every mistake comes back as an error.
 //!
-//! TODO: Load the files that change railroad terms to suit a region, an era, or
-//! a scale. The Realistic look needs them.
+//! TODO: Load the files for a railroad's region and era in the web page. The
+//! Realistic look needs their words.
+//!
+//! TODO: Load the files that change railroad terms to suit a scale. For
+//! example, people who model in N scale use the name "jewel case" for the box
+//! that a model car comes in.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
@@ -21,6 +25,7 @@ use fluent_bundle::resolver::ResolverError;
 use fluent_bundle::resolver::errors::ReferenceKind;
 use fluent_bundle::{FluentArgs, FluentError, FluentResource, FluentValue};
 use fluent_langneg::{NegotiationStrategy, negotiate_languages};
+use fluent_syntax::ast;
 use icu_decimal::DecimalFormatter;
 use icu_decimal::input::Decimal;
 use icu_decimal::options::DecimalFormatterOptions;
@@ -43,6 +48,15 @@ pub struct TextFile {
     pub text: &'static str,
 }
 
+impl TextFile {
+    fn error(&self, mistakes: String) -> TextFileError {
+        TextFileError {
+            path: self.path,
+            mistakes,
+        }
+    }
+}
+
 /// Holds Dispatch-R's text in every language it has been translated into.
 pub struct TextLookup {
     languages: BTreeMap<LanguageIdentifier, Messages>,
@@ -59,8 +73,25 @@ impl TextLookup {
     /// Returns a [`TextFileError`] if a file has a mistake in it, or if two
     /// files in one language use the same key.
     pub fn new(files: &[TextFile]) -> Result<Self, TextFileError> {
-        let languages = load(files)?;
-        let mut gibberish = load(files)?;
+        Self::for_railroad(files, &[])
+    }
+
+    /// Loads the text for the Realistic look. After loading `files`, replaces
+    /// railroad terms with the words from `region_files`. An era's file goes
+    /// after its region's file, because a later file replaces an earlier one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TextFileError`] if any file has a mistake in it, or if two
+    /// of the `files` in one language use the same key. If a region file has a
+    /// message, or a term that is not in `files`, the function also returns a
+    /// [`TextFileError`].
+    pub fn for_railroad(
+        files: &[TextFile],
+        region_files: &[TextFile],
+    ) -> Result<Self, TextFileError> {
+        let languages = load(files, region_files)?;
+        let mut gibberish = load(files, region_files)?;
 
         for messages in gibberish.values_mut() {
             messages.set_transform(Some(imitate));
@@ -152,14 +183,19 @@ fn imitate(text: &str) -> Cow<'_, str> {
     format!("{gibberish}{last_spaces}").into()
 }
 
-fn load(files: &[TextFile]) -> Result<BTreeMap<LanguageIdentifier, Messages>, TextFileError> {
+fn load(
+    files: &[TextFile],
+    region_files: &[TextFile],
+) -> Result<BTreeMap<LanguageIdentifier, Messages>, TextFileError> {
     let mut languages = BTreeMap::new();
+    let mut terms = BTreeSet::new();
 
     for file in files {
-        add_file(&mut languages, file).map_err(|mistakes| TextFileError {
-            path: file.path,
-            mistakes,
-        })?;
+        add_file(&mut languages, &mut terms, file).map_err(|mistakes| file.error(mistakes))?;
+    }
+
+    for file in region_files {
+        replace_terms(&mut languages, &terms, file).map_err(|mistakes| file.error(mistakes))?;
     }
 
     Ok(languages)
@@ -167,19 +203,16 @@ fn load(files: &[TextFile]) -> Result<BTreeMap<LanguageIdentifier, Messages>, Te
 
 fn add_file(
     languages: &mut BTreeMap<LanguageIdentifier, Messages>,
+    terms: &mut BTreeSet<(LanguageIdentifier, String)>,
     file: &TextFile,
 ) -> Result<(), String> {
-    let language: LanguageIdentifier = file
-        .language
-        .parse()
-        .map_err(|error| format!("language {}: {error}", file.language))?;
-    let resource = FluentResource::try_new(file.text.to_owned()).map_err(|(_, errors)| {
-        let line = |position| line_number(file.text, position);
-        let mistakes = errors
-            .iter()
-            .map(|error| format!("line {}: {error}", line(error.pos.start)));
-        mistakes.collect::<Vec<_>>().join("; ")
-    })?;
+    let (language, resource) = parse(file)?;
+
+    for entry in resource.entries() {
+        if let ast::Entry::Term(term) = entry {
+            terms.insert((language.clone(), term.id.name.to_owned()));
+        }
+    }
 
     let messages = match languages.entry(language) {
         Entry::Occupied(entry) => entry.into_mut(),
@@ -194,6 +227,60 @@ fn add_file(
     messages
         .add_resource(resource)
         .map_err(|errors| join(&errors))
+}
+
+fn replace_terms(
+    languages: &mut BTreeMap<LanguageIdentifier, Messages>,
+    terms: &BTreeSet<(LanguageIdentifier, String)>,
+    file: &TextFile,
+) -> Result<(), String> {
+    let (language, resource) = parse(file)?;
+
+    for entry in resource.entries() {
+        match entry {
+            ast::Entry::Message(message) => {
+                let key = message.id.name;
+                return Err(format!(
+                    "{key} is a message, and this file can have only terms"
+                ));
+            }
+            ast::Entry::Term(term)
+                if !terms.contains(&(language.clone(), term.id.name.to_owned())) =>
+            {
+                let name = term.id.name;
+                return Err(format!(
+                    "no other file in the language {language} has the term -{name}"
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    // `add_resource_overriding` accepts a file that has the same term twice.
+    FluentBundle::<&FluentResource>::new_concurrent(Vec::new())
+        .add_resource(&resource)
+        .map_err(|errors| join(&errors))?;
+
+    let messages = languages
+        .get_mut(&language)
+        .ok_or_else(|| format!("no other text file is in the language {language}"))?;
+    messages.add_resource_overriding(resource);
+    Ok(())
+}
+
+fn parse(file: &TextFile) -> Result<(LanguageIdentifier, FluentResource), String> {
+    let language: LanguageIdentifier = file
+        .language
+        .parse()
+        .map_err(|error| format!("language {}: {error}", file.language))?;
+    let resource = FluentResource::try_new(file.text.to_owned()).map_err(|(_, errors)| {
+        let line = |position| line_number(file.text, position);
+        let mistakes = errors
+            .iter()
+            .map(|error| format!("line {}: {error}", line(error.pos.start)));
+        mistakes.collect::<Vec<_>>().join("; ")
+    })?;
+    Ok((language, resource))
 }
 
 // Writes a number the way that people write it in the language of the message.
