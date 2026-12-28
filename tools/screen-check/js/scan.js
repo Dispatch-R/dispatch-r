@@ -298,6 +298,37 @@
       });
   },
 
+  // A large radio button can look like a push button. Its name is then drawn on
+  // top of it. `box` is a radio button or a checkbox. If `text` is the name of
+  // `box`, is drawn on top of `box`, and fits inside `box`, the function returns
+  // true.
+  isNameDrawnOnItsBox(box, text) {
+    if (!box.matches('input[type=radio], input[type=checkbox]') || !this.isEmptyBox(box)) return false;
+    if (box.parentElement !== text.parentElement || text.parentElement.control !== box) return false;
+    if (!this.isPaintedAfter(box, text)) return false;
+    const b = box.getBoundingClientRect(),
+      t = text.getBoundingClientRect();
+    const fitsAcross = t.left >= b.left && t.right <= b.right;
+    return fitsAcross && t.top >= b.top && t.bottom <= b.bottom;
+  },
+
+  // Returns true if the page gives a radio button or a checkbox its own look and
+  // draws nothing inside the box, not even a check mark.
+  isEmptyBox(box) {
+    if (this.hasBuiltInLook(box) || getComputedStyle(box).backgroundImage !== 'none') return false;
+    return ['::before', '::after'].every((part) => ['none', 'normal'].includes(getComputedStyle(box, part).content));
+  },
+
+  // Returns true if the browser paints `text` on top of `box`. Call this function
+  // only for elements with the same parent. The text has to come after the box in
+  // the HTML and have a CSS `position` such as `relative`. If one of the two
+  // elements has a `z-index`, the function returns false.
+  isPaintedAfter(box, text) {
+    const styles = [box, text].map((e) => getComputedStyle(e));
+    const comesAfter = box.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return !!comesAfter && styles[1].position !== 'static' && styles.every((c) => c.zIndex === 'auto');
+  },
+
   // [overlap]: items inside a bar are only compared with items in the same bar.
   overlapProblems() {
     const out = [],
@@ -307,6 +338,7 @@
         const a = items[i],
           b = items[j];
         if (a.bar !== b.bar || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+        if (this.isNameDrawnOnItsBox(a.e, b.e) || this.isNameDrawnOnItsBox(b.e, a.e)) continue;
         const across = Math.min(a.r, b.r) - Math.max(a.l, b.l),
           down = Math.min(a.b, b.b) - Math.max(a.t, b.t);
         if (across > 4 && down > 4) out.push(['overlap', this.label(a.e) + ' and ' + this.label(b.e)]);

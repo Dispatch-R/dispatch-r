@@ -284,9 +284,10 @@
   },
 
   // [part-over-text]: some controls contain a painted part, such as a toggle, a
-  // bar, or a picture. If that part lies over text in the same control, the
-  // check reports the part. If the part contains the text, the check does not
-  // report it.
+  // bar, or a picture. The check allows a part that contains the text. It also
+  // allows an empty radio button or checkbox if its name fits inside it and is
+  // drawn on top of it. It reports every other part that lies over text in the
+  // same control.
   partOverTextProblems() {
     const out = [];
     for (const control of this.showing('[data-component], [data-card], button, [role=button], label')) {
@@ -306,7 +307,9 @@
           parseFloat(c.borderTopWidth) >= 1 ||
           c.boxShadow !== 'none';
         if (!painted || c.position === 'static') continue;
-        const over = texts.find((t) => !p.contains(t) && this.overlaps(p.getBoundingClientRect(), t));
+        const over = texts.find(
+          (t) => !p.contains(t) && !this.isNameDrawnOnItsBox(p, t) && this.overlaps(p.getBoundingClientRect(), t),
+        );
         if (over) out.push(['part-over-text', this.name(p) + ' lies over the text ' + this.label(over)]);
       }
     }

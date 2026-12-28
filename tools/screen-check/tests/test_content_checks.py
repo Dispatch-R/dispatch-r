@@ -314,6 +314,46 @@ class TexturedPanelIsNotAPicture(unittest.TestCase):
         self.assertEqual([m for m in problems("text-outside-box", self.CSS, body) if "picture" in m], [])
 
 
+class NameDrawnOnItsRadioButton(unittest.TestCase):
+    """The page has a radio button that looks like a push button. Its name is drawn on top of it."""
+
+    CSS = (
+        "label {position: relative; display: inline-flex; align-items: center; padding: 0 14px; height: 48px}"
+        " input {position: absolute; inset: 0; box-sizing: border-box; width: 100%%; height: 100%%; margin: 0;"
+        " border: 1px solid #333; background: #fff; appearance: none} span {position: relative} %s"
+    )
+    BODY = '<label><input type="radio" name="unit" data-control="inches"><span>Inches</span></label>'
+    CHECKS = ("overlap", "part-over-text")
+
+    def test_a_name_inside_its_radio_button_passes(self):
+        for check in self.CHECKS:
+            with self.subTest(check):
+                self.assertEqual(problems(check, self.CSS % "", self.BODY), [])
+
+    def test_a_name_that_the_radio_button_covers_or_does_not_hold_is_flagged(self):
+        """In each case, the name is hard to read.
+
+        1. The browser paints the button over the name.
+        2. The `z-index` puts the name under the button.
+        3. The button is too narrow for the name.
+        4. The button is too low for the name.
+        5. The button has a mark of its own under the name.
+        6. The button has a picture under the name.
+        """
+        mark = "input::before {content: '\\25cf'; position: absolute; left: 20px}"
+        picture = "input {background: linear-gradient(90deg, #000, #fff)}"
+        under = ("span {position: static}", "span {z-index: -1}")
+        for css in (*under, "input {width: 30px}", "input {height: 8px; top: 20px}", mark, picture):
+            for check in self.CHECKS:
+                with self.subTest(check, css=css):
+                    self.assertIn("Inches", "".join(problems(check, self.CSS % css, self.BODY)))
+
+    def test_the_name_of_another_radio_button_is_flagged(self):
+        body = '<label><input type="radio" name="unit" data-control="feet"><span>Feet</span></label>'
+        found = problems("overlap", self.CSS % "label + label {margin-left: -60px}", self.BODY + body)
+        self.assertIn("Inches", "".join(found))
+
+
 class PartOverText(unittest.TestCase):
     CSS = "button {position: relative; width: 200px; height: 48px} .bat {position: absolute; left: 20px; top: 8px; width: 40px; height: 30px; background: #888}"
 
