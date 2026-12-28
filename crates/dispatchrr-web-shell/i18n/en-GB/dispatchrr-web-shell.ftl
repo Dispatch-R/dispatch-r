@@ -42,6 +42,10 @@ web-shell-more-jobs = More jobs
 # their own settings. The button and the panel that it opens have the same name.
 web-shell-your-settings = Your settings
 
+# This heading is in the settings panel, above the list of looks. Each look
+# has its own fonts, borders, and colours.
+web-shell-look = Look
+
 # This heading is in the settings panel, above the list of themes. A theme is a
 # set of colours for the page.
 web-shell-theme = Theme

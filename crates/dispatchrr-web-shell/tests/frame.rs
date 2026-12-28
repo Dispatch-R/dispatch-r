@@ -435,20 +435,22 @@ fn only_one_popup_is_open_at_a_time() {
 }
 
 #[test]
-fn the_settings_panel_stays_open_and_saves_each_theme_that_a_person_picks() {
+fn the_settings_panel_stays_open_and_saves_each_choice_that_a_person_picks() {
     let (mut page, changes) = page_with_five_jobs();
     click(&page, control("your-settings", &changes).unwrap());
     let panel = page.render_immediate_to_vec();
     assert_eq!(SAVED.take(), [""; 0]);
-    let themes = [
-        ("dark", "Dark"),
-        ("light", "Light"),
-        ("contrast", "High contrast"),
-        ("auto", "Auto"),
+    let choices = [
+        ("look", "real", "Realistic"),
+        ("look", "friendly", "Friendly"),
+        ("theme", "dark", "Dark"),
+        ("theme", "light", "Light"),
+        ("theme", "contrast", "High contrast"),
+        ("theme", "auto", "Auto"),
     ];
 
-    for (name, label) in themes {
-        let choice = control(&format!("theme-{name}"), &panel).unwrap();
+    for (setting, name, label) in choices {
+        let choice = control(&format!("{setting}-{name}"), &panel).unwrap();
         let form = SerializedFormData::new(String::new(), Vec::new());
         click(&page, choice);
         focus(&page, choice);
@@ -459,15 +461,19 @@ fn the_settings_panel_stays_open_and_saves_each_theme_that_a_person_picks() {
             PlatformEventData::new(Box::new(form)),
         );
         assert_eq!(open_popups(&mut page), ["your-settings"]);
-        assert_eq!(SAVED.take(), [format!("theme={name}")]);
+        assert_eq!(SAVED.take(), [format!("{setting}={name}")]);
 
         let drawn = dioxus_ssr::render(&page);
-        let setting = format!(r#"data-setting="dr-theme={name}""#);
-        assert!(drawn.contains(&setting), "{drawn}");
-        let (_, picked) = drawn.split_once("checked=true").unwrap_or_default();
-        assert!(picked.contains(&format!("theme-{name}")), "{drawn}");
-        assert_eq!(drawn.matches("checked=true").count(), 1, "{drawn}");
-        assert!(picked.contains(&format!(">{label}</label>")), "{drawn}");
+        let count_picked = |list: &str| list.matches("checked=true").count();
+        let lists: Vec<_> = drawn.split("<fieldset").skip(1).collect();
+        let picked_in_each_list: Vec<_> = lists.into_iter().map(count_picked).collect();
+        assert_eq!(picked_in_each_list, [1, 1], "{drawn}");
+
+        let mut labels = drawn.split("<label").skip(1);
+        let key = format!(r#"data-setting="dr-{setting}={name}""#);
+        let choice = labels.find(|text| text.contains(&key)).unwrap();
+        assert!(choice.contains("checked=true"), "{drawn}");
+        assert!(choice.contains(&format!(">{label}</label>")), "{drawn}");
     }
 
     press(&page, control("theme-auto", &panel).unwrap(), Key::Escape);

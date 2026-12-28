@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use dispatchrr_core::MessageError;
 
+use crate::looks::{Look, choose_look};
 use crate::popup::{Popup, close_on_escape, close_others, popup_button};
 use crate::words::message;
 
@@ -11,6 +12,10 @@ pub(crate) const THEME_SETTING: &str = "theme";
 /// The settings that a person can choose for the page.
 #[derive(Debug, Clone, Copy)]
 pub struct Settings {
+    /// Every look that the page offers.
+    pub looks: &'static [Look],
+    /// The name of the look that the page uses now.
+    pub look: Signal<&'static str>,
     /// The theme that the person chose.
     pub theme: Signal<Theme>,
     /// Saves a choice for the person's next visit. The first argument is the
@@ -62,6 +67,7 @@ impl Theme {
 pub(crate) fn draw_settings(settings: Settings, open: Signal<Option<Popup>>) -> Element {
     let label = message("web-shell-your-settings")?;
     let button = popup_button(Popup::Settings, "top-button", &label, open)?;
+    let looks = choose_look(settings)?;
     let themes = choose_theme(settings)?;
 
     rsx! {
@@ -84,6 +90,7 @@ pub(crate) fn draw_settings(settings: Settings, open: Signal<Option<Popup>>) -> 
                     role: "group",
                     aria_label: "{label}",
                     tabindex: "-1",
+                    {looks}
                     {themes}
                 }
             }
@@ -92,38 +99,22 @@ pub(crate) fn draw_settings(settings: Settings, open: Signal<Option<Popup>>) -> 
 }
 
 fn choose_theme(settings: Settings) -> Element {
-    let Settings { mut theme, save } = settings;
-    let key = saved_as(THEME_SETTING);
-    let heading = message("web-shell-theme")?;
-    let choices = Theme::ALL.into_iter().map(|choice| {
-        let label = theme_label(choice)?;
-        let name = choice.name();
-        rsx! {
-            label { key: "{name}", class: "choice",
-                input {
-                    r#type: "radio",
-                    name: THEME_SETTING,
-                    value: name,
-                    checked: theme() == choice,
-                    "data-control": "theme-{name}",
-                    "data-setting": "{key}={name}",
-                    onchange: move |_| {
-                        theme.set(choice);
-                        save(THEME_SETTING, name);
-                    },
-                }
-                {label}
-            }
-        }
+    let choices = Theme::ALL.into_iter().map(|theme| {
+        Ok(Choice {
+            value: theme,
+            name: theme.name(),
+            label: theme_label(theme)?,
+        })
     });
-    let choices = choices.collect::<Result<Vec<_>, _>>()?;
-
-    rsx! {
-        fieldset {
-            legend { class: "job-group", {heading} }
-            {choices.into_iter()}
-        }
-    }
+    let choices = choices.collect::<Result<Vec<_>, MessageError>>()?;
+    let heading = message("web-shell-theme")?;
+    draw_choices(
+        THEME_SETTING,
+        &heading,
+        choices,
+        settings.theme,
+        settings.save,
+    )
 }
 
 fn theme_label(theme: Theme) -> Result<String, MessageError> {
@@ -132,6 +123,46 @@ fn theme_label(theme: Theme) -> Result<String, MessageError> {
         Theme::Light => message("web-shell-theme-light"),
         Theme::Dark => message("web-shell-theme-dark"),
         Theme::HighContrast => message("web-shell-theme-contrast"),
+    }
+}
+
+/// One of the values that a person can pick for a setting.
+pub(crate) struct Choice<T> {
+    pub(crate) value: T,
+    /// The name that the browser saves for this value.
+    pub(crate) name: &'static str,
+    pub(crate) label: String,
+}
+
+/// Draws a list of choices. A person can pick one of them.
+pub(crate) fn draw_choices<T: Copy + PartialEq + 'static>(
+    setting: &'static str,
+    heading: &str,
+    choices: Vec<Choice<T>>,
+    mut chosen: Signal<T>,
+    save: fn(&str, &str),
+) -> Element {
+    rsx! {
+        fieldset {
+            legend { class: "job-group", {heading} }
+            for Choice { value , name , label } in choices {
+                label { key: "{name}", class: "choice",
+                    input {
+                        r#type: "radio",
+                        name: "{setting}",
+                        value: name,
+                        checked: chosen() == value,
+                        "data-control": "{setting}-{name}",
+                        "data-setting": "{saved_as(setting)}={name}",
+                        onchange: move |_| {
+                            chosen.set(value);
+                            save(setting, name);
+                        },
+                    }
+                    {label}
+                }
+            }
+        }
     }
 }
 

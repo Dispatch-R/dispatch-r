@@ -7,10 +7,10 @@
 
 use dioxus::prelude::*;
 use dispatchrr_core::{MessageError, TextFile};
-use dispatchrr_look_friendly::STYLE_SHEET;
 use dispatchrr_web_shell::Home;
 use dispatchrr_web_shell::browser::show_page;
 use dispatchrr_web_shell::frame::{Job, JobGroup};
+use dispatchrr_web_shell::looks::Look;
 use dispatchrr_web_shell::views::View;
 use dispatchrr_web_shell::words::{TEXT_FILES, message};
 
@@ -126,13 +126,30 @@ const JOBS: &[Job] = &[
     },
 ];
 
+const LOOKS: &[Look] = &[
+    dispatchrr_look_friendly::LOOK,
+    Look {
+        name: "book",
+        label: || message("example-look"),
+        style_sheet: concat!(
+            include_str!("../../dispatchrr-look-friendly/src/friendly.css"),
+            ":root { --font: serif; }",
+        ),
+    },
+];
+
 fn main() {
     dioxus::launch(page);
 }
 
 fn page() -> Element {
-    let files = [TEXT_FILES, EXAMPLE_TEXT_FILES].concat();
-    show_page(&files, STYLE_SHEET, Home, JOBS)
+    let files = [
+        TEXT_FILES,
+        dispatchrr_look_friendly::TEXT_FILES,
+        EXAMPLE_TEXT_FILES,
+    ]
+    .concat();
+    show_page(&files, "", LOOKS, Home, JOBS)
 }
 
 fn example_view(heading: Result<String, MessageError>) -> Element {
