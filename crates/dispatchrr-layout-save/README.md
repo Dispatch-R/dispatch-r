@@ -63,6 +63,42 @@ to remember the path of each note whose changes it has stored, and skip that
 note from then on. If the renamed note is already gone, `clean_up_ended_save`
 does nothing.
 
+The `write_list` function writes the files of the home program from a list. The
+home program is another program that uses the layout's folder, such as
+[JMRI](https://www.jmri.org/). The caller first stores the list on the disk. For
+each file, the function compares the old file with its fingerprint. It then
+copies the old file into the backup folder of the save and writes the new file
+under a temporary name. Right before the function replaces the old file, it
+compares that file again.
+
+If the save stops partway, the caller calls the function again with the same
+list and a new spare ID. The function then finishes the save. An earlier try can
+leave a half-written file. That file then gets a temporary name with the spare
+ID in it. If the caller used the same spare ID twice, the name could be taken,
+and the save would never finish.
+
+If another program changed a file on the list, `write_list` stops and leaves
+that file as it is. The caller then ends the save. If `write_list` fails for any
+other reason, the caller keeps the list and tries again later. To find out which
+case it is, call `FailureReason::is_change_by_another_program`.
+
+TODO: Clean up after a failed `write_list`. An earlier try can have stopped just
+after it moved an old file aside. If the next try fails at another file, the old
+file has to get its real name back, so that JMRI can find it. If the caller ends
+the save, the new files that the save did not use also have to be removed. If one
+of them is only half written, the result has to name it.
+
+TODO: Use the list in the server. The server must store the list before it calls
+`write_list`, and remove the list after the save.
+
+TODO: Keep JMRI's `.bak` files up to date. JMRI users look for the version from
+before the last save in the file with `.bak` at the end of its name. The caller
+can put that file on the list too.
+
+TODO: Before the next save, check each old file that `write_list` kept, and
+delete the file if nobody changed it. Until then, the old files pile up in the
+folder.
+
 TODO: If a save of the home program's files cannot be finished, put the old
 files back from their copies. The changes of that save also have to be kept.
 Until then, such a save keeps the note and the temporary files. That note also

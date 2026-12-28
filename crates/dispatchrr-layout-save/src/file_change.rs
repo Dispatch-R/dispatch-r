@@ -191,6 +191,33 @@ impl FileChange {
         Ok(self.has_another_file(&self.find(steps)?))
     }
 
+    /// Returns true if the new file has the real name and the old file is gone.
+    /// Someone may have deleted the old file.
+    pub(crate) fn has_only_new_file(&self, found: &Found) -> bool {
+        self.new.is_some()
+            && self.old.is_some()
+            && found.name == self.new
+            && found.new_file.is_none()
+            && found.kept_file.is_none()
+    }
+
+    /// Returns true if the new file does not have the real name yet. The old
+    /// file has the real name, or it was moved aside.
+    pub(crate) fn needs_new_file(&self, found: &Found) -> bool {
+        found.name == self.old
+            || found.name.is_none() && found.kept_file.is_some() && found.kept_file == self.old
+    }
+
+    /// Returns true if the old file is gone and only a part of the new file may
+    /// be there. `FileChange::make` could give that part to the home program,
+    /// because the part has the temporary name of the new file.
+    pub(crate) fn may_have_half_a_file(&self, found: &Found) -> bool {
+        self.old.is_some()
+            && found.name.is_none()
+            && found.kept_file.is_none()
+            && self.is_unknown(found.new_file)
+    }
+
     fn next<S: FileSteps>(&self, steps: &S) -> Result<Next, S::Error> {
         Ok(self.choose(&self.find(steps)?))
     }
