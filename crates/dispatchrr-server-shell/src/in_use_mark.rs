@@ -51,7 +51,7 @@ pub struct Install {
     /// Each start of Dispatch-R picks a new ID. A person can copy the data
     /// folder to a second computer, and an ID in that folder would then belong
     /// to two installs.
-    id: String,
+    pub id: String,
     /// The name that a person sees on another install.
     pub name: String,
 }
