@@ -11,6 +11,6 @@ mod check_codes;
 mod inventory_items;
 mod settings_file;
 
-pub use apply_changes::{ChangesResult, ItemType, ListedItem, apply_changes};
+pub use apply_changes::{ChangesResult, ListedItem, apply_changes};
 pub use inventory_items::InventoryRecords;
 pub use settings_file::{SettingsError, read_settings};

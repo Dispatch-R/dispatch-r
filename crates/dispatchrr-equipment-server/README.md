@@ -8,8 +8,8 @@ example of the settings file.
 
 `apply_changes` works out what a request to add or change a car does to the
 layout. The function returns the new values. If the layout already has those
-values, the function reports that. If a change cannot be made, the function
-returns the reason. The function saves nothing. See
+values, the function returns `Unchanged`. If a change cannot be made, the
+function returns the reason. The function saves nothing. See
 [record 0012](../../docs/architecture/0012-the-public-interface.md) for the
 rules.
 

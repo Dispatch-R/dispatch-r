@@ -5,9 +5,11 @@
 use std::collections::BTreeMap;
 
 use dispatchrr_core::PermanentId;
-use dispatchrr_equipment::{ChangeProblem, ItemEntry, LabelCodes, LayoutSettings, code_in_comment};
+use dispatchrr_equipment::{
+    ChangeProblem, ItemEntry, LabelCodes, LayoutSettings, RecordType, code_in_comment,
+};
 
-use crate::{ItemType, ListedItem};
+use crate::ListedItem;
 
 /// Checks only the values that differ from `before`. The layout's program can
 /// already have two items with the same label code.
@@ -55,11 +57,12 @@ fn code_fields(item: &ListedItem) -> [&str; 3] {
     [&values.road_number, &values.label_code, &values.comment]
 }
 
-// [JMRI](https://www.jmri.org/) finds an item by this name. If two items have
-// the same name, JMRI keeps only one. JMRI skips an item without a road number.
+// INV-14 describes a program that finds an item by this name. The program keeps
+// only one item of each name. The program skips an item without a road number.
+// Dispatch-R uses the same rule for every layout.
 fn joined_name(item: &ListedItem) -> Option<String> {
     let number = item.full_road_number();
-    let is_listed = item.item_type != ItemType::DccOnly && !number.is_empty();
+    let is_listed = item.item_type != RecordType::Dcc && !number.is_empty();
     is_listed.then(|| format!("{}{number}", item.values.road_name))
 }
 
