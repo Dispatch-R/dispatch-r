@@ -1,5 +1,6 @@
 //! Tests for opening a copy that comes from a layout's folder.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
@@ -10,7 +11,7 @@ use serde_json::json;
 use tempfile::{TempDir, tempdir};
 
 use crate::made_up_request::{
-    CAR, FIRST, LAYOUT, SECOND, TestResult, database, move_car, place_of_car,
+    CAR, FIRST, LAYOUT, SECOND, TestResult, damage_the_last_place, database, move_car, place_of_car,
 };
 
 fn copy_with_one_request(folder: &TempDir) -> Result<PathBuf, Box<dyn Error>> {
@@ -54,6 +55,20 @@ fn a_damaged_copy_is_refused() -> TestResult {
     let last_page = contents.len() - 4096;
     contents[last_page..].fill(0);
     fs::write(&copy, contents)?;
+
+    let answer = LayoutDatabase::open_copy(&copy, LAYOUT.parse()?);
+
+    assert!(matches!(answer, Err(OpenError::Damaged(_))), "{answer:?}");
+    Ok(())
+}
+
+// SQLite's integrity check finds nothing here, because the damaged name is
+// still valid text.
+#[test]
+fn a_copy_with_one_wrong_letter_in_a_value_is_refused() -> TestResult {
+    let folder = tempdir()?;
+    let copy = copy_with_one_request(&folder)?;
+    damage_the_last_place(&copy)?;
 
     let answer = LayoutDatabase::open_copy(&copy, LAYOUT.parse()?);
 
@@ -152,5 +167,31 @@ fn an_empty_file_is_not_a_copy() -> TestResult {
     let answer = LayoutDatabase::open_copy(&empty, LAYOUT.parse()?);
 
     assert!(matches!(answer, Err(OpenError::NoLayout)), "{answer:?}");
+    Ok(())
+}
+
+// If a good value looked damaged, Dispatch-R would replace a good database with
+// an older copy.
+#[test]
+fn every_kind_of_value_passes_the_check() -> TestResult {
+    let folder = tempdir()?;
+    let mut original = database(&folder)?;
+    let mut request = move_car(FIRST, "yard", 1)?;
+    let values = json!([
+        null, true, 0, -1, u64::MAX, i64::MIN, 0.0, -0.0, 1.0, 0.1, 1e300, 5e-324, 9_007_199_254_740_993_i64,
+        "", "7", "1.0", "\u{0}", "a\u{0}b", "Käfer 🚂", [], [1.0, -0.0], { "a": -0.0 }
+    ]);
+    let values = values.as_array().ok_or("not a list")?;
+    let facts = values.iter().enumerate();
+    let facts = facts
+        .map(|(number, value)| (number.to_string(), value.clone()))
+        .collect();
+    request.facts = BTreeMap::from([(CAR.parse()?, facts)]);
+    original.save(&request)?;
+    let copy = folder.path().join("copy.sqlite3");
+
+    original.copy_into(&copy, 0)?;
+
+    LayoutDatabase::open_copy(&copy, LAYOUT.parse()?)?;
     Ok(())
 }

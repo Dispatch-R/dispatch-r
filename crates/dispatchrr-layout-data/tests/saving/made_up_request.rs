@@ -4,6 +4,8 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
+use std::fs;
+use std::path::Path;
 
 use dispatchrr_core::RequestStamp;
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedChange, SavedRequest};
@@ -66,4 +68,13 @@ pub fn after_join(number: u8) -> Result<SavedRequest, Box<dyn Error>> {
 
 pub fn place_of_car(database: &LayoutDatabase) -> Result<Option<Value>, Box<dyn Error>> {
     Ok(database.facts(CAR.parse()?)?.remove("place"))
+}
+
+/// Damages a file. The last word `yard` in the file becomes `yarn`.
+pub fn damage_the_last_place(file: &Path) -> TestResult {
+    let mut contents = fs::read(file)?;
+    let place = contents.windows(4).rposition(|bytes| bytes == b"yard");
+    let letter = place.and_then(|start| contents.get_mut(start + 3));
+    *letter.ok_or("the file does not have the word `yard`")? = b'n';
+    Ok(fs::write(file, contents)?)
 }

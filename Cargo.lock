@@ -1379,6 +1379,7 @@ dependencies = [
 name = "dispatchrr-layout-data"
 version = "0.0.1"
 dependencies = [
+ "crc32fast",
  "dispatchrr-core",
  "rusqlite",
  "rusqlite_migration",

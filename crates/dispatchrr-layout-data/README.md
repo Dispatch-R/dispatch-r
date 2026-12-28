@@ -41,11 +41,23 @@ then refuses to undo it.
 the copy a number. A newer copy always gets a higher number. The caller can
 write the copy into the layout's folder.
 
+The column `checksum` of each table holds the checksum of each row. SQLite
+calculates the checksum when it writes the row. If you add a table, give the
+table such a column too. Pass all the other columns to the function
+`row_checksum`, in the same order as in the table. If you leave a column out of
+that call, a test fails. If you write code that changes only a part of a row,
+compare the checksum of that row first. The new checksum would otherwise hide
+damage in the rest of the row. `LayoutDatabase::save` skips this check when it
+stores the answer to a clash, because nobody needs the other value after the
+answer. `LayoutDatabase::join` skips it too, because the caller first makes a
+backup with `copy_into`, and `copy_into` checks every row.
+
 `LayoutDatabase::open_copy` opens such a copy. The copy can be damaged, or come
 from a stranger. The function compares the tables in the copy with the tables
-that Dispatch-R makes. It then checks the whole file. If the copy fails one of
-these checks, the function returns an error. The function also changes the copy.
-The caller first brings the copy from the layout's folder into the data folder.
+that Dispatch-R makes. It then checks the whole file and the checksum of each
+row. If the copy fails one of these checks, the function returns an error. The
+function also changes the copy. The caller first brings the copy from the
+layout's folder into the data folder.
 
 `LayoutDatabase::compare` compares the database with the copy from the layout's
 folder. The result shows whether the copy, the database, or both have changes
@@ -68,6 +80,10 @@ request and the changes from the other install in one transaction.
 
 TODO: Use this crate in the server. The server needs this crate to save a
 change.
+
+TODO: Repair the database if `copy_into` returns the error `Damaged` while
+Dispatch-R runs. Without a repair, Dispatch-R writes no new copy. If the next
+start then restores the older copy, every change since that copy is lost.
 
 TODO: Save the file list of each save. If the power fails during a save,
 Dispatch-R needs the list to finish the save. See section 2 of record 0007 for
