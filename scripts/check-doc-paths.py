@@ -5,6 +5,8 @@ The script checks:
 
 - every `path/in/backticks` in AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CODE_QUALITY.md,
   docs/process/checks.md, and docs/process/llm-agents.md that looks like a repository path;
+- every `path/in/backticks` in the instructions for the LLM helpers (.agents/agents/*.md and
+  .claude/agents/*.md). The file .claude/agents/NAME.md must also name .agents/agents/NAME.md;
 - every repository path named in .github/workflows/*.yml;
 - every heading cited together with the name of its Markdown file. The citation can be in prose, a
   workflow, a script, or a comment in the code. These are the forms a citation can take:
@@ -62,6 +64,8 @@ GUIDES = [
     "docs/process/checks.md",
     "docs/process/llm-agents.md",
 ]
+INSTRUCTIONS = ".agents/agents/*.md"
+CLAUDE_HELPERS = ".claude/agents/*.md"
 WORKFLOWS = ".github/workflows/*.yml"
 # The script looks for heading references in these files.
 TEXT_FILES = ("*.md", "*.sh", "*.py", "*.rs", "*.toml", "*.yml", "*.yaml")
@@ -158,6 +162,15 @@ def guide_problems(guide, texts, tracked):
     spans = re.findall(r"`([^`\n]+)`", texts[guide])
     paths = sorted({s for s in spans if looks_like_repo_path(s) and not is_tracked(s, tracked)})
     return [untracked_message(guide, path) for path in paths]
+
+
+def helper_problems(helper, texts, tracked):
+    """The problems of a file in .claude/agents, which has to name the instructions for the same helper."""
+    problems = guide_problems(helper, texts, tracked)
+    instructions = f".agents/agents/{PurePosixPath(helper).name}"
+    if f"`{instructions}`" not in texts[helper]:
+        problems.append(f"{helper}: this file must name the helper's instructions, `{instructions}`")
+    return problems
 
 
 def workflow_paths(text, top_level):
@@ -287,8 +300,10 @@ def main():
     texts = read_texts(files)
 
     problems = []
-    for guide in GUIDES:
+    for guide in GUIDES + fnmatch.filter(texts, INSTRUCTIONS):
         problems += guide_problems(guide, texts, tracked)
+    for helper in fnmatch.filter(texts, CLAUDE_HELPERS):
+        problems += helper_problems(helper, texts, tracked)
     for workflow in fnmatch.filter(texts, WORKFLOWS):
         problems += workflow_problems(workflow, texts, files, tracked)
     for file in texts:

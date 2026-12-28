@@ -267,12 +267,15 @@ on its own from the repository root:
   refuses a skipped heading level, a second top heading, bold text used as a
   heading, an image with no alt text, and link text such as "click here".
   `pre-commit run markdownlint-cli2 --all-files` runs it on its own.
-- Paths: `python3 scripts/check-doc-paths.py` fails if a path named in
+- Paths: `python3 scripts/check-doc-paths.py` reads the paths named in
   `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `CODE_QUALITY.md`,
-  `docs/process/llm-agents.md`, this file, or a workflow is not tracked by git,
-  or if a heading named beside a Markdown file's name does not exist. The script also
-  fails if a citation such as "0004, section 12" names a section that is not in
-  the cited document.
+  `docs/process/llm-agents.md`, this file, the workflows, and the files in
+  `.agents/agents/` and `.claude/agents/`. If git does not track one of those
+  paths, the script fails. Each file in `.claude/agents/` must name the file in
+  `.agents/agents/` that has the same file name. If a citation names a Markdown
+  file and a heading that the file does not have, the script fails too. The
+  script also fails if a citation such as "0004, section 12" names a section
+  that is not in the cited document.
 - Roadmap: if the roadmap has no link to one of the accepted decision records,
   `python3 scripts/check-roadmap.py` fails. The script also fails if the roadmap
   leaves out any requirement in `docs/requirements/inventory.md`.
