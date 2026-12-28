@@ -49,6 +49,9 @@ hyper = "1"
 hyper-util = { version = "0.1", features = ["tokio"] }
 tokio = { version = "1", features = ["io-util", "macros", "test-util"] }
 tower = { version = "0.5", features = ["util"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = [
+  "fmt",
+] }
 
 [lints]
 workspace = true
