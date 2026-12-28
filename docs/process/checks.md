@@ -248,6 +248,9 @@ on its own from the repository root:
   [DecoderPro](https://www.jmri.org/help/en/html/apps/DecoderPro/index.shtml),
   apart from the two crates made for JMRI, files in `docs/reference/`, and layout
   folders that end in `.jmri`.
+  The hook `jmri-in-neutral-crates` refuses the word JMRI in most
+  `dispatchrr-` crates. A comment above the hook in `.pre-commit-config.yaml`
+  names the crates that may use the word.
   `python3 scripts/check-copied-text.py <clone of JMRI>` runs with JMRI 5.18 on
   every pull request and in the merge queue. Every night, it runs with the newest
   code from JMRI's branch `master`. The script fails if one of our files has ten or

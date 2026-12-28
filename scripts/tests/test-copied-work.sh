@@ -1,7 +1,7 @@
 #!/bin/sh
-# Tests the hooks jmri-names, jmri-code-names, and copyleft-headers in
-# .pre-commit-config.yaml on a throwaway repository. It needs pre-commit. Run
-# it from the repository root:
+# Tests the hooks jmri-names, jmri-code-names, jmri-in-neutral-crates, and
+# copyleft-headers in .pre-commit-config.yaml on a throwaway repository. It
+# needs pre-commit. Run it from the repository root:
 #
 #     sh scripts/tests/test-copied-work.sh
 
@@ -53,6 +53,21 @@ expect 0 jmri-code-names crates/dispatchrr-jmri-storage/Cargo.toml 'name = "disp
 expect 1 jmri-code-names crates/shop/src/lib.rs 'pub(crate) mod jmri_roster {'
 expect 0 jmri-code-names crates/shop/src/lib.rs 'mod decoder_programming;'
 expect 0 jmri-code-names crates/shop/src/lib.rs '//! Reads and writes JMRI folders.'
+
+# The first two cases use comments from a crate that has to work with every
+# railroad program.
+expect 1 jmri-in-neutral-crates crates/dispatchrr-equipment-server/src/check_codes.rs \
+    '// the same name, JMRI (https://www.jmri.org/) keeps only one.'
+expect 1 jmri-in-neutral-crates crates/dispatchrr-equipment-server/src/apply_changes.rs \
+    '    // TODO: Refuse a value that [JMRI](https://www.jmri.org/) cannot read, so'
+expect 1 jmri-in-neutral-crates crates/dispatchrr-equipment/Cargo.toml 'jmri-records.workspace = true'
+expect 1 jmri-in-neutral-crates crates/dispatchrr-signals/README.md 'Reads the signals in a JMRI folder.'
+expect 0 jmri-in-neutral-crates crates/dispatchrr-equipment/src/records.rs '// The home program gives each car a key.'
+expect 0 jmri-in-neutral-crates crates/dispatchrr-server-shell/tests/open_layout.rs 'fs::create_dir("Club.jmri")?;'
+expect 1 jmri-in-neutral-crates crates/dispatchrr-server-shell/src/lib.rs '//! JMRI can read this file.'
+for crate in dispatchrr-jmri-storage dispatchrr-layout-data dispatchrr-server jmri-records omrif; do
+    expect 0 jmri-in-neutral-crates "crates/$crate/src/lib.rs" '//! JMRI can read this file.'
+done
 
 # The source files of JMRI (https://www.jmri.org/) and DCC-EX
 # (https://dcc-ex.com/) start with headers like these. Some JMRI files have no

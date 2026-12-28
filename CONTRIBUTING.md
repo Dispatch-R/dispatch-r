@@ -222,7 +222,13 @@ used to check files we write in JMRI's formats.
   make them. Every other crate, module, file, and screen has a name without
   [DecoderPro](https://www.jmri.org/help/en/html/apps/DecoderPro/index.shtml) or
   JMRI. Saying what something works with ("reads and writes JMRI folders") is
-  fine.
+  fine. The next rule is stricter for some crates.
+- Most `dispatchrr-` crates have to work with every railroad program. Do not
+  mention JMRI in those crates. Write "the home program" instead. The home
+  program is the railroad program that a layout's data is kept for. The commit
+  hook `jmri-in-neutral-crates` refuses the word JMRI in those crates. The
+  settings of the hook in `.pre-commit-config.yaml` name the `dispatchrr-` crates
+  that may mention JMRI.
 - Anything specific to one manufacturer stays in crates of its own. Nothing
   outside that manufacturer's crates depends on them. The one exception is the
   program's list of crates to include. If you take that manufacturer's
