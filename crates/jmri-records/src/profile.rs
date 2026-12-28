@@ -46,14 +46,22 @@ impl Prefix {
     }
 }
 
-/// The folders that the prefixes stand for on this computer. A folder is `None`
-/// if your program was not told where it is.
+/// The folders that the prefixes stand for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JmriFolders {
     /// The profile folder, for `profile:`.
     pub profile: PathBuf,
-    /// The user-files folder, for `preference:`.
+    /// The user-files folder, for `preference:`. The value is `None` until your
+    /// program finds the folder.
     pub user_files: Option<PathBuf>,
+    /// The folders that are the same for every profile on this computer.
+    pub computer_folders: ComputerFolders,
+}
+
+/// The folders that are the same for every profile on a computer. A folder is
+/// `None` if your program was not told where it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ComputerFolders {
     /// JMRI's settings folder, for `settings:`.
     pub settings: Option<PathBuf>,
     /// The user's home folder, for `home:`.
@@ -67,9 +75,9 @@ impl JmriFolders {
         match prefix {
             Prefix::Profile => Some(&self.profile),
             Prefix::Preference => self.user_files.as_deref(),
-            Prefix::Settings => self.settings.as_deref(),
-            Prefix::Home => self.home.as_deref(),
-            Prefix::Program => self.program.as_deref(),
+            Prefix::Settings => self.computer_folders.settings.as_deref(),
+            Prefix::Home => self.computer_folders.home.as_deref(),
+            Prefix::Program => self.computer_folders.program.as_deref(),
         }
     }
 }
@@ -115,14 +123,15 @@ impl PathSetting {
     /// ```
     /// use std::path::{Path, PathBuf};
     ///
-    /// use jmri_records::{JmriFolders, PathSetting, Prefix};
+    /// use jmri_records::{ComputerFolders, JmriFolders, PathSetting, Prefix};
     ///
     /// let folders = JmriFolders {
     ///     profile: PathBuf::from("/trains/Club.jmri"),
     ///     user_files: None,
-    ///     settings: None,
-    ///     home: Some(PathBuf::from("/home/someone")),
-    ///     program: None,
+    ///     computer_folders: ComputerFolders {
+    ///         home: Some(PathBuf::from("/home/someone")),
+    ///         ..ComputerFolders::default()
+    ///     },
     /// };
     /// // The setting `home:Club` in a profile.properties file.
     /// let setting = PathSetting {

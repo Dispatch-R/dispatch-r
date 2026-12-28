@@ -3,7 +3,7 @@
 //! locomotive file.
 
 use jmri_records::{
-    Locomotive, Place, RecordFileError, RollingStock, RollingStockList, TrainStatus,
+    Locomotive, ModelFacts, Place, RecordFileError, RollingStock, RollingStockList, TrainStatus,
     read_locomotives,
 };
 
@@ -59,9 +59,11 @@ fn a_locomotive_has_its_rolling_stock_values_model_values_and_consist() {
             destination_track_id: Some("5s4".to_owned()),
         },
         model: "GP7".to_owned(),
-        horsepower: Some("1500".to_owned()),
-        weight_tons: Some("125".to_owned()),
-        b_unit: false,
+        model_facts: ModelFacts {
+            horsepower: Some("1500".to_owned()),
+            weight_tons: Some("125".to_owned()),
+            b_unit: Some(false),
+        },
         consist: "Consist A".to_owned(),
         leads_consist: true,
     };
@@ -97,9 +99,9 @@ fn the_last_value_the_file_gives_for_a_model_applies_to_all_its_locomotives() {
     for gp7 in [&list.entries[0], &list.entries[2], &list.entries[3]] {
         assert_eq!(gp7.common.type_name, "");
         assert_eq!(gp7.common.length, Some(60));
-        assert_eq!(gp7.horsepower.as_deref(), Some("1750"));
-        assert_eq!(gp7.weight_tons.as_deref(), Some("130"));
-        assert!(gp7.b_unit);
+        assert_eq!(gp7.model_facts.horsepower.as_deref(), Some("1750"));
+        assert_eq!(gp7.model_facts.weight_tons.as_deref(), Some("130"));
+        assert_eq!(gp7.model_facts.b_unit, Some(true));
     }
 
     assert_eq!(list.entries[1].common.length, Some(50));
@@ -119,9 +121,9 @@ fn an_empty_value_replaces_the_models_value() {
     for gp7 in &list.entries {
         assert_eq!(gp7.common.type_name, "");
         assert_eq!(gp7.common.length, None);
-        assert_eq!(gp7.horsepower.as_deref(), Some(""));
-        assert_eq!(gp7.weight_tons.as_deref(), Some(""));
-        assert!(!gp7.b_unit);
+        assert_eq!(gp7.model_facts.horsepower.as_deref(), Some(""));
+        assert_eq!(gp7.model_facts.weight_tons.as_deref(), Some(""));
+        assert_eq!(gp7.model_facts.b_unit, Some(false));
     }
 }
 
@@ -138,9 +140,9 @@ fn a_value_left_out_does_not_replace_the_models_value() {
     for gp7 in &list.entries {
         assert_eq!(gp7.common.type_name, "Diesel");
         assert_eq!(gp7.common.length, Some(56));
-        assert_eq!(gp7.horsepower.as_deref(), Some("1500"));
-        assert_eq!(gp7.weight_tons.as_deref(), Some("125"));
-        assert!(gp7.b_unit);
+        assert_eq!(gp7.model_facts.horsepower.as_deref(), Some("1500"));
+        assert_eq!(gp7.model_facts.weight_tons.as_deref(), Some("125"));
+        assert_eq!(gp7.model_facts.b_unit, Some(true));
     }
 }
 
@@ -151,7 +153,10 @@ fn a_locomotive_left_out_as_a_duplicate_still_gives_its_values_to_its_model() {
            <engine roadName="XYZ" roadNumber="1" model="GP7" hp="1750" />"#,
     )
     .unwrap();
-    assert_eq!(list.entries[0].horsepower.as_deref(), Some("1750"));
+    assert_eq!(
+        list.entries[0].model_facts.horsepower.as_deref(),
+        Some("1750")
+    );
 }
 
 #[test]
@@ -163,7 +168,10 @@ fn a_clone_still_gives_its_values_to_its_model() {
     )
     .unwrap();
     assert_eq!(list.entries.len(), 1);
-    assert_eq!(list.entries[0].horsepower.as_deref(), Some("1750"));
+    assert_eq!(
+        list.entries[0].model_facts.horsepower.as_deref(),
+        Some("1750")
+    );
 }
 
 #[test]
@@ -177,9 +185,9 @@ fn a_locomotive_with_no_model_keeps_its_type_and_length_but_has_no_other_model_v
     let first = &list.entries[0];
     assert_eq!(first.common.type_name, "Steam");
     assert_eq!(first.common.length, Some(60));
-    assert_eq!(first.horsepower, None);
-    assert_eq!(first.weight_tons, None);
-    assert!(!first.b_unit);
+    assert_eq!(first.model_facts.horsepower, None);
+    assert_eq!(first.model_facts.weight_tons, None);
+    assert_eq!(first.model_facts.b_unit, None);
     assert_eq!(list.entries[1].common.type_name, "Diesel");
     assert_eq!(list.entries[1].common.length, Some(56));
 }

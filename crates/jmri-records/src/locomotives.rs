@@ -35,18 +35,26 @@ pub struct Locomotive {
     pub train: TrainStatus,
     /// The model name, such as `GP7`, or empty if there is none.
     pub model: String,
-    /// The horsepower of the model, or `None` if the file does not give one.
-    pub horsepower: Option<String>,
-    /// How many tons a real locomotive of this model weighs, or `None` if the
-    /// file does not give a weight.
-    pub weight_tons: Option<String>,
-    /// Whether the model is a B unit, which has no cab.
-    pub b_unit: bool,
+    /// The facts that the file gives about the model.
+    pub model_facts: ModelFacts,
     /// The name of the consist the locomotive belongs to, or empty if there is
     /// none. A consist is a group of locomotives that run together.
     pub consist: String,
     /// Whether the locomotive leads its consist.
     pub leads_consist: bool,
+}
+
+/// Facts about a model of locomotive. If a fact is missing, its value is
+/// `None`. A file can have any text where a number belongs, and [`Locomotive`]
+/// keeps that text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ModelFacts<Number = String> {
+    /// The horsepower of the model.
+    pub horsepower: Option<Number>,
+    /// How many tons a real locomotive of this model weighs.
+    pub weight_tons: Option<Number>,
+    /// Whether the model is a B unit, which has no cab.
+    pub b_unit: Option<bool>,
 }
 
 /// Reads the locomotives from the contents of
@@ -73,9 +81,7 @@ pub fn read_locomotives(contents: &[u8]) -> Result<RollingStockList<Locomotive>,
 struct Model {
     type_name: String,
     length: Option<u32>,
-    horsepower: Option<String>,
-    weight_tons: Option<String>,
-    b_unit: bool,
+    facts: ModelFacts,
 }
 
 impl Model {
@@ -92,15 +98,15 @@ impl Model {
         }
 
         if let Some(horsepower) = engine.attribute("hp") {
-            self.horsepower = Some(horsepower.to_owned());
+            self.facts.horsepower = Some(horsepower.to_owned());
         }
 
         if let Some(weight_tons) = engine.attribute("weightTons") {
-            self.weight_tons = Some(weight_tons.to_owned());
+            self.facts.weight_tons = Some(weight_tons.to_owned());
         }
 
         if engine.has_attribute("bUnit") {
-            self.b_unit = is_true(engine, "bUnit");
+            self.facts.b_unit = Some(is_true(engine, "bUnit"));
         }
     }
 }
@@ -130,9 +136,7 @@ fn locomotive(
         common: RollingStock::from_elements(engine, current),
         train: TrainStatus::from_element(current),
         model: text_or_empty(engine, "model"),
-        horsepower: None,
-        weight_tons: None,
-        b_unit: false,
+        model_facts: ModelFacts::default(),
         consist: text_or_empty(engine, "consist"),
         leads_consist: is_true(engine, "leadConsist"),
     };
@@ -143,8 +147,6 @@ fn locomotive(
 
     locomotive.common.type_name.clone_from(&model.type_name);
     locomotive.common.length = model.length;
-    locomotive.horsepower.clone_from(&model.horsepower);
-    locomotive.weight_tons.clone_from(&model.weight_tons);
-    locomotive.b_unit = model.b_unit;
+    locomotive.model_facts.clone_from(&model.facts);
     locomotive
 }

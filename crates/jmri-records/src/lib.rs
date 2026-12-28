@@ -34,10 +34,11 @@ pub use cars_edit::{
 };
 pub use edit::{EditError, Edits, NewElement};
 pub use locations::{Location, Track, TrackType, read_locations};
-pub use locomotives::{Locomotive, read_locomotives};
+pub use locomotives::{Locomotive, ModelFacts, read_locomotives};
 pub use locomotives_edit::{LocomotiveEditError, LocomotiveFiles, NewLocomotive, add_locomotives};
 pub use profile::{
-    JmriFolders, PathSetting, PathSettingError, Prefix, ProfileError, ProfileFolders,
+    ComputerFolders, JmriFolders, PathSetting, PathSettingError, Prefix, ProfileError,
+    ProfileFolders,
 };
 pub use record_file::{RecordFileError, parse_xml};
 pub use rolling_stock::{Place, RollingStock, RollingStockList, TrainStatus};

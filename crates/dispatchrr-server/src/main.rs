@@ -79,7 +79,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     // TODO: Let a person approve a network share. See section 2 of
     // `docs/architecture/0006-reading-and-saving-a-layout.md`.
     let access = LayoutAccess::new(settings.layout_folder, vec![]);
-    // TODO: Add settings for the four values of `JmriStorage`.
+    // TODO: Add settings for the values of `JmriStorage`.
     // [JMRI](https://www.jmri.org) can save settings that apply to only one
     // computer. It can also save a path that starts with a prefix, such as
     // `home:`. If a layout uses either one, the server needs these values.

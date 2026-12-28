@@ -17,7 +17,7 @@ use crate::cars::CAR_FILE;
 use crate::cars_edit::name_lists::{NameList, add_names};
 use crate::cars_edit::{first_after, joined, value_of, with_ids};
 use crate::edit::{EditError, Edits, NewElement};
-use crate::locomotives::LOCOMOTIVE_FILE;
+use crate::locomotives::{LOCOMOTIVE_FILE, ModelFacts};
 use crate::record_file::{RecordFileError, children, flag};
 use crate::rolling_stock::RollingStock;
 
@@ -29,12 +29,8 @@ pub struct NewLocomotive<'a> {
     pub common: RollingStock,
     /// The model, such as `GP7`.
     pub model: &'a str,
-    /// The horsepower of the real locomotive.
-    pub horsepower: Option<u32>,
-    /// The weight of the real locomotive in tons.
-    pub weight_tons: Option<u32>,
-    /// Whether the locomotive is a B unit, which has no cab.
-    pub b_unit: Option<bool>,
+    /// The facts about the model.
+    pub model_facts: ModelFacts<u32>,
 }
 
 /// The new text of the two files that hold JMRI's locomotives and lists.
@@ -211,12 +207,13 @@ pub fn add_locomotives(
 
 /// The model values of one new locomotive, such as its weight.
 fn own_values(new: &NewLocomotive<'_>) -> ModelValues {
+    let facts = &new.model_facts;
     let values = [
         Some(new.common.type_name.clone()).filter(|name| !name.is_empty()),
         new.common.length.map(|length| length.to_string()),
-        new.weight_tons.map(|tons| tons.to_string()),
-        new.horsepower.map(|horsepower| horsepower.to_string()),
-        new.b_unit.map(|b_unit| b_unit.to_string()),
+        facts.weight_tons.map(|tons| tons.to_string()),
+        facts.horsepower.map(|horsepower| horsepower.to_string()),
+        facts.b_unit.map(|b_unit| b_unit.to_string()),
     ];
 
     MODEL_ATTRIBUTES
@@ -272,7 +269,9 @@ fn in_file_by_model<'a>(list: Node<'a, '_>) -> HashMap<&'a str, ModelValues> {
 
 /// If a locomotive has no model, JMRI ignores these settings.
 fn check_no_model(new: &NewLocomotive<'_>) -> Result<(), LocomotiveEditError> {
-    let dropped = new.horsepower.is_some() || new.weight_tons.is_some() || new.b_unit == Some(true);
+    let facts = &new.model_facts;
+    let dropped =
+        facts.horsepower.is_some() || facts.weight_tons.is_some() || facts.b_unit == Some(true);
 
     if dropped {
         let id = new.common.key();

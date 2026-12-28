@@ -3,8 +3,8 @@
 //! and "Locomotives in Operations" in `docs/reference/jmri-inventory-files.md`.
 
 use jmri_records::{
-    EditError, LocomotiveEditError, LocomotiveFiles, NewLocomotive, Place, RollingStock,
-    add_locomotives, read_locomotives,
+    EditError, LocomotiveEditError, LocomotiveFiles, ModelFacts, NewLocomotive, Place,
+    RollingStock, add_locomotives, read_locomotives,
 };
 
 const ENGINE_FILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -87,9 +87,11 @@ fn a_new_locomotive_is_written_as_jmri_writes_it() {
             out_of_service: true,
             ..bare("14", "GG1").common
         },
-        horsepower: Some(4620),
-        weight_tons: Some(238),
-        b_unit: Some(false),
+        model_facts: ModelFacts {
+            horsepower: Some(4620),
+            weight_tons: Some(238),
+            b_unit: Some(false),
+        },
         ..bare("14", "GG1")
     };
 
@@ -236,15 +238,24 @@ fn a_value_that_would_change_the_model_in_the_file_is_refused() {
             ..new.clone()
         },
         NewLocomotive {
-            horsepower: Some(1750),
+            model_facts: ModelFacts {
+                horsepower: Some(1750),
+                ..ModelFacts::default()
+            },
             ..new.clone()
         },
         NewLocomotive {
-            weight_tons: Some(121),
+            model_facts: ModelFacts {
+                weight_tons: Some(121),
+                ..ModelFacts::default()
+            },
             ..new.clone()
         },
         NewLocomotive {
-            b_unit: Some(true),
+            model_facts: ModelFacts {
+                b_unit: Some(true),
+                ..ModelFacts::default()
+            },
             ..new.clone()
         },
     ] {
@@ -255,7 +266,10 @@ fn a_value_that_would_change_the_model_in_the_file_is_refused() {
 #[test]
 fn a_value_for_a_model_that_has_an_empty_value_or_none_is_refused() {
     let stronger = NewLocomotive {
-        horsepower: Some(1500),
+        model_facts: ModelFacts {
+            horsepower: Some(1500),
+            ..ModelFacts::default()
+        },
         ..bare("14", "GP7")
     };
 
@@ -276,7 +290,10 @@ fn if_locomotives_of_a_model_disagree_only_the_last_value_is_accepted() {
         "    <engine id=\"PHW12-(Clone)0001\" roadName=\"PHW\" roadNumber=\"12-(Clone)0001\" model=\"GP7\" hp=\"1\" clone=\"true\" />\n  </engines>",
     );
     let with_horsepower = |horsepower| NewLocomotive {
-        horsepower: Some(horsepower),
+        model_facts: ModelFacts {
+            horsepower: Some(horsepower),
+            ..ModelFacts::default()
+        },
         ..bare("14", "GP7")
     };
 
@@ -316,11 +333,17 @@ fn a_value_that_one_new_locomotive_gives_reaches_the_others_of_its_model() {
 #[test]
 fn two_new_locomotives_that_disagree_about_their_model_are_refused() {
     let first = NewLocomotive {
-        horsepower: Some(1),
+        model_facts: ModelFacts {
+            horsepower: Some(1),
+            ..ModelFacts::default()
+        },
         ..bare("14", "GG1")
     };
     let second = NewLocomotive {
-        horsepower: Some(2),
+        model_facts: ModelFacts {
+            horsepower: Some(2),
+            ..ModelFacts::default()
+        },
         ..bare("15", "GG1")
     };
 
@@ -355,15 +378,24 @@ fn a_locomotive_with_no_model_is_written_as_jmri_writes_it() {
 #[test]
 fn a_locomotive_with_no_model_cannot_have_values_that_jmri_would_drop() {
     let horsepower = NewLocomotive {
-        horsepower: Some(0),
+        model_facts: ModelFacts {
+            horsepower: Some(0),
+            ..ModelFacts::default()
+        },
         ..bare("14", "")
     };
     let weight = NewLocomotive {
-        weight_tons: Some(100),
+        model_facts: ModelFacts {
+            weight_tons: Some(100),
+            ..ModelFacts::default()
+        },
         ..bare("14", "")
     };
     let b_unit = NewLocomotive {
-        b_unit: Some(true),
+        model_facts: ModelFacts {
+            b_unit: Some(true),
+            ..ModelFacts::default()
+        },
         ..bare("14", "")
     };
 
@@ -445,23 +477,35 @@ fn a_character_that_xml_does_not_allow_is_refused() {
 fn each_error_says_what_is_wrong() {
     let taken = added(&[bare("10", "GP7")]).unwrap_err();
     let no_model = added(&[NewLocomotive {
-        b_unit: Some(true),
+        model_facts: ModelFacts {
+            b_unit: Some(true),
+            ..ModelFacts::default()
+        },
         ..bare("14", "")
     }])
     .unwrap_err();
     let disagrees = added(&[
         NewLocomotive {
-            weight_tons: Some(1),
+            model_facts: ModelFacts {
+                weight_tons: Some(1),
+                ..ModelFacts::default()
+            },
             ..bare("14", "GG1")
         },
         NewLocomotive {
-            weight_tons: Some(2),
+            model_facts: ModelFacts {
+                weight_tons: Some(2),
+                ..ModelFacts::default()
+            },
             ..bare("15", "GG1")
         },
     ])
     .unwrap_err();
     let changes = added(&[NewLocomotive {
-        weight_tons: Some(1),
+        model_facts: ModelFacts {
+            weight_tons: Some(1),
+            ..ModelFacts::default()
+        },
         ..bare("14", "GP7")
     }])
     .unwrap_err();
