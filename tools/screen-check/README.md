@@ -497,7 +497,9 @@ the control needs a question or a job, and then add it to the list.
 The job is done if the page shows the text in `done`, or if something on the page
 matches the selector in `done`. If a job sets `no_list_until` to the ID of a
 control, the list of cars and locomotives loads only after the program taps that
-control.
+control. `also` and `answer` are for [the testers](#testers-who-try-the-jobs).
+`also` lists other controls that lead to the goal. `answer` lists the words that a
+right answer has.
 
 The suggested sizes assume that 1 px is about 0.16 mm on a phone. At that size,
 58 px is about 9 mm, and 88 px is about 14 mm. In
@@ -510,6 +512,67 @@ as their smallest target for tapping.
 recommends text of 18 points. If the thesis means the points of a style sheet, that
 is 24 px. The suggested contrast of 7 to 1 comes from the
 [strictest level of WCAG](https://www.w3.org/WAI/WCAG22/Understanding/contrast-enhanced.html).
+
+### Testers who try the jobs
+
+`grade.py` does each job by its shortest way. A person who sees Dispatch-R for
+the first time has to find the way. `try_jobs.py` gives the same jobs to testers
+who do not know the way. Each tester is an LLM agent. The testers are a trial.
+You do not need them to contribute to Dispatch-R.
+
+An LLM is not a person. In [a study of two phone
+apps](https://arxiv.org/html/2512.03568), the people found 10 places where
+somebody could fail. Without extra hints, the LLMs found only 3. If a tester
+cannot do a job, look at the screen. If every tester can do the job, people may
+still find it hard.
+
+Each tester gets a picture of a phone's screen. Most testers also get a list of
+the buttons and fields on the screen. A tester can tap, scroll, and type. Every
+third tap lands 24 px beside the point that the tester chose, because fingers
+miss too. After 20 actions, the phone switches off. With each action, the tester
+rates how confusing the screen is. The program counts the steps and the wrong
+turns itself. It does not ask the tester for them.
+
+First build the server, as for `grade.py`. Then install the packages and start a
+round:
+
+```sh
+pip install -r tools/screen-check/testers-requirements.txt
+python tools/screen-check/try_jobs.py start
+```
+
+A round has places for four testers for each job. The last of the four gets only
+pictures. In [Claude Code](https://claude.com/product/claude-code), start a new
+`phone-tester` agent for each place, and give it only the word "Start". Start
+only one tester, and wait for its reply before you start another tester. If
+several testers run at once, two of them can get the same phone. Choose the
+model when you start the agent, and use the same model in every round.
+Otherwise, you cannot compare the rounds. The agent file
+`.claude/agents/phone-tester.md` lists only the tools of the phone. It starts
+the phone with the command `python3`, so that command has to run the Python with
+the packages. Do not add a tool. An instruction alone does not stop an LLM from
+using the other tools that it has. If you use another LLM tool, let it start
+`python tools/screen-check/try_jobs.py phone` as a server for the [Model Context
+Protocol](https://modelcontextprotocol.io/), and take every other tool away from
+the tester.
+
+Then print what happened:
+
+```sh
+python tools/screen-check/try_jobs.py report
+```
+
+The report shows how many testers finished each job. It also shows their steps,
+their wrong turns, and the most confusing screen. If a tester taps a control
+that is not in the `steps` or in `also`, the tap is a wrong turn. A tap on an
+empty place counts too. The folder `target/try-jobs` has a file with every
+action of each tester. Git does not track that folder, and `cargo clean` deletes
+it. Copy each round that you want to keep.
+
+[Playwright MCP](https://github.com/microsoft/playwright-mcp) also lets an LLM
+use a web page. We wrote `try_jobs.py` because Playwright MCP offers the tester
+far more than a phone does. For example, the tester could run a script on the
+page. It also does not make taps miss, and it does not count wrong turns.
 
 ## The page contract
 

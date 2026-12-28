@@ -1,4 +1,4 @@
-"""Opens the web page on a pretend phone and taps through the steps of a job. grade.py uses this file."""
+"""Opens the web page on a pretend phone and taps through the steps of a job. grade.py and try_jobs.py use this file."""
 
 from contextlib import contextmanager
 
