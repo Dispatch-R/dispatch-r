@@ -431,5 +431,12 @@ Changes from outside are welcome. Please open an issue before you write
 anything large, then send your change as a pull request on the project's
 repository.
 
+When you open a pull request, a workflow writes a short text. The text gives a
+risk level and lists what the change edits. If your branch is in the project's
+repository, the text goes at the top of the description. If your branch is in a
+fork, the text is on the summary page of the workflow's run. If you like, start
+the description with a section named "Look here". In it, name the one to three
+places that most need a person's eyes, and say what to look for in each place.
+
 Anything you do contribute is licensed `MIT OR Apache-2.0`, like the rest of
 the project.
