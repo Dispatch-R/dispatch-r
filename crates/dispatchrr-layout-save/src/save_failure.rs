@@ -49,14 +49,16 @@ pub enum FailureReason<E> {
     /// from the extras. If the old file stayed, it could bring the removed file
     /// back at the next start.
     OlderFileNotDeleted(PathBuf, E),
-    /// The file with this name could not be put in place or removed.
+    /// The file with this name could not be put in place or removed. If a
+    /// folder could not be flushed after a clean-up, this is the folder. An
+    /// empty path is the layout's folder.
     NotInPlace(PathBuf, Outcome<E>),
 }
 
 impl<E> FailureReason<E> {
-    /// Returns true if another program changed a file. The caller then ends the
-    /// save. If the result is false, the caller keeps the list and tries again
-    /// later.
+    /// Returns true if another program changed a file. A caller of
+    /// [`write_list`](crate::write_list) then ends the save. If the result is
+    /// false, the caller keeps the list and tries again later.
     pub fn is_change_by_another_program(&self) -> bool {
         match self {
             Self::Check(failure) => !failure.changed.is_empty(),

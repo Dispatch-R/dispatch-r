@@ -1,9 +1,7 @@
 //! Goes through the list of files of one save. If an earlier try stopped
 //! partway, the next try starts at the first file again and finishes the work.
-//!
-//! TODO: Clean up after a save that failed. An earlier try can have moved a
-//! later file of the list aside. Give that file its real name back, because the
-//! home program cannot find it. If the save ends, also remove the new files.
+
+mod clean_up;
 
 use std::path::{Component, Path, PathBuf};
 
@@ -35,6 +33,7 @@ pub fn write_list<S: FileSteps>(
         spare_id,
         writer: Writer::new(steps, list.id),
         incomplete: Vec::new(),
+        not_cleaned_up: Vec::new(),
     };
     let result = save.run();
 
@@ -42,6 +41,7 @@ pub fn write_list<S: FileSteps>(
         result,
         left_behind: save.writer.left_behind,
         incomplete: save.incomplete,
+        not_cleaned_up: save.not_cleaned_up,
     }
 }
 
@@ -69,6 +69,7 @@ struct ListSave<'a, S: FileSteps> {
     spare_id: PermanentId,
     writer: Writer<'a, S>,
     incomplete: Vec<PathBuf>,
+    not_cleaned_up: Vec<FailureReason<S::Error>>,
 }
 
 impl<S: FileSteps> ListSave<'_, S> {
@@ -78,9 +79,15 @@ impl<S: FileSteps> ListSave<'_, S> {
         let files: Vec<_> = files
             .map(|(position, file)| FileToSave::new(list, position, file))
             .collect();
+        let mut rest = files.as_slice();
 
-        for file in &files {
-            self.write(file)?;
+        while let [file, later @ ..] = rest {
+            if let Err(reason) = self.write(file) {
+                self.clean_up(rest, reason.is_change_by_another_program());
+                return Err(reason);
+            }
+
+            rest = later;
         }
 
         // Another program may have changed a file that this save already wrote.
@@ -91,7 +98,16 @@ impl<S: FileSteps> ListSave<'_, S> {
 
     fn write(&mut self, file: &FileToSave<'_>) -> Result<(), FailureReason<S::Error>> {
         let change = &file.change;
-        let found = self.look(change)?;
+        // Right after a swap, a share can report that no file has the temporary
+        // name of the old file.
+        //
+        // If the file has neither the old nor the new contents,
+        // `FileChange::make` stops the save. If a file was moved aside, `make`
+        // first puts it back under its real name.
+        let found = self.look_until(change, |found| {
+            let is_in_place = found.name == change.new && !change.has_only_new_file(found);
+            is_in_place || change.needs_new_file(found)
+        })?;
 
         if change.has_only_new_file(&found) {
             return self
@@ -120,9 +136,14 @@ impl<S: FileSteps> ListSave<'_, S> {
         self.writer.put_in_place(change, KEEPS_OLD_FILE)
     }
 
-    /// Reads the file and its temporary files. If another program is saving the
-    /// file, the function waits a few seconds for the program to finish.
-    fn look(&self, change: &FileChange) -> Result<Found, FailureReason<S::Error>> {
+    /// Reads the file and its temporary files until `is_settled` returns true
+    /// or a few seconds have passed. Another program may be saving the file. A
+    /// share can also report for a moment that a file is missing.
+    fn look_until(
+        &self,
+        change: &FileChange,
+        is_settled: impl Fn(&Found) -> bool,
+    ) -> Result<Found, FailureReason<S::Error>> {
         let steps = self.writer.steps;
         let find = || {
             change
@@ -131,20 +152,13 @@ impl<S: FileSteps> ListSave<'_, S> {
         };
         let look = || {
             let found = find()?;
-            // Right after a swap, a share can report that no file has the old
-            // file's temporary name.
-            let is_in_place = found.name == change.new && !change.has_only_new_file(&found);
 
-            if is_in_place || change.needs_new_file(&found) {
+            if is_settled(&found) {
                 Ok(found)
             } else {
                 Err(FailureReason::Check(changed(&change.name)))
             }
         };
-
-        // If the file has neither the old nor the new contents,
-        // `FileChange::make` stops the save. If a file was moved aside, `make`
-        // first puts it back under its real name.
         keep_trying(steps, look).or_else(|_| find())
     }
 
@@ -200,14 +214,18 @@ impl<S: FileSteps> ListSave<'_, S> {
                 }
             }
         };
-        let is_written = keep_trying(steps, look)
-            .map_err(|error| FailureReason::NotWritten(change.new_file.clone(), error))?;
+        let is_written = keep_trying(steps, look);
 
         if is_incomplete {
-            self.incomplete.push(spare_name);
+            // A share can report an error for a rename that it has carried out.
+            let found = keep_trying(steps, || steps.read(&change.new_file));
+            let has_moved = matches!(found, Ok(None));
+            let first_name = change.new_file.clone();
+            self.incomplete
+                .push(if has_moved { spare_name } else { first_name });
         }
 
-        if is_written {
+        if is_written.map_err(|error| FailureReason::NotWritten(change.new_file.clone(), error))? {
             return Ok(());
         }
 

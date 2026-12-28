@@ -204,8 +204,7 @@ impl FileChange {
     /// Returns true if the new file does not have the real name yet. The old
     /// file has the real name, or it was moved aside.
     pub(crate) fn needs_new_file(&self, found: &Found) -> bool {
-        found.name == self.old
-            || found.name.is_none() && found.kept_file.is_some() && found.kept_file == self.old
+        found.name == self.old || found.name.is_none() && found.kept_file == self.old
     }
 
     /// Returns true if the old file is gone and only a part of the new file may

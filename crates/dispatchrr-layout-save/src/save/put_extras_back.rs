@@ -156,7 +156,10 @@ fn choose_old_file(files: &[TemporaryName]) -> Option<&TemporaryName> {
 
 /// Puts the old file back with the same step that a save uses to create a file.
 /// In that step, the old file is used where a save would use its new file.
-fn give_name_back<S: FileSteps>(steps: &S, old_file: &TemporaryName) -> PutBackResult<S::Error> {
+pub(super) fn give_name_back<S: FileSteps>(
+    steps: &S,
+    old_file: &TemporaryName,
+) -> PutBackResult<S::Error> {
     let path = &old_file.path;
     let read = || match steps.read(path) {
         Ok(contents) => contents.ok_or_else(|| changed(path)),

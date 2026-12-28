@@ -140,23 +140,44 @@ fn look_for_a_while<S: FileSteps, E>(
 }
 
 /// Looks several times for temporary files and lists every file that turns up.
-/// The list is sorted by path.
+/// The list is sorted by path. If a folder cannot be listed, the files in the
+/// other folders are still found, and the second value names that folder.
+fn look_for_temporary_files<S: FileSteps>(
+    steps: &S,
+    folders: &BTreeSet<PathBuf>,
+) -> (Vec<TemporaryName>, Result<(), FailureReason<S::Error>>) {
+    let mut paths = BTreeSet::new();
+    let look = || {
+        let mut unreadable = Vec::new();
+
+        for folder in folders {
+            match steps.list(folder) {
+                Ok(inside) => paths.extend(inside.unwrap_or_default()),
+                Err(error) => unreadable.push((folder.clone(), error)),
+            }
+        }
+
+        if unreadable.is_empty() {
+            return Ok(false);
+        }
+
+        Err(FailureReason::Check(CheckFailure {
+            changed: Vec::new(),
+            unreadable,
+        }))
+    };
+    let result = look_for_a_while(steps, look).map(|_| ());
+    let files = paths.iter().filter_map(|path| TemporaryName::parse(path));
+    (files.collect(), result)
+}
+
+/// Returns an error if one of the folders cannot be listed.
 fn list_temporary_files<S: FileSteps>(
     steps: &S,
     folders: &BTreeSet<PathBuf>,
 ) -> Result<Vec<TemporaryName>, FailureReason<S::Error>> {
-    let mut paths = BTreeSet::new();
-    let look = || {
-        for folder in folders {
-            let inside = steps.list(folder).map_err(|e| unreadable(folder, e))?;
-            paths.extend(inside.unwrap_or_default());
-        }
-
-        Ok(false)
-    };
-    look_for_a_while(steps, look).map_err(FailureReason::Check)?;
-    let files = paths.iter().filter_map(|path| TemporaryName::parse(path));
-    Ok(files.collect())
+    let (files, result) = look_for_temporary_files(steps, folders);
+    result.map(|()| files)
 }
 
 fn changed<E>(path: &Path) -> CheckFailure<E> {
