@@ -1319,14 +1319,17 @@ dependencies = [
  "petgraph",
  "railroad-names",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "dispatchrr-equipment-server"
 version = "0.0.1"
 dependencies = [
+ "dispatchrr-core",
  "dispatchrr-equipment",
  "serde",
+ "serde_json",
  "toml",
 ]
 

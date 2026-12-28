@@ -215,6 +215,15 @@ impl LayoutSettings {
             .find_map(|place| self.places.get(&place.key)?.role)
     }
 
+    /// Finds out whether any setting on the layout reads a code from the item
+    /// other than `code`.
+    pub fn finds_other_code(&self, item: &ItemEntry<'_>, code: &str) -> bool {
+        self.settings_in_use()
+            .iter()
+            .filter_map(|&form| self.read_moved_code(item, form)?.1)
+            .any(|found| found != code)
+    }
+
     // Looks for a code that the item got at another place. Skips road numbers,
     // such as the `2650` in `ATSF-2650`.
     pub(crate) fn read_moved_code(
@@ -227,9 +236,9 @@ impl LayoutSettings {
         (code.is_some() && !is_road_number).then_some((road_number, code))
     }
 
-    // Splits the road number into its parts. The label code comes from the road
-    // number or the comment, depending on `label_codes`.
-    fn read_code(
+    /// Splits the road number into its parts. The label code comes from the
+    /// road number or the comment, depending on `label_codes`.
+    pub fn read_code(
         &self,
         item: &ItemEntry<'_>,
         label_codes: LabelCodes,
