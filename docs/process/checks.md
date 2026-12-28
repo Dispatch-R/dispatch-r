@@ -57,15 +57,16 @@ command saves no record.
 
 A later run can skip the slowest tests. They are the tests of our programs, most
 tests of our scripts, and the check for [Python](https://www.python.org/) lines
-with no test. In `.pre-commit-config.yaml`, they have the alias `program-tests`.
-The command skips them if only comments and documents changed since the last run
-in which every check passed. `scripts/compare-without-comments.py` finds out
-whether anything else changed. If that script cannot find out, every check runs.
-The checks that read comments always run. They include
-[Clippy](https://github.com/rust-lang/rust-clippy), the tests of the examples in
-the doc comments, and the build of the documentation. You can ask for a review
-after a run that skipped the slowest tests. Before you push, run every check on
-the files that you are going to push:
+with no test. The run can also skip the mutation tests of our Rust code. All
+these tests have the alias `program-tests` or `mutation-tests` in
+`.pre-commit-config.yaml`. The command skips them if only comments and documents
+changed since the last run in which every check passed.
+`scripts/compare-without-comments.py` finds out whether anything else changed.
+If that script cannot find out, every check runs. The checks that read comments
+always run. They include [Clippy](https://github.com/rust-lang/rust-clippy), the
+tests of the examples in the doc comments, and the build of the documentation.
+You can ask for a review after a run that skipped the slowest tests. Before you
+push, run every check on the files that you are going to push:
 
 ```sh
 sh scripts/run-checks.sh --full
@@ -87,7 +88,7 @@ The command leaves out these checks of a pull request:
 - the check that [JMRI](https://www.jmri.org/) can open a layout that
   Dispatch-R saved
 - the check for text copied from JMRI
-- the mutation tests, the speed tests, and the builds with older versions of
+- the speed tests, and the builds with older versions of
   [Rust](https://www.rust-lang.org/)
 
 The command also measures the size of your branch, starting from the main
@@ -96,9 +97,9 @@ branch. If the owner approved a large change, run the command with
 
 If your branch starts from the branch of another pull request, add `--base` and
 the name of that branch to the command. The command then measures only the lines
-that you changed on top of that branch. It also looks for Python lines with no
-test only among those lines. The other branch has to be on `origin`. Fetch the
-branch, and then run the command:
+that you changed on top of that branch. It also looks for Python and Rust lines
+with no test only among those lines. The other branch has to be on `origin`.
+Fetch the branch, and then run the command:
 
 ```sh
 git fetch origin BRANCH
@@ -537,8 +538,18 @@ on its own from the repository root:
   shown as ignored. See
   [other-layouts/README.md](../../other-layouts/README.md) for how to download them.
   The nightly run downloads them all, and fails if one is missing.
-- On a pull request: `git diff origin/main... > changes.diff` then
-  `cargo mutants --in-diff changes.diff` mutates only the changed code.
+- The newest main branch: `python3 scripts/check-with-main.py compile` joins
+  your change with the newest main branch in a separate folder. Your own files
+  stay as they are. If git finds a conflict, the command fails. If your change
+  and main both have new code, the command compiles the two together. If an LLM
+  agent pushes, a hook does the same for the pushed commit.
+- Rust lines with no test: `python3 scripts/check-with-main.py mutants` runs
+  [cargo-mutants](https://mutants.rs/) on the lines that you changed. The tool
+  breaks one of those lines at a time. If every test still passes after one of
+  those edits, the command fails. If an LLM agent pushes Rust code that has not
+  passed these tests, a hook refuses the push. The tests can take more than ten
+  minutes, because the tool runs the tests of the changed crate again for each
+  edit.
 - Python lines with no test:
   `pre-commit run check-untested-lines --all-files --hook-stage manual` breaks
   the changed lines of a Python script one by one. After each edit, it runs the

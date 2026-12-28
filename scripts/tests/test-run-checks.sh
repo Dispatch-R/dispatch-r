@@ -29,6 +29,7 @@ repos:
       - {id: printer, alias: comments-only, name: comments-only, language: unsupported, entry: echo all the comments, verbose: true, stages: [manual]}
       - {id: compiler, alias: slow, name: compiler, language: unsupported, entry: test ! -e broken.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: engine, alias: program-tests, name: engine, language: unsupported, entry: test ! -e stalled.txt, pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: turntable, alias: mutation-tests, name: turntable, language: unsupported, entry: test ! -e stuck.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: message, name: message, language: unsupported, entry: grep -q Add, stages: [commit-msg]}
       - {id: caboose, name: caboose, language: unsupported, entry: grep -q roster, stages: [commit-msg]}
       - {id: edit, name: edit, language: unsupported, entry: grep -q loading cars.txt, pass_filenames: false, stages: [commit-msg]}
@@ -156,6 +157,8 @@ expect 2 'You are on the branch' "the branch that the person works on" --base "$
 git update-ref refs/remotes/origin/upper "$(git -c user.name=test -c user.email=test@example.invalid commit-tree -p HEAD -m "The third pull request" "HEAD^{tree}")"
 expect 2 'has all your commits and more' "a branch that builds on this one" --base upper
 expect 2 'left the branch ""' "no branch after the option" --base
+expect 2 'does not use "--full"' "an option after the message file" good.txt --full
+expect 2 'does not have the option "--fast"' "an option that does not exist" --fast
 
 # The next lines run the real hook check-branch-size.
 cp "$root/scripts/check-change-size.py" scripts
@@ -181,6 +184,9 @@ touch broken.txt stalled.txt
 expect 1 '^  engine$' "a slow check and a slow test fail"
 expect 1 '^  compiler$' "a slow check and a slow test fail"
 rm broken.txt stalled.txt
+touch stuck.txt
+expect 1 '^  turntable$' "a mutation test fails"
+rm stuck.txt
 
 # `ran_short` fails the test if the last run included the slowest tests.
 # `ran_in_full` fails the test if the last run skipped them. Both functions also
@@ -188,11 +194,13 @@ rm broken.txt stalled.txt
 short_result() { echo ".git/review-records/passed-without-slow-tests/$(git write-tree)"; }
 ran_short() {
     ! did_run engine || fail "$1: the slow tests ran"
+    ! did_run turntable || fail "$1: the mutation tests ran"
     [ -f "$(short_result)" ] || fail "$1: the script did not save the result of the short run"
     not_saved "$1"
 }
 ran_in_full() {
     did_run engine || fail "$1: the slow tests did not run"
+    did_run turntable || fail "$1: the mutation tests did not run"
     [ ! -e "$(short_result)" ] || fail "$1: the script saved the result of a short run"
     saved "$1"
 }

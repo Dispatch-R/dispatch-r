@@ -347,6 +347,7 @@ repos:
       - {id: files, name: files, language: unsupported, entry: "true", pass_filenames: false, always_run: true, stages: [manual]}
       - {id: compiler, alias: slow, name: compiler, language: unsupported, entry: "true", pass_filenames: false, always_run: true, stages: [manual]}
       - {id: engine, alias: program-tests, name: engine, language: unsupported, entry: "true", pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: turntable, alias: mutation-tests, name: turntable, language: unsupported, entry: "true", pass_filenames: false, always_run: true, stages: [manual]}
       - {id: summary, name: summary, language: unsupported, entry: grep -q Add, stages: [commit-msg]}
 END
 git add .
