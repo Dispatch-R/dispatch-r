@@ -1,0 +1,31 @@
+{
+  "about": "Jobs that a person does with Dispatch-R. `job` says what the person wants. grade.py does each job by its shortest way and counts the steps. `railroad` is a made-up railroad in crates/jmri-records/tests/layouts.",
+  "railroad": "mega.jmri",
+  "jobs": [
+    {
+      "id": "find-locomotive",
+      "job": "Find out where locomotive BVN 5145 is.",
+      "steps": [{"tap": "card-shop"}, {"type": "5145", "in": "find"}],
+      "done": {"selector": "tr:has-text('BVN 5145') [data-value=place]:has-text('Yard 1')"}
+    },
+    {
+      "id": "no-such-locomotive",
+      "job": "Find out that the railroad has no locomotive BVN 31875.",
+      "steps": [{"tap": "card-shop"}, {"type": "31875", "in": "find"}],
+      "done": {"shows": "Nothing matches"}
+    },
+    {
+      "id": "high-contrast",
+      "job": "Make the screen use the strongest contrast that it has.",
+      "steps": [{"tap": "your-settings"}, {"tap": "theme-contrast"}],
+      "done": {"selector": "html[data-contrast=more]"}
+    },
+    {
+      "id": "list-does-not-load",
+      "job": "Find out where locomotive BVN 5145 is, although the list does not load the first time.",
+      "no_list_until": "try-again",
+      "steps": [{"tap": "card-shop"}, {"tap": "try-again"}, {"type": "5145", "in": "find"}],
+      "done": {"selector": "tr:has-text('BVN 5145') [data-value=place]:has-text('Yard 1')"}
+    }
+  ]
+}

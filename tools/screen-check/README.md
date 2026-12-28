@@ -413,6 +413,104 @@ control needs a visible border, a fill, a raised shadow, or an underline, and
 must not look like plain text on its surface. The check accepts
 radio buttons, checkboxes, and sliders that have the browser's built-in look.
 
+## A grade for the whole program
+
+The screen check asks whether each screen follows the rules. `grade.py` asks how
+good Dispatch-R is for the people who use it. For example, it counts the steps
+that it takes to find a locomotive.
+[Lighthouse](#lighthouse) also gives a page a score, but that score leaves out the
+jobs that a model railroader wants to do.
+[Lighthouse's user flows](https://github.com/GoogleChrome/lighthouse/blob/main/docs/user-flows.md)
+can follow a job from page to page. They report the speed and the quality of each
+page, but they do not count the steps or report the size of each button. We wrote
+`grade.py` to measure those things. It uses
+[Playwright](https://playwright.dev/), as the screen check does.
+
+First install the tools, as [Running the tool](#running-the-tool) describes. Then
+build the server and the web page, as the
+[install guide](../../docs/install.md#build-the-program) describes. Then run this
+from the repository root. It takes a few minutes:
+
+```sh
+python tools/screen-check/grade.py
+python tools/screen-check/grade.py --save this-week.json --before last-week.json
+```
+
+`--save` writes the values to a file. If you give that file to a later run with
+`--before`, each value that changed is marked "better" or "worse".
+
+The program starts its own copy of the server with a made-up railroad from
+`crates/jmri-records/tests/layouts`. The server is not connected to a command
+station. The program then opens the web page in
+[Chromium](https://www.chromium.org/), at the size of a phone (390 by 844 px). If a
+question uses the checks of the screen check, the program also tries the
+narrowest phone that Dispatch-R supports (320 px), and all three themes.
+
+Each question gets one of these results:
+
+- **meets the goal** or **misses the goal**: the project has a rule for this value.
+  The program compared the value with that rule.
+- **measured only**: the project has no rule for this value.
+- **COULD NOT MEASURE**: something on the page is broken. For example, a screen
+  did not open. The line gives the reason. Repair that first.
+- **not built**: the question is about a part of Dispatch-R that does not exist
+  yet.
+- **NOT MEASURED YET**: the part exists now, but nobody has written a measure for
+  it. Add the measure.
+
+The grade is a report for a person to read. If an answer misses its goal, the
+program still exits with status 0. If the program cannot run, it exits with status 2. The automatic
+checks do not run it.
+
+### The questions and the jobs
+
+`rubric.json` holds the questions. To add one, write an entry with these fields:
+
+- `id`: a short name. `--before` uses it to find the older value, so do not
+  change it later.
+- `group` and `question`: the heading and the text that the program prints.
+- `measure`: the name of a function in `screencheck/measures.py`. If you write a
+  new function, add it to `MEASURES` in the same file. For the number of steps in a
+  job, write `steps:` and the job's `id`.
+- `checks`: use this field instead of `measure` to count the problems that some
+  of [the checks](#the-checks) find. `axe:` and the name of a rule stand for one
+  rule of axe-core.
+- `unit`: the word to print after the value.
+- `at_least` or `at_most`: the goal. Give a goal only if the project has adopted
+  it as a rule. If every job has to pass, write `"all"` as the goal.
+- `better`: if there is no goal, write `higher` or `lower`. The program needs it
+  to tell "better" from "worse".
+- `suggested`: a value that research about older people suggests. The program
+  prints this value and never counts it as a goal.
+- `on_page`: a [CSS](https://developer.mozilla.org/en-US/docs/Web/CSS) selector. If
+  no screen has a match, the answer is "not built".
+- `waits_for`: some words from one row of the [roadmap](../../docs/ROADMAP.md). If
+  the status in that row is "later" or "next", the answer is "not built".
+
+`screens` lists the screens to measure. The program opens a screen by doing its
+`steps`, such as a tap on a control.
+`known_controls` lists the controls that somebody has already thought about. If a
+screen has a control that is not in the list, the program names it. Decide whether
+the control needs a question or a job, and then add it to the list.
+
+`jobs.json` holds the jobs. The `steps` of a job are the shortest way to do the job.
+The job is done if the page shows the text in `done`, or if something on the page
+matches the selector in `done`. If a job sets `no_list_until` to the ID of a
+control, the list of cars and locomotives loads only after the program taps that
+control.
+
+The suggested sizes assume that 1 px is about 0.16 mm on a phone. At that size,
+58 px is about 9 mm, and 88 px is about 14 mm. In
+[a study of 40 people aged 65 to 95](https://mural.maynoothuniversity.ie/id/eprint/6045/1/PS-Target-Spacing.pdf),
+taps were less accurate on buttons smaller than 14 mm. We chose the limit of 9 mm
+for a small tap. This limit is close to the 9.2 mm that the authors of
+[another study](https://faculty.washington.edu/wobbrock/pubs/chi-13.04.pdf) chose
+as their smallest target for tapping.
+[A thesis about tablets for older people](https://etheses.whiterose.ac.uk/id/eprint/26362/)
+recommends text of 18 points. If the thesis means the points of a style sheet, that
+is 24 px. The suggested contrast of 7 to 1 comes from the
+[strictest level of WCAG](https://www.w3.org/WAI/WCAG22/Understanding/contrast-enhanced.html).
+
 ## The page contract
 
 A page works with the tool if it follows these rules. Each rule asks for a plain HTML

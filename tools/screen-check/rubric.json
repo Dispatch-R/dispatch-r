@@ -1,0 +1,345 @@
+{
+  "about": "Questions that show how good Dispatch-R is for the people who use it. README.md explains the fields. A goal is a rule that the project has adopted. A suggestion comes from research, and the project has not adopted it.",
+  "known_controls": [
+    "skip",
+    "your-settings",
+    "home",
+    "job-shop",
+    "card-shop",
+    "find",
+    "still-to-label",
+    "next-page",
+    "previous-page",
+    "try-again",
+    "go-home",
+    "theme-auto",
+    "theme-light",
+    "theme-dark",
+    "theme-contrast"
+  ],
+  "screens": [
+    {
+      "name": "Home",
+      "steps": []
+    },
+    {
+      "name": "Settings",
+      "steps": [
+        {"tap": "your-settings"}
+      ]
+    },
+    {
+      "name": "Shop",
+      "steps": [
+        {"tap": "card-shop"}
+      ]
+    },
+    {
+      "name": "A search",
+      "steps": [
+        {"tap": "card-shop"},
+        {"type": "5145", "in": "find"}
+      ]
+    },
+    {
+      "name": "Nothing found",
+      "steps": [
+        {"tap": "card-shop"},
+        {"type": "31875", "in": "find"}
+      ]
+    },
+    {
+      "name": "No list",
+      "no_list_until": "try-again",
+      "steps": [
+        {"tap": "card-shop"}
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "smallest-button",
+      "group": "Seeing and tapping",
+      "question": "How small is the smallest button?",
+      "measure": "smallest_button",
+      "unit": "px",
+      "at_least": 44,
+      "suggested": 88
+    },
+    {
+      "id": "smallest-gap",
+      "group": "Seeing and tapping",
+      "question": "How many pairs of buttons are too close together?",
+      "checks": [
+        "tap-spacing"
+      ],
+      "unit": "pairs",
+      "at_most": 0
+    },
+    {
+      "id": "smallest-text",
+      "group": "Seeing and tapping",
+      "question": "How small is the smallest text?",
+      "measure": "smallest_text",
+      "unit": "px",
+      "at_least": 14
+    },
+    {
+      "id": "usual-text",
+      "group": "Seeing and tapping",
+      "question": "How big is most of the text?",
+      "measure": "usual_text",
+      "unit": "px",
+      "better": "higher",
+      "suggested": 24
+    },
+    {
+      "id": "faint-text",
+      "group": "Seeing and tapping",
+      "question": "How many pieces of text are too faint?",
+      "checks": [
+        "axe:color-contrast",
+        "axe:color-contrast-enhanced",
+        "pixel-contrast"
+      ],
+      "unit": "pieces",
+      "at_most": 0
+    },
+    {
+      "id": "lowest-contrast",
+      "group": "Seeing and tapping",
+      "question": "How strong is the weakest contrast of text on a plain background, in every theme?",
+      "measure": "lowest_contrast",
+      "unit": "to 1",
+      "better": "higher",
+      "suggested": 7
+    },
+    {
+      "id": "color-alone",
+      "group": "Seeing and tapping",
+      "question": "How many things can a color-blind person not tell apart?",
+      "checks": [
+        "color-blind"
+      ],
+      "on_page": "[data-state]",
+      "unit": "things",
+      "at_most": 0
+    },
+    {
+      "id": "buttons-without-words",
+      "group": "Seeing and tapping",
+      "question": "How many buttons have no words?",
+      "checks": [
+        "icon-only"
+      ],
+      "unit": "buttons",
+      "at_most": 0
+    },
+    {
+      "id": "cut-off",
+      "group": "Seeing and tapping",
+      "question": "How many things are cut off, overlap, or need sideways scrolling on a phone?",
+      "checks": [
+        "clipped",
+        "edge",
+        "sideways",
+        "overlap"
+      ],
+      "unit": "things",
+      "at_most": 0
+    },
+    {
+      "id": "larger-text",
+      "group": "Seeing and tapping",
+      "question": "Can a person make the text larger?",
+      "on_page": "[data-setting^='dr-text=']"
+    },
+    {
+      "id": "jobs-by-taps",
+      "group": "Finding your way",
+      "question": "How many of the set jobs can be done with single taps and typing alone?",
+      "measure": "jobs_by_taps",
+      "unit": "jobs",
+      "at_least": "all"
+    },
+    {
+      "id": "steps-to-find",
+      "group": "Finding your way",
+      "question": "How many steps does it take to find a locomotive?",
+      "measure": "steps:find-locomotive",
+      "unit": "steps",
+      "better": "lower"
+    },
+    {
+      "id": "steps-to-contrast",
+      "group": "Finding your way",
+      "question": "How many steps does it take to get stronger contrast?",
+      "measure": "steps:high-contrast",
+      "unit": "steps",
+      "better": "lower"
+    },
+    {
+      "id": "small-taps",
+      "group": "Finding your way",
+      "question": "How many taps in the set jobs are on buttons under 58 px (9 mm)?",
+      "measure": "small_taps",
+      "unit": "taps",
+      "better": "lower",
+      "suggested": 0
+    },
+    {
+      "id": "most-words",
+      "group": "Finding your way",
+      "question": "How many words does the fullest screen show before scrolling?",
+      "measure": "most_words",
+      "unit": "words",
+      "better": "lower"
+    },
+    {
+      "id": "help",
+      "group": "Finding your way",
+      "question": "Is Help in the same place on every screen?",
+      "on_page": "[data-control=help]"
+    },
+    {
+      "id": "no-list",
+      "group": "When something goes wrong",
+      "question": "If the list does not load, does the screen offer a way to try again?",
+      "measure": "offers_try_again",
+      "unit": "",
+      "at_least": true
+    },
+    {
+      "id": "double-tap",
+      "group": "When something goes wrong",
+      "question": "Is a second tap by accident ignored?",
+      "on_page": "[data-submits]"
+    },
+    {
+      "id": "kept-after-restart",
+      "group": "When something goes wrong",
+      "question": "Is every change still there after a restart?",
+      "waits_for": "Inventory you can change: recording and moving"
+    },
+    {
+      "id": "move-to-another-computer",
+      "group": "When something goes wrong",
+      "question": "Can a person get everything back on another computer?",
+      "waits_for": "A copy of everything to keep elsewhere"
+    },
+    {
+      "id": "back-after-update",
+      "group": "When something goes wrong",
+      "question": "Can a person go back after an update?",
+      "waits_for": "Automatic updates"
+    },
+    {
+      "id": "connection-failure",
+      "group": "When something goes wrong",
+      "question": "Does a failed connection say which step failed and what to try?",
+      "waits_for": "LocoNet as the first hardware connection"
+    },
+    {
+      "id": "decoder-failure",
+      "group": "When something goes wrong",
+      "question": "Does a failed decoder read say what to check?",
+      "waits_for": "Reading and writing decoders"
+    },
+    {
+      "id": "train-build-failure",
+      "group": "When something goes wrong",
+      "question": "Does a train that cannot be built say why?",
+      "waits_for": "Industries, routes, trains, car forwarding"
+    },
+    {
+      "id": "commands-to-start",
+      "group": "Getting started",
+      "question": "How many commands does a person type to install and start it?",
+      "measure": "commands_to_start",
+      "unit": "commands",
+      "at_most": 0,
+      "waits_for": "Opening Dispatch-R from an icon"
+    },
+    {
+      "id": "other-software",
+      "group": "Getting started",
+      "question": "How many other programs does a person install first?",
+      "measure": "other_software",
+      "unit": "programs",
+      "at_most": 0,
+      "waits_for": "The Windows installer"
+    },
+    {
+      "id": "port-names",
+      "group": "Getting started",
+      "question": "Can a person connect a command station without knowing a port name?",
+      "waits_for": "LocoNet as the first hardware connection"
+    },
+    {
+      "id": "first-train",
+      "group": "Getting started",
+      "question": "How many steps are there from the first start to a moving train?",
+      "waits_for": "Roster, throttle, and phone throttle"
+    },
+    {
+      "id": "guest-phone",
+      "group": "Getting started",
+      "question": "How many steps does a guest's phone need to drive a train?",
+      "waits_for": "Guests driving from their own phones"
+    },
+    {
+      "id": "silent-phone",
+      "group": "Trains do what a person expects",
+      "question": "If a phone goes silent, do only that person's trains stop, after 10 seconds?",
+      "waits_for": "Roster, throttle, and phone throttle"
+    },
+    {
+      "id": "locked-phone",
+      "group": "Trains do what a person expects",
+      "question": "If a phone locks or gets a call, does its train keep running?",
+      "waits_for": "Roster, throttle, and phone throttle"
+    },
+    {
+      "id": "also-on-handheld",
+      "group": "Trains do what a person expects",
+      "question": "If a phone drops off and a handheld has the train too, does the train keep running?",
+      "waits_for": "LocoNet as the first hardware connection"
+    },
+    {
+      "id": "silent-app",
+      "group": "Trains do what a person expects",
+      "question": "Does an app that goes silent stop its trains only if it asked for that?",
+      "waits_for": "LocoNet as the first hardware connection"
+    },
+    {
+      "id": "stop-everywhere",
+      "group": "Trains do what a person expects",
+      "question": "Does every screen that can move a train have a stop that stops every train?",
+      "waits_for": "Roster, throttle, and phone throttle"
+    },
+    {
+      "id": "brake-emergency",
+      "group": "Trains do what a person expects",
+      "question": "Does the brake's Emergency stop only its own train?",
+      "waits_for": "Roster, throttle, and phone throttle"
+    },
+    {
+      "id": "take-over",
+      "group": "Trains do what a person expects",
+      "question": "If someone takes over a moving train, does it keep its speed, and is the first person told?",
+      "waits_for": "Roster, throttle, and phone throttle"
+    },
+    {
+      "id": "power-back",
+      "group": "Trains do what a person expects",
+      "question": "After the track power comes back, do the trains stay stopped?",
+      "waits_for": "Switches, sensors, lights, and track power"
+    },
+    {
+      "id": "short-circuit",
+      "group": "Trains do what a person expects",
+      "question": "After a short circuit is cleared, do the trains go on at the same speed?",
+      "waits_for": "LocoNet as the first hardware connection"
+    }
+  ]
+}

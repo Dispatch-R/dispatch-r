@@ -223,6 +223,17 @@
     return out;
   },
 
+  // Returns the box that a person can tap. If a checkbox or a radio button has a visible label, a tap on the label works too.
+  tapBox(e) {
+    const label = e.matches('input[type=checkbox], input[type=radio]') && e.labels && e.labels[0];
+    return (label && this.visible(label) ? label : e).getBoundingClientRect();
+  },
+
+  // A link in the middle of a sentence is as tall as the text around it.
+  isInlineLink(e) {
+    return getComputedStyle(e).display === 'inline' && e.tagName === 'A';
+  },
+
   // [touch-target] and [icon-only]
   controlProblems() {
     const out = [];
@@ -230,13 +241,8 @@
       'input[type=checkbox], input[type=radio], input[type=range], input[type=text], input[type=search], input[type=number], textarea, select, input:not([type])';
     for (const e of document.querySelectorAll(this.CONTROL_SELECTOR)) {
       if (!this.visible(e) || e.closest('[aria-hidden="true"]')) continue;
-      const box =
-        e.matches('input[type=checkbox], input[type=radio]') && e.labels && e.labels[0] && this.visible(e.labels[0])
-          ? e.labels[0]
-          : e;
-      const r = box.getBoundingClientRect();
-      const inlineLink = getComputedStyle(e).display === 'inline' && e.tagName === 'A';
-      if (!inlineLink && (r.width < 43.5 || r.height < 43.5))
+      const r = this.tapBox(e);
+      if (!this.isInlineLink(e) && (r.width < 43.5 || r.height < 43.5))
         out.push([
           'touch-target',
           Math.round(r.width) + 'x' + Math.round(r.height) + ' is under 44x44: ' + this.label(e),

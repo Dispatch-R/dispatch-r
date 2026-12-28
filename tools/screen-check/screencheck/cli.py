@@ -227,10 +227,9 @@ def main(description):
     """Runs the tool. Returns the exit status: 0 clean, 1 problems found, 2 could not run."""
     ap = build_parser(description)
     args = ap.parse_args()
-    cannot_run = CANNOT_RUN[args.browser]
     if args.list_checks:
         for name, what in CHECKS.items():
-            if name not in cannot_run:
+            if name not in CANNOT_RUN[args.browser]:
                 say(f"{name:18} {what}")
 
         return 0
@@ -239,6 +238,13 @@ def main(description):
         return 0
     if not args.pages:
         ap.error("give at least one page")
+    prepare(ap, args)
+    return check_pages(args, Report(args.only, args.skip))
+
+
+def prepare(ap, args):
+    """Splits the options that hold a list, and refuses a check that does not exist or cannot run."""
+    cannot_run = CANNOT_RUN[args.browser]
     only, skip = split_list(args.checks), split_list(args.skip)
     for name in only + skip:
         if name not in CHECKS:
@@ -250,7 +256,14 @@ def main(description):
     args.look_keys, args.theme_keys = split_list(args.look_keys), split_list(args.theme_keys)
     args.person_look_keys, args.reading_keys = split_list(args.person_look_keys), split_list(args.reading_keys)
     args.only, args.skip = only, skip
-    return check_pages(args, Report(only, skip))
+
+
+def parse(options):
+    """Reads the options for a run that another program starts, such as grade.py."""
+    ap = build_parser("")
+    args = ap.parse_args(options)
+    prepare(ap, args)
+    return args
 
 
 class Plan(NamedTuple):
@@ -350,7 +363,18 @@ def contracts_readable(args, pages):
 
 
 def check_pages(args, report):
-    """Checks every page, in a pool of workers. Returns the exit status."""
+    """Checks every page and prints the problems. Returns the exit status."""
+    status = collect(args, report)
+    if status:
+        return status
+    count = report.print()
+    if args.summary:
+        Path(args.summary).write_text(report.summary(), encoding="utf-8")
+    return 1 if count else 0
+
+
+def collect(args, report):
+    """Checks every page, in a pool of workers, and adds the problems to `report`. Returns 2 if it could not run."""
     if tools_missing(report, args):
         return 2
     server = Server()
@@ -364,13 +388,6 @@ def check_pages(args, report):
         if "light" in plan.themes:
             check_source(report, pages.files)  # reads the page file, before any browser starts
             check_lighthouse(report, pages.targets)
-        if report.wants(*BROWSER_CHECKS):
-            status = check_in_browser(args, report, plan)
-            if status:
-                return status
+        return check_in_browser(args, report, plan) if report.wants(*BROWSER_CHECKS) else 0
     finally:
         server.close()
-    count = report.print()
-    if args.summary:
-        Path(args.summary).write_text(report.summary(), encoding="utf-8")
-    return 1 if count else 0
