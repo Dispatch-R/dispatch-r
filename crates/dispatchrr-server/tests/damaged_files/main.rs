@@ -16,6 +16,7 @@
 mod damage;
 mod database;
 mod readers;
+mod time_limit;
 
 use std::error::Error;
 use std::fs;
@@ -28,15 +29,14 @@ use tempfile::tempdir;
 
 use damage::{Damage, damaged};
 use readers::{CAR_FILE, finish, readers};
+use time_limit::{STUCK, in_time};
 
 /// Each test runs in a process of its own. If the test crashes, or if one case
-/// takes longer than the timeout, the test fails.
+/// never ends, the test fails. `in_time` finds a case that takes too long.
 fn settings(cases: u32) -> ProptestConfig {
     ProptestConfig {
         fork: true,
-        // This time is in milliseconds. Reading one of these small files takes
-        // a few milliseconds.
-        timeout: 5_000,
+        timeout: STUCK,
         // After a failure, proptest makes this many tries to find smaller
         // damage. Each try can take as long as the timeout.
         max_shrink_iters: 50,
@@ -61,7 +61,8 @@ proptest! {
         reader in prop::sample::select(readers()),
         damage in vec(any::<Damage>(), 1..4),
     ) {
-        check_answer((reader.read)(&damaged(reader.example, &damage)))?;
+        let contents = damaged(reader.example, &damage);
+        check_answer(in_time(|| (reader.read)(&contents))?)?;
     }
 }
 
@@ -73,15 +74,15 @@ proptest! {
         reader in prop::sample::select(readers()),
         contents in vec(any::<u8>(), 0..300),
     ) {
-        check_answer((reader.read)(&contents))?;
+        check_answer(in_time(|| (reader.read)(&contents))?)?;
     }
 
     #[test]
     fn a_new_car_is_read_back_as_it_was(common in car()) {
         let new = NewCar { common, ..NewCar::default() };
         let scale = 2;
-        let text = add_cars(CAR_FILE, scale, std::slice::from_ref(&new))?;
-        let cars = read_cars(text.as_bytes())?;
+        let text = in_time(|| add_cars(CAR_FILE, scale, std::slice::from_ref(&new)))??;
+        let cars = in_time(|| read_cars(text.as_bytes()))??;
 
         prop_assert!(cars.entries.iter().any(|car| car.common == new.common), "{}", text);
     }
