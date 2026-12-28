@@ -121,7 +121,8 @@ crates/dispatchrr-web-shell/
   whose terms it renames. A region file holds only the terms that the region has
   a different word for. When Dispatch-R loads a region file, the terms in it
   replace the same terms in `terms.ftl`. Every term in a region file must also
-  be in `terms.ftl`.
+  be in `terms.ftl`. If a region file has a message, or a term that no
+  other file in its language has, the text lookup returns an error.
 - Era files are named `region-<region>-<era>.ftl`, because the words of an era
   depend on the region. An era file follows the same rules as a region file. It
   holds only the terms that differ from the region file. The region file for

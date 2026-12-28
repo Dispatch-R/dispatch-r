@@ -247,3 +247,85 @@ fn a_file_with_a_mistake_does_not_load() {
     };
     assert!(load_error(wrong_tag).contains("not a language"));
 }
+
+// A turnout is called "points" in Britain. A British guest at an American
+// layout reads the American word in the Realistic look.
+const BRITISH: TextFile = TextFile {
+    language: "en-GB",
+    path: "en-GB/yard.ftl",
+    text: "-turnout = points\nyard-throw = Throw the { -turnout }",
+};
+
+const AMERICAN_WORDS_FOR_BRITISH_READERS: TextFile = TextFile {
+    language: "en-GB",
+    path: "en-GB/region-north-america.ftl",
+    text: "-turnout = turnout",
+};
+
+fn yard_throw(language: &str, region_files: &[TextFile]) -> TestResult<String> {
+    let texts = TextLookup::for_railroad(&[BRITISH], region_files)?;
+    Ok(texts.message(&[language.parse()?], "yard-throw", &FluentArgs::new())?)
+}
+
+#[test]
+fn a_region_file_changes_a_word_in_every_message() -> TestResult {
+    let region = [AMERICAN_WORDS_FOR_BRITISH_READERS];
+    assert_eq!(yard_throw("en-GB", &[])?, "Throw the points");
+    assert_eq!(yard_throw("en-GB", &region)?, "Throw the turnout");
+
+    // These files have no French text. A French reader sees gibberish.
+    assert_eq!(yard_throw("fr", &region)?, "[Ŧℏŕøẅ țℏëłø] [țûŕñøûțłø]");
+    Ok(())
+}
+
+#[test]
+fn an_era_file_replaces_the_words_of_its_region() -> TestResult {
+    let fifties = TextFile {
+        path: "en-GB/region-north-america-1950s.ftl",
+        text: "-turnout = switch",
+        ..AMERICAN_WORDS_FOR_BRITISH_READERS
+    };
+    let region = [AMERICAN_WORDS_FOR_BRITISH_READERS, fifties];
+    assert_eq!(yard_throw("en-GB", &region)?, "Throw the switch");
+    Ok(())
+}
+
+#[test]
+fn a_region_file_with_a_mistake_does_not_load() {
+    let load_error = |file| yard_throw("en-GB", &[file]).unwrap_err().to_string();
+
+    let broken = TextFile {
+        text: "-turnout turnout",
+        ..AMERICAN_WORDS_FOR_BRITISH_READERS
+    };
+    let error = load_error(broken);
+    let start = "en-GB/region-north-america.ftl: line 1: ";
+    assert!(error.starts_with(start), "{error}");
+
+    let only_region_words = TextFile {
+        language: "de",
+        path: "de/region-north-america.ftl",
+        text: "# The German word is the same.",
+    };
+    let error = load_error(only_region_words);
+    let start = "de/region-north-america.ftl: no other text file";
+    assert!(error.starts_with(start), "{error}");
+
+    let repeated = TextFile {
+        text: "-turnout = switch\n-turnout = turnout",
+        ..AMERICAN_WORDS_FOR_BRITISH_READERS
+    };
+    assert!(load_error(repeated).contains("\"turnout\""));
+
+    let new_term = TextFile {
+        text: "-turnuot = turnout",
+        ..AMERICAN_WORDS_FOR_BRITISH_READERS
+    };
+    assert!(load_error(new_term).contains("has the term -turnuot"));
+
+    let message = TextFile {
+        text: "yard-throw = Throw the switch",
+        ..AMERICAN_WORDS_FOR_BRITISH_READERS
+    };
+    assert!(load_error(message).contains("yard-throw is a message"));
+}
