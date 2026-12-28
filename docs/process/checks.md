@@ -287,6 +287,12 @@ on its own from the repository root:
   commit it with `check-change-size` added to `SKIP` (for example
   `SKIP=check-change-size git commit`), then give its pull request the "large
   change" label.
+- Risk of a change: `python3 scripts/describe-risk.py origin/main` prints a risk
+  level and lists what your branch edits, such as protected files, checks, and
+  requirements. When you open or update a pull request, the workflow
+  `.github/workflows/risk.yml` puts the same text at the top of the description.
+  If the pull request comes from a fork, the text is only on the summary page of
+  the workflow's run.
 - Large and stray files: the commit hooks refuse a file over 100 KB (the few
   allowed ones are listed in `.pre-commit-config.yaml`).
   `sh scripts/check-ignored-files.sh` refuses a file that `.gitignore` lists,
@@ -395,6 +401,8 @@ on its own from the repository root:
   `pre-commit run blank-lines-tests --all-files`,
   `pre-commit run repeated-names-tests --all-files`,
   `pre-commit run changed-assertions-tests --all-files`,
+  `pre-commit run describe-risk-tests --all-files`,
+  `python3 scripts/tests/test-risk-wording.py` (needs Vale),
   `pre-commit run untested-lines-tests --all-files`,
   `python3 scripts/tests/test-check-change-size.py`,
   `python3 scripts/tests/test-run-speed-checks.py`,

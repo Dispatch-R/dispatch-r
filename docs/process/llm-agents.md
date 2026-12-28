@@ -130,20 +130,27 @@ each new test before you write the fix or the feature, and make sure that the
 test fails. Paste the output of the failed test under "How you tested" in the
 pull request form. If one of our checks found a problem, add a line that names
 the check. We count those lines to see which checks are useful. Put backticks
-around the whole line, like this: `Caught by: check-comments`. Before you open a
-pull request or edit its description, check the wording of the description. Save
-the description in a file outside the repository, then run `pre-commit run vale
---files <the file>.md`. Fix each sentence the command refuses. End a description
-that you write with a blank line and then the line `Assisted-by: LLM`. If a
-description ends with that line, or if Claude Code wrote the description, a job
-on [GitHub](https://github.com/) repeats the check. If a pull request is over
-the size limit in CONTRIBUTING.md, split it. Never waive the limit yourself. Do
-not skip `check-change-size`. Do not add the "large change" label. Do not add
-the "slower is fine" label, which turns off the comparison of speed with the
-main branch. Pull requests may be stacked, each on the branch of the pull
-request before it. Never push to the main branch on GitHub, and never force a
-push. Never merge a pull request, with one exception. If you work for the
-project's owner, and every commit in a pull request is from
+around the whole line, like this: `Caught by: check-comments`. Start each
+description with a section named "Look here". In a numbered list, name the one
+to three places that most need a person's eyes. After you open the pull request,
+link each place to its lines in the change. Write one or two short sentences
+about what could be wrong there. In that section, do not ask a question that the
+owner has already answered. When you open the pull request, a job on
+[GitHub](https://github.com/) puts the risk level above your section. Do not
+edit the text that the job adds. Before you open a pull request or edit its
+description, check the wording of the description. Save the description in a
+file outside the repository, then run `pre-commit run vale --files <the
+file>.md`. Fix each sentence the command refuses. End a description that you
+write with a blank line and then the line `Assisted-by: LLM`. If a description
+ends with that line, or if Claude Code wrote the description, another job on
+GitHub repeats the check. If a pull request is over the size limit in
+CONTRIBUTING.md, split it. Never waive the limit yourself. Do not skip
+`check-change-size`. Do not add the "large change" label. Do not add the "slower
+is fine" label, which turns off the comparison of speed with the main branch.
+Pull requests may be stacked, each on the branch of the pull request before it.
+Never push to the main branch on GitHub, and never force a push. Never merge a
+pull request, with one exception. If you work for the project's owner, and every
+commit in a pull request is from
 [Dependabot](https://docs.github.com/code-security/dependabot), you may merge
 that pull request. If the automatic checks fail on your pull request, fix it
 with a new commit on its branch. If auto-merge is on for the pull request, turn

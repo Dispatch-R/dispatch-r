@@ -91,6 +91,12 @@ repos:
         entry: python3 scripts/tests/test-check-commit-wording.py
         pass_filenames: false
         files: ^scripts/(check-(commit|agent)-wording\.(sh|py)|tests/test-check-commit-wording\.py)$
+      - id: vale
+        alias: risk-wording-tests
+        name: the wording of the text about a change's risk
+        entry: python3 scripts/tests/test-risk-wording.py
+        pass_filenames: false
+        files: ^(\.vale\.ini$|\.vale/|scripts/(describe-risk|tests/test-risk-wording)\.py$)
       # A reviewer reads the comments and messages of the staged code without
       # seeing the code, as docs/process/review.md asks. This hook prints them. It
       # runs only when asked for by name.
@@ -372,6 +378,14 @@ repos:
         language: unsupported
         pass_filenames: false
         files: ^scripts/(check-change-size\.py|tests/test-check-change-size\.py)$
+
+      - id: describe-risk-tests
+        name: the tests of the script that describes a change's risk
+        entry: python scripts/tests/test-describe-risk.py
+        language: python
+        additional_dependencies: [ast-grep-py==0.51.4]
+        pass_filenames: false
+        files: ^scripts/(describe-risk|check-change-size|changed-assertions|tests/test-describe-risk)\.py$
 
       - id: untested-lines-tests
         name: the tests of check-untested-lines.py
