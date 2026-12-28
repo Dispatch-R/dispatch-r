@@ -5,8 +5,8 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::fmt;
 use std::num::NonZeroU8;
+use std::{fmt, iter};
 
 use dispatchrr_equipment::{CopyForm, LabelCodes, LayoutSettings, PlaceSettings, Role};
 use serde::Deserialize;
@@ -62,13 +62,26 @@ enum CopiesInFile {
 pub fn read_settings(text: &str) -> Result<LayoutSettings, SettingsError> {
     let file: SettingsFile = toml::from_str(text).map_err(|error| settings_error(text, &error))?;
 
+    let label_codes = file.label_codes.into();
+    let places = place_settings(file.places);
+
+    // If label codes have one digit, the `2` in `3150-2` looks like a label
+    // code. By INV-14 in `docs/requirements/inventory.md`, a copy number must
+    // not look like a label code. The `(2)` in `3150-(2)` does not.
+    let place_codes = places.values().filter_map(|place| place.label_codes);
+    let has_short_codes = iter::once(label_codes)
+        .chain(place_codes)
+        .any(|codes| codes == LabelCodes::AfterRoadNumber(NonZeroU8::MIN));
+
+    let copy_form = match file.copy_numbers {
+        CopiesInFile::Plain if !has_short_codes => CopyForm::Plain,
+        CopiesInFile::Plain | CopiesInFile::Parentheses => CopyForm::Parentheses,
+    };
+
     Ok(LayoutSettings {
-        label_codes: file.label_codes.into(),
-        copy_form: match file.copy_numbers {
-            CopiesInFile::Plain => CopyForm::Plain,
-            CopiesInFile::Parentheses => CopyForm::Parentheses,
-        },
-        places: place_settings(file.places),
+        label_codes,
+        copy_form,
+        places,
     })
 }
 
