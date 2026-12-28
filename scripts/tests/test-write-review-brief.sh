@@ -36,7 +36,7 @@ lacks() { if grep -qF -e "$1" "$out/$2"; then fail "$2 has \"$1\""; fi; }
 
 # Fails if the brief still holds a blank from docs/process/review.md.
 no_blank() {
-    for blank in "[the commit" "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages"; do
+    for blank in "[the commit" "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages" "[the changed assertions"; do
         lacks "$blank" brief.md
     done
 }
@@ -48,7 +48,8 @@ git config user.email test@example.invalid
 git config dispatchr.agent false
 mkdir -p docs/process scripts
 cp "$root/docs/process/review.md" docs/process
-cp "$root/scripts/write-review-brief.py" "$root/scripts/run-for-agents.sh" "$root/scripts/run-checks.sh" scripts
+cp "$root/scripts/write-review-brief.py" "$root/scripts/changed-assertions.py" scripts
+cp "$root/scripts/run-for-agents.sh" "$root/scripts/run-checks.sh" scripts
 echo one >notes.md
 git add . && git commit -q -m base
 base=$(git rev-parse HEAD)
@@ -176,6 +177,47 @@ has "git diff $base $listed -- scripts/separate-types.toml" brief.md
 
 brief change --type "a note" --comment-read "$out/passed" --base "$listed" --index "$out/index"
 lacks "Question every entry" brief.md
+
+# The brief lists each changed assertion and each new skipped test.
+lacks "Tests that may be weaker now" brief.md
+mkdir tests
+printf 'def test_stop():\n    assert speed == 0\n' >tests/test_stop.py
+echo "speed = 0" >train.py
+git add tests train.py
+before=$(git write-tree)
+printf '@unittest.skip("slow")\ndef test_stop():\n    assert speed\n' >tests/test_stop.py
+echo "speed = 1" >train.py
+cp .git/index "$out/index"
+GIT_INDEX_FILE="$out/index" git add tests train.py
+brief change --type "a test" --comment-read "$out/passed" --base "$before" --index "$out/index"
+no_blank
+has "Tests that may be weaker now" brief.md
+has "- \`tests/test_stop.py\`: \`assert speed == 0\`" brief.md
+has "- \`tests/test_stop.py\`: \`@unittest.skip(\"slow\")\`" brief.md
+grep -qxF "### New skipped tests" "$out/brief.md" || fail "brief.md has no heading for the skipped tests"
+has "For each assertion on the list" brief.md
+
+# The brief lists a changed assertion even if the change edits only a test.
+git add train.py tests
+before=$(git write-tree)
+echo "assert speed is None" >tests/test_stop.py
+GIT_INDEX_FILE="$out/index" git add tests train.py
+brief change --type "a test" --comment-read "$out/passed" --base "$before" --index "$out/index"
+has "- \`tests/test_stop.py\`: \`assert speed\`" brief.md
+git rm -rqf --cached tests train.py
+rm -r tests train.py
+
+# If changed-assertions.py fails, write-review-brief.py shows the error and writes
+# no brief.
+echo 'raise SystemExit("ast_grep_py is missing")' >scripts/changed-assertions.py
+rm "$out/brief.md"
+if python3 scripts/write-review-brief.py change --type "a test" --comment-read "$out/passed" --out "$out/brief.md" >"$out/message" 2>&1; then
+    fail "The script wrote a brief without the list of weaker tests"
+fi
+
+has "ast_grep_py is missing" message
+has "pip install -r tools/requirements-dev.txt" message
+cp "$root/scripts/changed-assertions.py" scripts
 
 brief change --type "a note" --comment-read "$out/passed" --after-third "$out/report" "$base" "$out/call"
 has "the check after the third round" brief.md

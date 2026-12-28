@@ -57,7 +57,7 @@ The command leaves out these checks of a pull request:
 - the check for known security problems in our crates
 - the check for complicated code that the tests do not reach
 - the report on patterns that LLMs often write
-- the report on changed test assertions
+- the report on changed test assertions and new skipped tests
 - the wording check of the pull request's description
 - the list of the protected files that you changed
 - the check that [JMRI](https://www.jmri.org/) can open a layout that
@@ -533,7 +533,8 @@ on its own from the repository root:
   `.aislop/config.yml` switches off the rules whose reports are false, and gives
   the reasons.
 - On a pull request, the automatic checks add a note listing test assertions
-  that were changed or removed next to a code change.
+  that were changed or removed next to a code change. The note also lists each
+  new skipped test. The review brief has the same two lists.
 
 The checks that run on every change finish in about 5 minutes. A check that has
 caught nothing in about 50 changes is reviewed and dropped unless it guards

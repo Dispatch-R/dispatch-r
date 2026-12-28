@@ -88,6 +88,21 @@ def check_folder():
         )
 
 
+def weaker_tests(base, staged):
+    """Runs scripts/changed-assertions.py. Returns its lists of changed assertions and skipped tests."""
+    script = Path(__file__).with_name("changed-assertions.py")
+    answer = subprocess.run(
+        [sys.executable, script, base, "--with", staged], capture_output=True, text=True, check=False
+    )
+    if answer.returncode != 0:
+        sys.exit(
+            f"{answer.stderr}\nscripts/changed-assertions.py failed. If a Python package is missing, run"
+            " `pip install -r tools/requirements-dev.txt`."
+        )
+
+    return answer.stdout.strip()
+
+
 def commit_messages(args):
     if args.review == "comments":
         return args.message
@@ -153,6 +168,7 @@ def review_brief(args):
         tree = "none. The work is a file that is never committed."
         comment_read = ""
         entries = ""
+        tests = ""
     else:
         base = git("rev-parse", args.base)
         staged = git("write-tree", index=args.index)
@@ -163,6 +179,7 @@ def review_brief(args):
         comment_read = "; ".join(result for result, _ in args.comment_read)
         show_entries = f"diff {base} {staged} -- {SEPARATE_TYPES}"
         entries = f"To see the entries, run `git {show_entries}`." if git(*show_entries.split()) else ""
+        tests = weaker_tests(base, staged)
 
     work += f" Run every command from the folder `{Path.cwd()}`."
     work += by_agent
@@ -178,10 +195,15 @@ def review_brief(args):
     brief = fill(brief, "the path of each private note", "")
     brief = fill(brief, "any further primary sources", "")
     brief = fill(brief, "If the owner keeps a private list", terms)
-    # Fill in the passages last. They can quote a blank from docs/process/review.md.
+    # Fill in the list of weaker tests and the list of passages last. Both lists can quote a blank from
+    # docs/process/review.md, and a later step would then fill in the quoted blank.
+    brief = fill(brief, "the changed assertions and the new skipped tests", f"\n\n{tests}")
     brief = fill(brief, "the passages that the author found", args.passages or "")
     brief = brief.replace("- \n- \n", notes + sources)
     unused = [] if entries else ["**Question every entry"]
+    if not tests:
+        unused += ["**Tests that may be weaker now.**", "For each assertion on the list"]
+
     if not args.passages:
         unused.append("**Passages about the subject of the work:**")
     if args.review == "file":

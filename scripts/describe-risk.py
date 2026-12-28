@@ -142,7 +142,7 @@ def removed_assertions(base):
     """Counts the test assertions that the change rewrote or removed, also if it edits only tests."""
     patterns = [f":/*.{ending}" for ending in changed_assertions.LANGUAGES]
     files = git("diff", "--no-renames", "--name-only", base, "HEAD", "--", *patterns).splitlines()
-    return len(list(changed_assertions.removed_assertions(base, files)))
+    return len(list(changed_assertions.only_in_first(base, "HEAD", files, changed_assertions.ASSERTIONS)))
 
 
 def describe(base):
