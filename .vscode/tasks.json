@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run the checks",
+      "detail": "Builds the code, runs the tests, and runs most of the other checks",
+      "type": "shell",
+      "command": "sh scripts/run-checks.sh",
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}
