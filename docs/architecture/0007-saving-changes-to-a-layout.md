@@ -410,9 +410,9 @@ has no place for. Section 7 lists its contents.
   cannot reach the layout's folder, it first asks for the drive or the file
   server, because a copy may be there. A message then warns that everything that
   the home program's files do not hold is lost, such as track diagrams, track
-  warrants, prices, and history. If the person agrees, Dispatch-R moves the
-  damaged database to the backup folder and opens the layout with a new
-  database.
+  warrants, what each item is worth, and history. If the person agrees,
+  Dispatch-R moves the damaged database to the backup folder and opens the
+  layout with a new database.
 - **A person can open a copy without Dispatch-R.** Free programs, such as [DB
   Browser for SQLite](https://sqlitebrowser.org/), show the tables in it.
 - **An older Dispatch-R cannot open the database of a newer one.** It shows what

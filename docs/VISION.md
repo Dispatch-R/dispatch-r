@@ -237,9 +237,9 @@ can also come earlier if wanted.
   target size on the wish list ("autoracks: 25").
 - **Nothing is lost by accident.** Every move is kept as history. A deleted
   record waits in a trash until you empty it. You can copy everything in one
-  step, to keep elsewhere. Spare parts are counted too, and you type a price as
-  you paid it, in any currency. Dispatch-R shows about what it was worth in your
-  own currency when you bought it.
+  step, to keep elsewhere. Spare parts are counted too, and you type what
+  something is worth, in any currency. Dispatch-R shows about how much that is
+  in your own currency.
 - **Search accepts other names.** Searching for "Santa Fe" finds ATSF. You can
   add your own aliases. Every list uses this one search.
 - **Away from home,** your phone can still log what you buy and mark
@@ -311,9 +311,9 @@ can also come earlier if wanted.
     moment, the data can be damaged. Dispatch-R then restores the last good copy
     from the layout's folder. You lose the changes that you made after that
     copy. If no good copy is left, you can still open the layout. You then lose
-    everything that JMRI's files do not hold, such as track diagrams, prices,
-    and history. Sign-ins have no copy in the layout's folder. If they are
-    damaged, you need your own backup of the data folder, or you set up
+    everything that JMRI's files do not hold, such as track diagrams, what each
+    item is worth, and history. Sign-ins have no copy in the layout's folder. If
+    they are damaged, you need your own backup of the data folder, or you set up
     Dispatch-R again. If the layout's folder is on the same file server, one
     failure can damage the data and the copy. If two running copies of
     Dispatch-R share one data folder, changes can also be lost.
