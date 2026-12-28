@@ -263,6 +263,15 @@ repository's code, look it up. For code, read it and run whatever checks you
 can without changing anything. Reference material and anyone's layout folder
 are read-only: do not change, create, or delete anything anywhere.
 
+**Keep the source code of copyleft programs closed.** Open JMRI's source code only
+in the two cases that the next paragraph describes. Never open the source code of
+[DCC-EX](https://dcc-ex.com/) or of any copyleft program besides JMRI. Do not
+open any copy of that code on the web or on a computer. If you may not open the
+source code of a program, use its manual to learn how the program behaves. If the
+manual does not have the answer, write in your reply what you could not check. If
+you opened the source code of a copyleft program by mistake, say so in your
+reply.
+
 **Keep JMRI's source out of your reply.** Our code is written with JMRI's source
 closed. The person who writes the code may read your reply. If you review a
 description of JMRI, you may read JMRI's source to check it. If the description
@@ -681,6 +690,10 @@ every sentence in them. Skip the lines that a tool or a form adds, such as
 `Assisted-by: LLM`.
 
 [the commit messages and the description]
+
+Do not open the source code of JMRI, DCC-EX, or any other copyleft program. Do not
+open any copy of that code on the web or on a computer. If you opened such code by
+mistake, say so in your reply.
 
 Mark every sentence that:
 
