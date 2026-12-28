@@ -297,15 +297,15 @@ this file" there covers this file too.
   such as the day it was bought. If a person types a new value, the earlier
   values stay. Every earlier value keeps its day and currency. A person can see
   the earlier values on the item and correct their days. What was paid in yen is
-  still there after the car is weathered and gets a decoder. Totals add up the
-  newest amounts. The rates come from a table of past rates that is part of
-  Dispatch-R. Dispatch-R never needs the internet for this. A value whose day is
-  after the end of the table uses the newest rate in it. When Dispatch-R gets
-  the rate for that day, from an update or from the internet, it corrects the
-  amount once, and the amount then stays the same. With no rate for a currency,
-  the value shows only as it was typed, and a total shows how many items it
-  leaves out. Prices and values in tables, totals, charts, prints, and exports
-  are left out for people who may not see them, as in INV-27.
+  still there after the car is weathered and gets a decoder. Totals add up each
+  item's amount with the newest day. The rates come from a table of past rates
+  that is part of Dispatch-R. Dispatch-R never needs the internet for this. A
+  value whose day is after the end of the table uses the newest rate in it. When
+  Dispatch-R gets the rate for that day, from an update or from the internet, it
+  corrects the amount once, and the amount then stays the same. With no rate for
+  a currency, the value shows only as it was typed, and a total shows how many
+  items it leaves out. Prices and values in tables, totals, charts, prints, and
+  exports are left out for people who may not see them, as in INV-27.
 - **INV-32.** Things beside the trains can be kept too, such as reference books,
   timetables, and railroad documents, with their own simple fields (title,
   author, year, publisher, type, value) and a place, like anything else.
