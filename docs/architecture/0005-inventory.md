@@ -232,7 +232,7 @@ proposal already filled in, costs the person a minute.
   get `-1`, `-2`, and so on after the number. The JMRI guide suggests the same
   for cars (INV-14). If a layout's codes could be mistaken for copy numbers,
   copies are numbered `-(1)`, `-(2)` instead. JMRI also leaves those off printed
-  paperwork. Which form a layout uses is one of its settings.
+  paperwork. On every other layout, the form is a setting.
 - If a person adds a car with a road and number that another item has, the other
   item is copy 1. Dispatch-R gives the new car the lowest free copy number from
   2 up, such as `3150-2`. The other item keeps its plain number until the person
@@ -461,3 +461,7 @@ role = "shop" # or "layout", or "storage"
 [places.2s1] # a track in that location
 role = "fault" # or "stage", or any role that a location can have
 ```
+
+If any label codes after the road number have one digit, Dispatch-R uses the
+form with parentheses. It ignores the value of `copy_numbers`. Section 4 gives
+the reason.
