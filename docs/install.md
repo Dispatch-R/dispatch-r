@@ -105,6 +105,10 @@ role = "shop" # or "layout", or "storage"
 role = "fault" # or "stage", "shop", "layout", or "storage"
 ```
 
+If your label codes have one digit and come after the road number, Dispatch-R
+always writes a copy number in parentheses, such as `3150-(1)`. It ignores the
+value of `copy_numbers`. The `1` in `3150-1` would look like a label code.
+
 JMRI gives each location and track an ID, such as `2` and `2s1`. To find the
 IDs, open `operations/OperationsLocationRoster.xml` in the layout's folder. If
 you chose another folder for your user files in JMRI, the `operations` folder is
