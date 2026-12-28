@@ -645,8 +645,10 @@ python3 scripts/check-rust-versions-needed.py
 
 The script copies the workspace and lowers every `rust-version` in the copy.
 Then [cargo-msrv](https://github.com/foresterre/cargo-msrv) searches for the
-lowest version of Rust that builds each crate. The script also needs the C
-compiler for Windows. GitHub runs this script in the job
+lowest version of Rust that builds each crate. cargo-msrv downloads a list of all
+versions of Rust. If the server with that list does not answer or refuses the
+download, the script waits and tries again, up to three times. The script also
+needs the C compiler for Windows. GitHub runs this script in the job
 `rust-version-not-too-high`. To test the script itself, run
 `python3 scripts/tests/test-check-rust-versions-needed.py`.
 

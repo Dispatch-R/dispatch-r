@@ -10,9 +10,11 @@ Run it from the repository root:
 """
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -22,6 +24,21 @@ CHECK = Path(__file__).resolve().parents[1] / "check-rust-versions-needed.py"
 # chain needs the 2024 edition.
 NEEDS_1_88 = "pub fn f(a: Option<u8>) { if let Some(b) = a && b > 0 {} }\n"
 NEEDS_NOTHING = "pub fn f() {}\n"
+
+# The check runs this program in place of cargo. The program counts the
+# searches. `FAILURES` is the number of searches that fail. Every later search
+# works. `REASON` is the reason that each failed search prints. The program
+# passes every other command to the real cargo.
+STAND_IN = """#!/bin/sh
+if [ "$1" = msrv ]; then
+    echo search >> "$SEARCHES"
+    if [ "$(wc -l < "$SEARCHES")" -le "$FAILURES" ]; then
+        printf '{"type":"terminate_with_failure","reason":{"description":"%s"}}\\n' "$REASON" >&2
+        exit 1
+    fi
+fi
+exec "$REAL_CARGO" "$@"
+"""
 
 
 def write_crate(root, name, code, depends_on=""):
@@ -121,10 +138,72 @@ class CheckRustVersionsNeeded(unittest.TestCase):
         # listens.
         offline = {"XDG_CACHE_HOME": str(self.root / "cache"), "ALL_PROXY": "http://127.0.0.1:9"}
 
-        said = self.check(environment=offline)
+        said = self.check("--first-wait", "0", environment=offline)
 
         self.assertEqual(said.returncode, 2, said.stdout + said.stderr)
+        self.assertIn("the script cannot tell", said.stderr)
         self.assertIn("Connection refused", said.stderr)
+        self.assertEqual(said.stderr.count("Seconds until the next try"), 3, said.stderr)
+
+    def check_with_failed_searches(self, failures, reason, first_wait="1"):
+        """Runs the check and makes its first searches fail. Returns its result and the number of searches."""
+        write_crate(self.root, "roster", NEEDS_NOTHING)
+        programs = self.root / "programs"
+        programs.mkdir()
+        stand_in = programs / "cargo"
+        stand_in.write_text(STAND_IN, encoding="utf-8")
+        stand_in.chmod(0o755)
+        searches = self.root / "searches"
+
+        said = self.check(
+            "--first-wait",
+            first_wait,
+            environment={
+                "PATH": f"{programs}{os.pathsep}{os.environ['PATH']}",
+                "REAL_CARGO": shutil.which("cargo"),
+                "SEARCHES": str(searches),
+                "FAILURES": str(failures),
+                "REASON": reason,
+            },
+        )
+        return said, len(searches.read_text(encoding="utf-8").splitlines())
+
+    @unittest.skipIf(sys.platform == "win32", "Windows cannot run the shell script that takes the place of cargo")
+    def test_after_two_failed_downloads_the_check_still_finds_the_answer(self):
+        started = time.monotonic()
+
+        said, searches = self.check_with_failed_searches(2, "HTTP error: http status: 503")
+
+        # The script waits one second after the first failed search and three
+        # seconds after the second failed search.
+        self.assertGreaterEqual(time.monotonic() - started, 4)
+
+        self.assertEqual(said.returncode, 1, said.stdout + said.stderr)
+        self.assertIn("The crate builds with Rust 1.85.", said.stdout)
+        self.assertIn("HTTP error: http status: 503", said.stderr)
+        self.assertIn("Seconds until the next try: 1\n", said.stderr)
+        self.assertIn("Seconds until the next try: 3\n", said.stderr)
+        # The first and second search fail. The third search is for Linux, and
+        # the last search is for Windows.
+        self.assertEqual(searches, 4)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows cannot run the shell script that takes the place of cargo")
+    def test_after_four_failed_downloads_the_check_fails(self):
+        said, searches = self.check_with_failed_searches(4, "HTTP error: http status: 503", first_wait="0")
+
+        self.assertEqual(said.returncode, 2, said.stdout + said.stderr)
+        self.assertIn("the script cannot tell", said.stderr)
+        self.assertEqual(said.stderr.count("Seconds until the next try"), 3, said.stderr)
+        self.assertEqual(searches, 4)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows cannot run the shell script that takes the place of cargo")
+    def test_any_other_failure_stops_the_check_at_once(self):
+        said, searches = self.check_with_failed_searches(1, "Unable to read a file about an HTTP error: gone")
+
+        self.assertEqual(said.returncode, 2, said.stdout + said.stderr)
+        self.assertIn("Unable to read a file", said.stderr)
+        self.assertNotIn("Seconds until the next try", said.stderr)
+        self.assertEqual(searches, 1)
 
     def test_a_number_that_only_the_browser_code_needs_is_accepted(self):
         write_crate(self.root, "cars", f'#[cfg(target_arch = "wasm32")]\n{NEEDS_1_88}')
