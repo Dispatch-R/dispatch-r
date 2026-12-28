@@ -599,6 +599,20 @@ fn a_new_copy_gets_the_next_number_if_every_copy_has_a_number() -> TestResult {
 }
 
 #[test]
+fn a_car_gets_a_number_if_every_other_car_is_a_numbered_copy() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let copy = |number| item(RecordType::Car, codes, "SP", number, "");
+    let items = BTreeMap::from([
+        (HOPPER.parse()?, copy("3150-2")),
+        (BOXCAR.parse()?, copy("3150-3")),
+    ]);
+    let new_car = add(NEW, &json!({ "road_name": "SP", "road_number": "3150" }));
+    let result = changed(send(&items, codes, json!([new_car]))?)?;
+    assert_eq!(new_numbers(&result), ["3150-4"]);
+    Ok(())
+}
+
+#[test]
 fn a_copy_number_that_is_free_is_used_again() -> TestResult {
     let codes = LabelCodes::Unused;
     let mut items = layout(codes)?;
