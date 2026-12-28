@@ -16,6 +16,7 @@
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 use std::{error, fmt, thread};
 
@@ -167,9 +168,10 @@ impl RunningMark {
     /// # Errors
     ///
     /// Returns an error if the thread cannot be started.
-    pub fn keep_checking(self) -> io::Result<()> {
+    pub fn keep_checking(self: &Arc<Self>) -> io::Result<()> {
+        let mark = Arc::clone(self);
         let thread = thread::Builder::new().name("running mark".to_owned());
-        thread.spawn(move || self.check_until_taken())?;
+        thread.spawn(move || mark.check_until_taken())?;
         Ok(())
     }
 
@@ -281,6 +283,7 @@ impl error::Error for RunningMarkError {
 mod tests {
     use std::error::Error;
     use std::fs;
+    use std::sync::Arc;
     use std::time::Instant;
 
     use tempfile::{TempDir, tempdir};
@@ -307,7 +310,7 @@ mod tests {
     fn a_starting_program_is_refused_if_a_running_program_answers() -> TestResult {
         for (running, starting) in [(Away, Away), (Host, Away), (Away, Host)] {
             let folder = tempdir()?;
-            RunningMark::claim_from(folder.path(), running)?.keep_checking()?;
+            Arc::new(RunningMark::claim_from(folder.path(), running)?).keep_checking()?;
             let answer = RunningMark::claim_from(folder.path(), starting);
             assert!(is_refused(&answer), "{running:?}, {starting:?}");
         }

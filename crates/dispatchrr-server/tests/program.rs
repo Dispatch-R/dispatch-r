@@ -2,71 +2,27 @@
 //! test puts the layout's folder in the data folder.
 
 mod common;
+#[path = "common/server.rs"]
+mod server;
 
-use std::error::Error;
 use std::fs;
 use std::net::{Ipv4Addr, TcpListener};
-use std::path::Path;
-use std::process::Stdio;
 use std::time::Duration;
 
 use common::copy_layout;
 use dispatchrr_equipment::ItemKeys;
 use dispatchrr_inventory::{ItemList, LayoutPart, UnreadablePart};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
+use server::{LONGEST_WAIT, Server, TestResult, start, write_install_settings};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::process::{Child, ChildStdout, Command};
 use tokio::time::timeout;
 
-type TestResult<T = ()> = Result<T, Box<dyn Error>>;
-
-// A test waits at most this long for the server.
-const LONGEST_WAIT: Duration = Duration::from_secs(15);
 // The server reads the layout again after this time.
 const TIME_BETWEEN_READS: Duration = Duration::from_secs(10);
 
 const ITEMS: &str = "/api/v0/equipment/items";
 
-struct Server {
-    program: Child,
-    log: Lines<BufReader<ChildStdout>>,
-}
-
-// If a test picked the port, another test could take it before the server
-// starts. With port 0, the server gets a free port.
-fn write_install_settings(data_folder: &Path) -> TestResult {
-    let layout_folder = data_folder.join("layout");
-    let settings = format!(
-        "port = 0\nown_addresses = ['trains.example']\nlayout_folder = '{}'",
-        layout_folder.display()
-    );
-    fs::write(data_folder.join("install.toml"), settings)?;
-    Ok(())
-}
-
-fn start(data_folder: &Path) -> TestResult<Server> {
-    let mut program = Command::new(env!("CARGO_BIN_EXE_dispatchrr-server"))
-        .arg(data_folder)
-        .stdout(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()?;
-    let output = program.stdout.take().ok_or("the server has no output")?;
-    let log = BufReader::new(output).lines();
-    Ok(Server { program, log })
-}
-
 impl Server {
-    #[expect(
-        clippy::print_stdout,
-        reason = "if a test fails, Cargo shows what the server printed"
-    )]
-    async fn next_line(&mut self, longest_wait: Duration) -> TestResult<String> {
-        let line = timeout(longest_wait, self.log.next_line()).await??;
-        let line = line.ok_or("the server stopped")?;
-        println!("{line}");
-        Ok(line)
-    }
-
     // The server prints its address before it reads the layout.
     async fn port(&mut self) -> TestResult<u16> {
         let prefix = "http://trains.example:";
@@ -74,21 +30,6 @@ impl Server {
         let (_, end) = line.split_once(prefix).ok_or("the address is missing")?;
         let (port, _) = end.split_once(' ').ok_or("the port is missing")?;
         Ok(port.parse()?)
-    }
-
-    async fn wait_for(&mut self, words: &str) -> TestResult<String> {
-        self.wait_at_most(LONGEST_WAIT, words).await
-    }
-
-    async fn wait_at_most(&mut self, longest_wait: Duration, words: &str) -> TestResult<String> {
-        loop {
-            let line = self.next_line(longest_wait).await;
-            let line = line.map_err(|problem| format!("waited for {words:?}: {problem}"))?;
-
-            if line.contains(words) {
-                return Ok(line);
-            }
-        }
     }
 }
 
@@ -213,11 +154,11 @@ async fn the_server_starts_and_warns_if_its_data_is_on_a_network_share() -> Test
     let path = folder.path().to_str().ok_or("the path is not text")?;
     let share = format!(r"\\localhost\{}", path.replacen(':', "$", 1));
 
-    let mut server = start(Path::new(&share))?;
+    let mut server = start(share.as_ref())?;
     server.wait_for("that folder is on a network share").await?;
     server.port().await?;
 
-    let mut second = start(Path::new(&share))?;
+    let mut second = start(share.as_ref())?;
     second
         .wait_for("another running Dispatch-R uses this data folder")
         .await?;

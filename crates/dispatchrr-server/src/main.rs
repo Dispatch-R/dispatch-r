@@ -13,6 +13,7 @@ use std::io::ErrorKind;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::{env, fs, io};
 
 use dispatchrr_equipment::LayoutSettings;
@@ -20,9 +21,11 @@ use dispatchrr_equipment_server::read_settings;
 use dispatchrr_jmri_storage::JmriStorage;
 use dispatchrr_server::layout_refresh::start_refreshing;
 use dispatchrr_server::open_layout::OpenLayout;
+use dispatchrr_server::quit::{asked_to_quit, finish_saving};
 use dispatchrr_server_shell::data_folder::{DataFolderPlace, data_folder_warning};
 use dispatchrr_server_shell::install_settings::read_install_settings;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
+use dispatchrr_server_shell::layout_saver::{LayoutSaver, RunningSaver};
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use dispatchrr_server_shell::running_mark::{RunningMark, RunningMarkError};
 use dispatchrr_server_shell::web_page::web_page;
@@ -61,7 +64,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .ok_or("usage: dispatchrr-server DATA_FOLDER")?;
     let data_folder = PathBuf::from(data_folder);
 
-    claim_data_folder(&data_folder)?;
+    let running_mark = claim_data_folder(&data_folder)?;
 
     let settings = read_file(&data_folder.join("install.toml"), read_install_settings)?;
     let layout_settings = read_layout_settings(&data_folder.join("layout.toml"))?;
@@ -83,38 +86,65 @@ async fn run() -> Result<(), Box<dyn Error>> {
     // [JMRI](https://www.jmri.org) can save settings that apply to only one
     // computer. It can also save a path that starts with a prefix, such as
     // `home:`. If a layout uses either one, the server needs these values.
-    let layout = OpenLayout::new(Box::new(JmriStorage::default()), access);
+    let layout = OpenLayout::new(Box::new(JmriStorage::default()), access.clone());
     let (items, items_router) = prepared_answer("/api/v0/equipment/items");
     start_refreshing(layout, layout_settings, items)?;
     let pages = web_page::<Page>().merge(items_router);
 
-    serve(listener, settings.plain_http, pages).await?;
-    Ok(())
+    let saver = running_mark
+        .map(|mark| start_saver(data_folder, access, mark))
+        .transpose()?;
+
+    let served = tokio::select! {
+        served = serve(listener, settings.plain_http, pages) => served,
+        asked = asked_to_quit() => asked,
+    };
+
+    if let Some(saver) = saver
+        && let Err(problem) = finish_saving(saver).await
+    {
+        // `main` logs only the error that this function returns.
+        if let Err(first_problem) = served {
+            tracing::error!("{first_problem}");
+        }
+
+        return Err(problem.into());
+    }
+
+    Ok(served?)
+}
+
+fn start_saver(
+    data_folder: PathBuf,
+    access: LayoutAccess,
+    running_mark: Arc<RunningMark>,
+) -> io::Result<RunningSaver> {
+    LayoutSaver::new(data_folder, access, running_mark)?.start()
 }
 
 // A person can still look at a layout if Dispatch-R may not write in its data
-// folder. For example, a container can open the folder only for reading.
-//
-// TODO: Check the mark before each save. If there is no mark, refuse the save.
-// The server saves nothing in the data folder yet.
+// folder. For example, a container can open the folder only for reading. This
+// function then returns `None`, and Dispatch-R saves nothing.
 //
 // TODO: Show the messages of this function on the screen too. Put their words
 // in the translation files. A person who opens Dispatch-R from an icon does not
 // read the log.
-fn claim_data_folder(folder: &Path) -> Result<(), Box<dyn Error>> {
+fn claim_data_folder(folder: &Path) -> Result<Option<Arc<RunningMark>>, Box<dyn Error>> {
     if let Some(warning) = data_folder_warning(folder, DataFolderPlace::of(folder)) {
         tracing::warn!("{warning}");
     }
 
-    match RunningMark::claim(folder) {
-        Ok(mark) => mark.keep_checking()?,
-        Err(RunningMarkError::File(error)) => {
-            tracing::warn!("{}", RunningMarkError::File(error));
+    let mark = match RunningMark::claim(folder) {
+        Ok(mark) => Arc::new(mark),
+        Err(error @ RunningMarkError::File(_)) => {
+            tracing::warn!("{error}");
+            return Ok(None);
         }
         Err(error) => return Err(error.into()),
-    }
+    };
 
-    Ok(())
+    mark.keep_checking()?;
+    Ok(Some(mark))
 }
 
 // TODO: Listen on IPv6 too. Some networks have only IPv6 addresses.

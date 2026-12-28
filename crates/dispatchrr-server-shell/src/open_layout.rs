@@ -35,6 +35,9 @@ pub enum LayoutState {
     /// The database is damaged or missing, and the layout's folder has no good
     /// copy. A person has to agree to a new database.
     NoGoodCopy,
+    /// The layout's folder is missing or cannot be read, and Dispatch-R has not
+    /// used this folder before. The path of the folder may have a mistake.
+    NewFolderMissing,
     /// The database is damaged or missing, and the layout's folder is missing
     /// or cannot be read. A person has to connect the drive or start the file
     /// server.
@@ -74,7 +77,7 @@ pub fn open_layout(
 ) -> Result<LayoutState, Problem> {
     let Some(known) = find_known(data_folder, access.layout_folder())? else {
         if !can_list(access, access.layout_folder()) {
-            return Ok(LayoutState::FolderMissing);
+            return Ok(LayoutState::NewFolderMissing);
         }
 
         let has_copy = !copies_in_folder(access)?.is_empty();

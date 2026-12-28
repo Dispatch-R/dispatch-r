@@ -15,9 +15,6 @@
 //! If another install takes the layout or if the folder goes away, the thread
 //! stops the copier and does the same.
 //!
-//! TODO: start the saver in the server. The saver needs the running mark, and
-//! today `RunningMark::keep_checking` does not share it.
-//!
 //! TODO: set up a folder when a person asks for it. Until then, no real folder
 //! has a database, and Dispatch-R only reads the folder.
 //!
@@ -216,6 +213,9 @@ impl LayoutSaver {
             LayoutState::NoGoodCopy => {
                 "its database is damaged or missing, and its folder has no good copy"
             }
+            LayoutState::NewFolderMissing => {
+                "Dispatch-R cannot read its folder. Connect its drive, start the file server, or correct `layout_folder` in install.toml"
+            }
             LayoutState::FolderMissing => {
                 "its database is damaged or missing, and its folder is missing too. Connect its drive, or start the file server"
             }
@@ -349,6 +349,10 @@ fn ends_within(stop: &Receiver<()>, pause: Duration) -> bool {
 }
 
 #[cfg(test)]
+#[path = "../tests/common/folder_contents.rs"]
+mod folder_contents;
+
+#[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
     use std::fs;
@@ -363,6 +367,7 @@ mod tests {
     use tempfile::{TempDir, tempdir};
     use time::macros::utc_datetime;
 
+    use super::folder_contents::contents;
     use super::{
         LayoutSaver, NOT_SET_UP, RunningSaver, Times, log_if_new, log_problem, log_restored,
     };
@@ -535,25 +540,6 @@ mod tests {
         Ok(database)
     }
 
-    // Lists every file in the folder with its contents. The list also names
-    // every folder. If a new folder is empty, the lists still differ.
-    fn contents(folder: &Path) -> Result<BTreeMap<PathBuf, Vec<u8>>, Problem> {
-        let mut found = BTreeMap::from([(folder.to_owned(), vec![])]);
-
-        for entry in fs::read_dir(folder)? {
-            let path = entry?.path();
-
-            if path.is_dir() {
-                found.extend(contents(&path)?);
-            } else {
-                let bytes = fs::read(&path)?;
-                found.insert(path, bytes);
-            }
-        }
-
-        Ok(found)
-    }
-
     #[test]
     fn a_layout_that_is_set_up_gets_a_copy_and_a_mark() -> TestResult {
         let computer = Computer::with_layout()?;
@@ -582,6 +568,16 @@ mod tests {
         wait(SEVERAL_TRIES);
         finish(saver)?;
         assert_eq!(contents(&computer.path("Club.jmri"))?, before);
+        Ok(())
+    }
+
+    #[test]
+    fn a_missing_folder_is_not_reported_as_damaged_data() -> TestResult {
+        let computer = Computer::new()?;
+        fs::remove_dir_all(computer.path("Club.jmri"))?;
+        let reason = computer.saver()?.open().map(drop).unwrap_err().to_string();
+        assert!(reason.contains("cannot read its folder"), "{reason}");
+        assert!(!computer.path("Club.jmri").exists());
         Ok(())
     }
 
