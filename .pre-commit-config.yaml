@@ -608,6 +608,27 @@ repos:
         always_run: true
         stages: [pre-push]
 
+      # Joins the pushed commit with the newest main branch and compiles the
+      # result. If the mutation tests have not passed on the pushed Rust code, the
+      # hook refuses an LLM agent's push.
+      - id: check-with-main-push
+        name: the pushed commit works with the newest main branch
+        entry: sh scripts/run-for-agents.sh python3 scripts/check-with-main.py push
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+        # If the hook skips a step, this setting shows the reason.
+        verbose: true
+
+      - id: check-with-main-tests
+        alias: program-tests
+        name: the tests of check-with-main.py
+        entry: python3 scripts/tests/test-check-with-main.py
+        language: unsupported
+        pass_filenames: false
+        files: ^scripts/(check-with-main\.py|tests/test-check-with-main\.py)$
+
       - id: compare-without-comments-tests
         alias: program-tests
         name: the tests of compare-without-comments.py
@@ -635,18 +656,19 @@ repos:
   # Each check below is too slow for every commit or needs a tool that you
   # install yourself. scripts/run-checks.sh runs them all.
   #
-  # scripts/run-checks.sh runs the hooks of this file in three groups. The hooks
-  # with the alias `slow` or `program-tests` wait until every other hook has
-  # passed. The hooks with the alias `slow` run next. The hooks with the alias
-  # `program-tests` run last. If only comments and documents changed since the
-  # last run in which every check passed, the script skips the hooks with the
-  # alias `program-tests`.
+  # scripts/run-checks.sh runs the hooks of this file in groups. The hooks with
+  # the alias `slow`, `program-tests`, or `mutation-tests` wait until every other
+  # hook has passed. The hooks with the alias `slow` run next. The hooks with the
+  # alias `program-tests` or `mutation-tests` run last, and the two groups run
+  # side by side. If only comments and documents changed since the last run in
+  # which every check passed, the script skips the last two groups.
   #
-  # Before you give a hook that alias, find out which comments and documents of
-  # this repository it reads. If scripts/documents-only.sh lists such a document,
-  # add the document to `READ_BY_A_TEST` in scripts/compare-without-comments.py. If
-  # the hook looks for a word in comments, as check-untested-lines looks for
-  # `nomut`, add the word to `MARK_FOR_A_CHECK` in the same script.
+  # Before you give a hook the alias `program-tests`, find out which comments
+  # and documents of this repository it reads. If scripts/documents-only.sh
+  # lists such a document, add the document to `READ_BY_A_TEST` in
+  # scripts/compare-without-comments.py. If the hook looks for a word in
+  # comments, as check-untested-lines looks for `nomut`, add the word to
+  # `MARK_FOR_A_CHECK` in the same script.
   #
   # TODO: let .github/workflows/ci.yml run these hooks by their IDs. Each command
   # is written in both files today, so a check can pass on your computer and fail
@@ -667,6 +689,20 @@ repos:
         alias: slow
         name: clippy
         entry: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - <<: *slow-check
+        id: check-with-main
+        alias: slow
+        name: your change compiles together with the newest main branch
+        entry: python3 scripts/check-with-main.py compile
+        verbose: true
+
+      - <<: *slow-check
+        id: mutants
+        alias: mutation-tests
+        name: a test for each changed line of Rust
+        entry: python3 scripts/check-with-main.py mutants
+        verbose: true
 
       - <<: *slow-check
         id: tests

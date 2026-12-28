@@ -10,6 +10,8 @@
 #
 #     sh scripts/run-checks.sh message.txt
 #
+# If you also give the script an option, put the option before the file.
+#
 # pre-commit (https://pre-commit.com) runs the checks that
 # .pre-commit-config.yaml lists. The quick checks run first. They look at
 # wording, comments, and paths, among other things. If a quick check fails, the
@@ -32,9 +34,9 @@
 # the staged files. If you stage an edit later, the hash changes, so run the
 # script again.
 #
-# A later run can skip the slowest tests. They have the alias `program-tests` in
-# .pre-commit-config.yaml. The script skips them if only comments and documents
-# changed since the last run in which every check passed.
+# A later run can skip the slowest tests. They have the alias `program-tests` or
+# `mutation-tests` in .pre-commit-config.yaml. The script skips them if only
+# comments and documents changed since the last run in which every check passed.
 # scripts/compare-without-comments.py finds out whether anything else changed. If
 # that script cannot find out, every check runs. If the slowest tests were
 # skipped, the script saves its empty file in the folder
@@ -68,10 +70,10 @@
 #     sh scripts/run-checks.sh --dry-run
 #
 # The script measures the size of your change. It also looks for changed lines of
-# Python (https://www.python.org/) that no test checks. For both jobs, the script
-# compares your files with the commit where your branch left the main branch. If
-# your branch builds on the branch of another pull request, give the script the
-# name of that branch:
+# Python (https://www.python.org/) and Rust (https://www.rust-lang.org/) that no
+# test checks. For these jobs, the script looks at every line that your branch
+# changed. If your branch builds on the branch of another pull request, give the
+# script the name of that branch:
 #
 #     sh scripts/run-checks.sh --base BRANCH
 #
@@ -115,9 +117,8 @@ fi
 status=0
 dry_run=no
 full=no
-# The hooks check-untested-lines and check-branch-size read CHANGE_BASE. If
-# CHANGE_BASE is not set, the hooks use the commit where your branch left the main
-# branch.
+# The hooks check-untested-lines, check-branch-size, and mutants read CHANGE_BASE.
+# If CHANGE_BASE is not set, the hooks look at every line that your branch changed.
 unset CHANGE_BASE
 while :; do
     case ${1:-} in
@@ -149,10 +150,19 @@ while :; do
             export CHANGE_BASE
             shift
             ;;
+        -*)
+            echo "The script does not have the option \"$1\"."
+            exit 2
+            ;;
         *) break ;;
     esac
     shift
 done
+
+if [ $# -gt 1 ]; then
+    echo "The script does not use \"$2\". Put the options first and the message file last."
+    exit 2
+fi
 
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT
@@ -212,7 +222,7 @@ fi
 
 # The script skips the comments-only hook, because that hook only prints comments
 # for a reviewer to read.
-export SKIP="comments-only,slow,program-tests,$skipped"
+export SKIP="comments-only,slow,program-tests,mutation-tests,$skipped"
 run --all-files --fail-fast --hook-stage manual
 export SKIP="$skipped"
 stop_after_a_failure "The other checks did not run."
@@ -229,7 +239,14 @@ short=no
 if [ "$full" = no ] && [ -z "$(unstaged_files)" ] && only_comments_changed; then
     short=yes
 else
+    # The mutation tests can take longer than all the other checks. The other tests
+    # can run beside them, because the mutation tests work on a copy of the files.
+    pre-commit run --color never mutation-tests --all-files --hook-stage manual >"$folder/mutation-tests.txt" 2>&1 &
+    mutation_tests=$!
     run program-tests --all-files --hook-stage manual
+    echo "The script now waits for the mutation tests of your Rust code."
+    wait "$mutation_tests" || status=1
+    tee -a "$folder/output.txt" <"$folder/mutation-tests.txt"
 fi
 
 stop_after_a_failure ""
