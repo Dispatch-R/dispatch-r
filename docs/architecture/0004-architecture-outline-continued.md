@@ -640,18 +640,20 @@ detail:
   folder that someone uses. Mount the folder read-only, or block writes with
   file permissions or in the file share's settings. Then a bug in our code
   cannot change anyone's files. The screen runs without sign-in, on the
-  plain-http entry point only. It already makes that entry point's three
-  refusals: anything carrying a proxy's forwarding marks, anything from an
-  address that is not local, and anything sent to a name or address that does
-  not belong to this server, or sent by another site's page. Which names and
-  addresses belong to this server is a setting that the person installing it
-  fills in. Nothing is taken from the request. It ships with an install guide,
-  which warns whoever runs it not to forward that port, and not to put a proxy
-  or a tunnel in front of it on that computer or any other. The exception ends
-  when sign-in is built. Until then, anyone on that network, guests included,
-  can see where every item is kept. Nothing outside Dispatch-R may rely on what
-  the screen serves. Until things have permanent IDs, the screen identifies them
-  by JMRI's identifiers. The screen's words are already in translation files.
+  plain-http entry point only. That entry point already refuses anything that
+  carries a proxy's forwarding marks and anything from an address that is not
+  local. It refuses anything sent to a name or address that does not belong to
+  this server, and anything sent by another site's page. It also refuses any
+  change or WebSocket request without an `Origin` header (0011, section 3).
+  Which names and addresses belong to this server is a setting that the person
+  installing it fills in. Nothing is taken from the request. It ships with an
+  install guide, which warns whoever runs it not to forward that port, and not
+  to put a proxy or a tunnel in front of it on that computer or any other. The
+  exception ends when sign-in is built. Until then, anyone on that network,
+  guests included, can see where every item is kept. Nothing outside Dispatch-R
+  may rely on what the screen serves. Until things have permanent IDs, the
+  screen identifies them by JMRI's identifiers. The screen's words are already
+  in translation files.
 - **The first version that writes to a layout** builds the permission check, the
   event stream, the plain-http entry point, and sign-in for real. It also stores
   the state of the layout and of the install. The other three entry points are

@@ -1,9 +1,11 @@
 //! Browsers reach the server over the local network with plain http. This
 //! module checks each request before the server answers it. The module refuses
 //! a request that comes from the internet, from a proxy, or from a page on
-//! another website.
+//! another website. The module also refuses a request that changes something or
+//! opens a WebSocket if the request has no `Origin` header.
 //!
-//! See "Entry points" in decision record 0004.
+//! See "Entry points" in decision record 0004, and the rules for the `Origin`
+//! header in section 3 of record 0011.
 //!
 //! [tower-http](https://github.com/tower-rs/tower-http) can refuse requests
 //! from other websites, but it accepts every GET request.
@@ -15,7 +17,7 @@ use std::error::Error;
 use std::fmt;
 use std::net::IpAddr;
 
-use http::header::{HOST, HeaderMap, HeaderName, HeaderValue, ORIGIN};
+use http::header::{HOST, HeaderMap, HeaderName, HeaderValue, ORIGIN, UPGRADE};
 use http::request::Parts;
 use http::uri::Authority;
 use ipnet::IpNet;
@@ -43,6 +45,9 @@ pub enum Refusal {
     NotOurAddress,
     /// A page from another website sent the request.
     FromAnotherSite,
+    /// A request that changes something or opens a WebSocket has no `Origin`
+    /// header.
+    NoOrigin,
 }
 
 impl PlainHttp {
@@ -71,6 +76,10 @@ impl PlainHttp {
 
         if is_from_another_site(&request.headers, &host) {
             return Err(Refusal::FromAnotherSite);
+        }
+
+        if needs_origin(request) && !request.headers.contains_key(ORIGIN) {
+            return Err(Refusal::NoOrigin);
         }
 
         Ok(())
@@ -164,6 +173,26 @@ fn is_from_another_site(headers: &HeaderMap, host: &Authority) -> bool {
     !is_same_site && !is_link
 }
 
+// Browsers send an `Origin` header with every request that changes something or
+// opens a WebSocket. A WebSocket over HTTP/2 opens with a CONNECT request. A
+// CONNECT request needs `Origin` too, because `is_safe` returns false for
+// CONNECT.
+//
+// TODO: Accept a request without `Origin` if the request carries a valid API
+// token. A script usually sends no `Origin` header. Until the server accepts
+// API tokens, a script has to add the header to every change.
+fn needs_origin(request: &Parts) -> bool {
+    !request.method.is_safe() || opens_web_socket(&request.headers)
+}
+
+fn opens_web_socket(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(UPGRADE)
+        .iter()
+        .flat_map(|names| names.as_bytes().split(|byte| *byte == b','))
+        .any(|name| name.trim_ascii().eq_ignore_ascii_case(b"websocket"))
+}
+
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -176,6 +205,7 @@ impl fmt::Display for Refusal {
                 )
             }
             Self::FromAnotherSite => write!(f, "a page from another website sent the request"),
+            Self::NoOrigin => write!(f, "the request has no Origin header"),
         }
     }
 }

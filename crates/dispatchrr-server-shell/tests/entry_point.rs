@@ -1,10 +1,10 @@
-//! Decision record 0004 gives three reasons to refuse a plain-http request.
-//! These tests cover each reason.
+//! Decision records 0004 and 0011 give four reasons to refuse a plain-http
+//! request. These tests cover each reason.
 
 use std::error::Error;
 
 use dispatchrr_server_shell::entry_point::{PlainHttp, Refusal};
-use http::Request;
+use http::{Method, Request};
 use ipnet::IpNet;
 
 const PHONE: &str = "fd00::30";
@@ -15,13 +15,22 @@ type TestResult = Result<(), Box<dyn Error>>;
 type Answer = Result<(), Refusal>;
 
 fn check(source: &str, uri: &str, headers: &[(&str, &str)]) -> Result<Answer, Box<dyn Error>> {
+    check_method(Method::GET, source, uri, headers)
+}
+
+fn check_method(
+    method: Method,
+    source: &str,
+    uri: &str,
+    headers: &[(&str, &str)],
+) -> Result<Answer, Box<dyn Error>> {
     let entry_point = PlainHttp {
         own_addresses: ["trains.example", "fd00::5", "[fd00::6]"]
             .map(str::to_owned)
             .to_vec(),
         local_networks: vec![VPN.parse()?, HOME.parse()?],
     };
-    let mut request = Request::get(uri);
+    let mut request = Request::builder().method(method).uri(uri);
 
     for (name, value) in headers {
         request = request.header(*name, *value);
@@ -193,6 +202,79 @@ fn a_link_on_another_website_can_open_a_page() -> TestResult {
     assert_eq!(check(PHONE, "/", &link)?, Ok(()));
     assert_eq!(check(PHONE, "/", &form)?, Err(Refusal::FromAnotherSite));
     assert_eq!(check(PHONE, "/", &frame)?, Err(Refusal::FromAnotherSite));
+
+    Ok(())
+}
+
+const HOST: (&str, &str) = ("host", "trains.example:8080");
+const OWN_ORIGIN: (&str, &str) = ("origin", "http://trains.example:8080");
+
+#[test]
+fn a_change_needs_an_origin() -> TestResult {
+    let same_site = ("sec-fetch-site", "same-origin");
+    let other_origin = ("origin", "http://attacker.example");
+
+    for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
+        let answer = |headers: &[_]| check_method(method.clone(), PHONE, "/", headers);
+
+        assert_eq!(answer(&[HOST, OWN_ORIGIN])?, Ok(()), "{method}");
+        assert_eq!(answer(&[HOST])?, Err(Refusal::NoOrigin), "{method}");
+        assert_eq!(
+            answer(&[HOST, same_site])?,
+            Err(Refusal::NoOrigin),
+            "{method}"
+        );
+        assert_eq!(
+            answer(&[HOST, other_origin])?,
+            Err(Refusal::FromAnotherSite),
+            "{method}"
+        );
+    }
+
+    Ok(())
+}
+
+#[test]
+fn reading_a_page_needs_no_origin() -> TestResult {
+    for method in [Method::GET, Method::HEAD] {
+        let answer = check_method(method.clone(), PHONE, "/", &[HOST])?;
+        assert_eq!(answer, Ok(()), "{method}");
+    }
+
+    // Some programs ask to switch to HTTP/2 with every request. See RFC 7540,
+    // section 3.2.
+    assert_eq!(check_with("upgrade", "h2c")?, Ok(()));
+
+    Ok(())
+}
+
+// The server has to accept `websocket` in the `Upgrade` header in capital or
+// small letters. See RFC 6455, section 4.2.1. The header can list several
+// protocols. See RFC 9110, section 7.8.
+#[test]
+fn a_web_socket_needs_an_origin() -> TestResult {
+    for name in ["websocket", "WebSocket", "h2c, websocket"] {
+        let upgrade = ("upgrade", name);
+        let other_origin = ("origin", "http://attacker.example");
+
+        for (headers, expected) in [
+            (vec![HOST, upgrade], Err(Refusal::NoOrigin)),
+            (vec![HOST, upgrade, OWN_ORIGIN], Ok(())),
+            (
+                vec![HOST, upgrade, other_origin],
+                Err(Refusal::FromAnotherSite),
+            ),
+        ] {
+            assert_eq!(check(PHONE, "/", &headers)?, expected, "{headers:?}");
+        }
+    }
+
+    let two_lines = [HOST, ("upgrade", "h2c"), ("upgrade", "websocket")];
+    assert_eq!(check(PHONE, "/", &two_lines)?, Err(Refusal::NoOrigin));
+
+    // Over HTTP/2, a browser opens a WebSocket with CONNECT. See RFC 8441.
+    let answer = check_method(Method::CONNECT, PHONE, "/", &[HOST])?;
+    assert_eq!(answer, Err(Refusal::NoOrigin));
 
     Ok(())
 }
