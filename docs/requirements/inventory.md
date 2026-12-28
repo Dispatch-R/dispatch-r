@@ -233,10 +233,10 @@ this file" there covers this file too.
   colors of the plate, the trim, and the letters. The letters always have enough
   contrast with the plate (UI-22). Beyond the basics, a person
   can switch on groups of fields as they need them: buying and selling (where,
-  when, price, condition when bought, the condition of the model, who owns it
+  when, condition when bought, the condition of the model, who owns it
   where a collection is shared, past owners, original box kept, whether it
   is a special run or limited edition, its number in the run, the series it
-  belongs to (a club's car of the year), what it is worth now, for sale, sold,
+  belongs to (a club's car of the year), its value (INV-31), for sale, sold,
   when and for how much); the prototype (builder, class, wheel arrangement,
   era, paint scheme, AAR car type, capacity, load limit, light weight, reweigh
   date, and special markings) apart from the model; equipment (couplers,
@@ -284,28 +284,31 @@ this file" there covers this file too.
   not sure it exists, owned, sold. The "do I already own this?" check shows the
   wish list at a show. A wish can be tied to a group (INV-37), and a group can
   have a target size ("autoracks: 25"), so what it still needs shows beside it.
-- **INV-31.** The collection can be summed up at a glance: how many cars of
-  each type, from each maker, of each road, or by any other field, as simple
-  charts, counts, and shares, with totals where a field holds an amount (such
-  as what was paid), the way people use pivot tables on their spreadsheets
-  today. Records with no value in a field are counted too, not left out. A price
-  is typed once, as it was paid, in any currency ("£85"). Dispatch-R keeps that
-  price and also shows about what it was worth in the currency the layout uses
-  on the day the item was bought. Totals add up those amounts. Other amounts,
-  such as what an item is worth now, are in the currency the layout uses. The
-  rates come from a table of past rates that is part of Dispatch-R, so this
-  never needs the internet. An item bought after the table ends uses the newest
-  rate in it. When Dispatch-R gets the rate for that day, from an update or from
-  the internet, it corrects the amount once, and the amount then stays the same.
-  With no rate for a currency, the price shows only as it was paid, and a total
-  shows how many items it leaves out. If a price is in another currency,
-  Dispatch-R needs the day the item was bought. If nobody entered that day, the
-  price shows only as it was paid, and totals leave it out. Prices and values in
-  tables, totals, charts, prints, and exports are left out for people who may
-  not see them, as in INV-27.
-- **INV-32.** Things beside the trains can be kept too, such as reference
-  books, timetables, and railroad documents, with their own simple fields
-  (title, author, year, publisher, type, price) and a place, like anything else.
+- **INV-31.** The collection can be summed up at a glance: how many cars of each
+  type, from each maker, of each road, or by any other field, as simple charts,
+  counts, and shares, with totals where a field holds an amount (such as what
+  the cars are worth), the way people use pivot tables on their spreadsheets
+  today. Records with no value in a field are counted too, not left out. Each
+  item has one value: what it is worth. A person types it in any currency
+  ("£85"). A value without a currency is in the currency the layout uses.
+  Dispatch-R keeps the value as it was typed. It also shows about how much that
+  is in the currency the layout uses, at the rate of the value's day. The
+  value's day is the day when it was typed. The person can enter another day,
+  such as the day it was bought. If a person types a new value, the earlier
+  values stay. Every earlier value keeps its day and currency. A person can see
+  the earlier values on the item and correct their days. What was paid in yen is
+  still there after the car is weathered and gets a decoder. Totals add up the
+  newest amounts. The rates come from a table of past rates that is part of
+  Dispatch-R. Dispatch-R never needs the internet for this. A value whose day is
+  after the end of the table uses the newest rate in it. When Dispatch-R gets
+  the rate for that day, from an update or from the internet, it corrects the
+  amount once, and the amount then stays the same. With no rate for a currency,
+  the value shows only as it was typed, and a total shows how many items it
+  leaves out. Prices and values in tables, totals, charts, prints, and exports
+  are left out for people who may not see them, as in INV-27.
+- **INV-32.** Things beside the trains can be kept too, such as reference books,
+  timetables, and railroad documents, with their own simple fields (title,
+  author, year, publisher, type, value) and a place, like anything else.
 - **INV-33.** Labels can carry a printed QR or bar code as well as the label
   code. Pointing a phone's camera at one opens that record (a box's label
   opens the item or set it belongs to). Scanning a box's label and then a
