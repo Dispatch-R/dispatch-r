@@ -85,7 +85,9 @@ pub(super) fn find_damaged_table(connection: &Connection) -> rusqlite::Result<Op
 // Returns the name of each table, and the names of its columns as one text.
 // `pragma_table_info` leaves out the column `checksum`, because SQLite
 // calculates that column.
-fn tables_with_columns(connection: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
+pub(super) fn tables_with_columns(
+    connection: &Connection,
+) -> rusqlite::Result<Vec<(String, String)>> {
     connection
         .prepare(
             "SELECT entry.name, group_concat(info.name, ', ' ORDER BY info.cid)

@@ -78,6 +78,19 @@ is older. For this reason, the caller also gives `join` a request that has a new
 save mark and no changes. If both databases had changes, `join` saves this
 request and the changes from the other install in one transaction.
 
+`LayoutDatabase::repair` adds the good rows of a damaged database to a good
+copy. The function first deletes each row that has a wrong checksum, and each
+row that belongs to a deleted request. It then calls `join`. If the function
+deletes a row that the good copy does not have, it returns the name of the lost
+value. If the structure of the file is damaged, or if a table has fewer rows
+than its index, the function returns an error, and the good copy stays as it
+was. The function cannot find an older page of the tables `fact` and `clash`.
+The function changes the damaged file. The caller first makes a copy of that
+file.
+
+TODO: Before you add a second migration, change `LayoutDatabase::repair`. The
+function refuses a damaged database that has the older tables.
+
 TODO: Use this crate in the server. The server needs this crate to save a
 change.
 

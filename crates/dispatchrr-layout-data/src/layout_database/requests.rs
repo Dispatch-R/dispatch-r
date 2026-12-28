@@ -131,7 +131,7 @@ impl LayoutDatabase {
             .prepare(
                 "SELECT request, position, type, record, was, now, is_waiting
                  FROM change JOIN request ON request.id = change.request
-                 WHERE is_waiting
+                 WHERE is_waiting = 1
                  ORDER BY number, request, position",
             )?
             .query_map([], |row| {
