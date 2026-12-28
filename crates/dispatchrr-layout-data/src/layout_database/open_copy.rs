@@ -35,7 +35,16 @@ impl LayoutDatabase {
     ) -> Result<T, OpenError> {
         let layout_id = read_layout_id(&self.connection)?.ok_or(OpenError::NoLayout)?;
         Self::open_copy(copy, layout_id)?.close()?;
+        self.with_attached(copy, work)
+    }
 
+    /// Opens a file beside the database under the name `copy`. This function
+    /// does not check the file.
+    pub(super) fn with_attached<T>(
+        &self,
+        copy: &Path,
+        work: impl FnOnce(&Connection) -> rusqlite::Result<T>,
+    ) -> Result<T, OpenError> {
         self.connection
             .execute("ATTACH ?1 AS copy", [sql_text(copy)])?;
         let result = work(&self.connection);
@@ -98,7 +107,7 @@ fn check_tables(connection: &Connection) -> Result<(), OpenError> {
 
 type TableEntry = (String, String, Option<String>);
 
-fn tables(connection: &Connection) -> rusqlite::Result<Vec<TableEntry>> {
+pub(super) fn tables(connection: &Connection) -> rusqlite::Result<Vec<TableEntry>> {
     connection
         .prepare("SELECT type, name, sql FROM sqlite_schema ORDER BY type, name")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?

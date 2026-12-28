@@ -12,6 +12,7 @@ mod compare;
 mod copy;
 mod join;
 mod open_copy;
+mod repair;
 mod requests;
 mod row_checksum;
 #[cfg(test)]
@@ -20,6 +21,7 @@ mod tests;
 pub use compare::CopyState;
 pub use copy::CopyError;
 pub use join::Clash;
+pub use repair::LostValue;
 
 // Each migration changes the tables of an older database to the tables of a
 // newer Dispatch-R. Never change a migration after a release. People have
@@ -65,7 +67,9 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
         checksum INTEGER NOT NULL AS (row_checksum(request, position, type, record, was, now, is_waiting)) STORED,
         PRIMARY KEY (request, position)
     ) STRICT, WITHOUT ROWID;
-    CREATE INDEX waiting_change ON change (request) WHERE is_waiting;
+    -- This index has every row. An index with only the waiting rows would not
+    -- show that a row is missing. See `repair.rs`.
+    CREATE INDEX change_by_waiting ON change (is_waiting);
 
     CREATE TABLE fact (
         record TEXT NOT NULL,
