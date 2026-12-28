@@ -346,8 +346,17 @@ class Explorer:
             focus = js(page, "focusNow()")
             if focus and not walk.step(focus):
                 break
+        self.press_arrows_in_radio_groups(page, js(page, "listMissed()"))
         for label in js(page, "focusMissed()"):
             self.report.add(self.place, "keyboard", "Tab never reached " + label)
+
+    def press_arrows_in_radio_groups(self, page, groups):
+        """Presses the arrow keys in each group of radio buttons, because Tab stops at only one button of a group."""
+        for index in range(groups):
+            for _ in range(min(js(page, f"focusRadioStop({index})"), TAB_LIMIT)):
+                page.keyboard.press("ArrowDown")
+                if not js(page, f"isStillInRadioGroup({index})"):
+                    break
 
 
 class TabWalk:
