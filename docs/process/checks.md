@@ -378,10 +378,14 @@ on its own from the repository root:
   [Linux](https://kernel.org/) and needs administrator rights:
   `sudo sh scripts/check-container.sh docker dispatchrr`.
 - The screen check's tests: `python -m unittest discover tools/screen-check/tests` (needs a browser).
+  First install `tools/screen-check/testers-requirements.txt`. If the package
+  `mcp` from that file is missing, Python skips the tests of
+  `tools/screen-check/try_jobs.py`.
   To pick the browser that the tests open, set `SCREEN_CHECK_BROWSER` to
   `chromium`, `firefox`, or `webkit`. Without a setting, the tests open
   `chromium`. The automatic checks run the tests in all three.
-  If a change touches `tools/screen-check` or
+  If a change touches `tools/screen-check`, `.agents/agents/phone-tester.md`,
+  `.claude/agents/phone-tester.md`, or
   `.github/workflows/screen-check-tests.yml`, the automatic checks run these tests
   on the pull request and on the main branch.
   One of these tests compares the table in the README with the checks in the

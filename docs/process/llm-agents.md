@@ -68,15 +68,19 @@ instructions for each helper:
   already designed.
 - The chore helper (`.agents/agents/chore.md`) does one mechanical job.
 - The reviewer (`.agents/agents/reviewer.md`) reviews a plan or a change.
+- The phone tester (`.agents/agents/phone-tester.md`) tries one job on a pretend
+  phone that shows Dispatch-R. To start a round of testers, follow the steps in
+  the [README of the screen check](../../tools/screen-check/README.md#testers-who-try-the-jobs).
 
 [Claude Code](https://claude.com/product/claude-code) finds its helpers in
 `.claude/agents/`. Each file there gives a helper's name, description, and
 tools. The rest of the file asks the helper to read its instructions in
-`.agents/agents/`. To change what a helper does, edit its file in
-`.agents/agents/`. If you use another LLM tool, start a new session. Then give
-the session the file in `.agents/agents/` for the helper that you want. The file
-`.claude/settings.json` stays where it is, because Claude Code reads the
-project's hooks and permissions there.
+`.agents/agents/`. The phone tester cannot open files, so the phone shows it the
+instructions. Never give the phone tester another tool. To change what a helper
+does, edit its file in `.agents/agents/`. If you use another LLM tool, start a
+new session. Then give the session the file in `.agents/agents/` for the helper
+that you want. The file `.claude/settings.json` stays where it is, because
+Claude Code reads the project's hooks and permissions there.
 
 ## Passages about the subject of your work
 

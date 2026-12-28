@@ -1,4 +1,4 @@
-"""Starts Dispatch-R's server on a made-up railroad for grade.py.
+"""Starts Dispatch-R's server on a made-up railroad for grade.py and try_jobs.py.
 
 The server gets a copy of a made-up railroad and settings that this file writes. It never opens a layout that someone
 uses, and it is connected to no command station.
@@ -27,7 +27,7 @@ IN_THIS_FOLDER = "jmri-implementation.user-files=profile:\n"
 
 
 class CannotGrade(Exception):
-    """Something that grade.py needs is missing or does not work."""
+    """Something that grade.py or try_jobs.py needs is missing or does not work."""
 
 
 def free_port():
@@ -73,7 +73,7 @@ def made_up_railroad(railroad):
     if not SERVER.exists():
         raise CannotGrade(f"{SERVER} is missing. Build it as docs/install.md describes.")
     # Without this line, `kill` would end this program at once, and the server would keep running.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit("grade.py was stopped"))
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("The made-up railroad was stopped"))
     with tempfile.TemporaryDirectory() as folder:
         port = free_port()
         data = write_folders(Path(folder), railroad, port)

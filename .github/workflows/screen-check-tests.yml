@@ -10,10 +10,14 @@ on:
     branches: [main]
     paths:
       - tools/screen-check/**
+      - .agents/agents/phone-tester.md
+      - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml
   pull_request:
     paths:
       - tools/screen-check/**
+      - .agents/agents/phone-tester.md
+      - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml
   workflow_dispatch:
 
@@ -49,7 +53,7 @@ jobs:
         with:
           node-version: "^22.22.2"
       - run: npm ci --prefix tools/screen-check/lint
-      - run: pip install -r tools/screen-check/requirements.txt
+      - run: pip install -r tools/screen-check/testers-requirements.txt
       # The screen checker downloads the Roboto font from GitHub
       # (https://github.com/), and GitHub sometimes refuses the download. This
       # step keeps the font file from one run to the next.

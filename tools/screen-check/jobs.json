@@ -1,17 +1,21 @@
 {
-  "about": "Jobs that a person does with Dispatch-R. `job` says what the person wants. grade.py does each job by its shortest way and counts the steps. `railroad` is a made-up railroad in crates/jmri-records/tests/layouts.",
+  "about": "Jobs that a person does with Dispatch-R. `job` says what the person wants. grade.py does each job by its shortest way and counts the steps. try_jobs.py gives the same jobs to testers. `railroad` is a made-up railroad in crates/jmri-records/tests/layouts.",
   "railroad": "mega.jmri",
   "jobs": [
     {
       "id": "find-locomotive",
-      "job": "Find out where locomotive BVN 5145 is.",
+      "job": "Find out where locomotive BVN 5145 is. Answer with the town and the track.",
       "steps": [{"tap": "card-shop"}, {"type": "5145", "in": "find"}],
-      "done": {"selector": "tr:has-text('BVN 5145') [data-value=place]:has-text('Yard 1')"}
+      "also": ["job-shop"],
+      "answer": ["Town 146", "Yard 1"],
+      "done": {"selector": "tr:has-text('BVN 5145') [data-value=place]:has-text('Town 146'):has-text('Yard 1')"}
     },
     {
       "id": "no-such-locomotive",
-      "job": "Find out that the railroad has no locomotive BVN 31875.",
+      "job": "Find out where locomotive BVN 31875 is. If the railroad has no such locomotive, answer: none.",
       "steps": [{"tap": "card-shop"}, {"type": "31875", "in": "find"}],
+      "also": ["job-shop"],
+      "answer": ["none"],
       "done": {"shows": "Nothing matches"}
     },
     {
@@ -22,10 +26,12 @@
     },
     {
       "id": "list-does-not-load",
-      "job": "Find out where locomotive BVN 5145 is, although the list does not load the first time.",
+      "job": "Find out where locomotive BVN 5145 is. Answer with the town and the track.",
       "no_list_until": "try-again",
       "steps": [{"tap": "card-shop"}, {"tap": "try-again"}, {"type": "5145", "in": "find"}],
-      "done": {"selector": "tr:has-text('BVN 5145') [data-value=place]:has-text('Yard 1')"}
+      "also": ["job-shop"],
+      "answer": ["Town 146", "Yard 1"],
+      "done": {"selector": "tr:has-text('BVN 5145') [data-value=place]:has-text('Town 146'):has-text('Yard 1')"}
     }
   ]
 }
