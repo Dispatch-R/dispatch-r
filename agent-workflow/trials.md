@@ -25,14 +25,15 @@ trial. Only the owner can decide to do that.
 
 ## Trials that are running
 
-The list has only trials of the way our agents work. We wrote it on December 27,
-2026. No trial on the list has ended.
+The list has only trials of the way our agents work. We last edited it on
+December 28, 2026. No trial on the list has ended.
 
 | Trial | Started | What we count | Result |
 |---|---|---|---|
 | Write a [retro](retros.md) for each pull request | December 25 (we count from December 26) | Failed checks and findings for every 100 pull requests | not known |
 | Write the retro when the pull request opens | December 27 | Merged pull requests without a finished retro | not known |
 | [Choose the model](choose-a-model.md) from a table | December 27 | The cost of each accepted pull request | not known |
+| [Check the quotes](../docs/process/review.md) of a reviewer | December 28 | Wrong quotes, and right quotes that the script reported | not known |
 
 ## Ideas that we changed or dropped
 

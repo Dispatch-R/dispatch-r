@@ -417,6 +417,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-risk-wording.py` (needs Vale),
   `pre-commit run untested-lines-tests --all-files`,
   `python3 scripts/tests/test-check-change-size.py`,
+  `python3 scripts/tests/test-check-review-quotes.py`,
   `python3 scripts/tests/test-run-speed-checks.py`,
   `python3 tools/layout-roundtrip/tests/test_roundtrip.py`,
   `python3 tools/layout-roundtrip/tests/test_check_edited.py`,
