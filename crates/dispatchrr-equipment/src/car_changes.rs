@@ -80,7 +80,7 @@ pub enum ChangeProblem {
     /// The item is a locomotive.
     NotACar,
     /// The change names a field that a car does not have, a value has the wrong
-    /// type, or `was` leaves out a field that is in `now`.
+    /// type, or `was` leaves out an old value that the change needs.
     BadValues {
         /// Explains the mistake to the author of the sending program.
         message: String,
