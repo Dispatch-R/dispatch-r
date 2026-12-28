@@ -63,16 +63,47 @@
   padding: 0;
 }
 
+/* If there is room, the road number and the type share one line. If there is
+   not enough room for both, the type goes on the next line. CSS can move words
+   to the next line inside one cell. However, the road number and the type are
+   in two cells. To get around this, the type cell starts with an invisible copy
+   of the road number. The copy and the visible road number are in the same
+   place. Only a card needs the copy. A look that draws columns can remove the
+   copy with `display: none`. */
+.equipment :is(.item, .type) {
+  grid-area: 1 / 1;
+}
+
 .equipment .item {
+  display: flex;
+  align-self: start;
+  justify-self: start;
+  text-align: start;
+}
+
+/* The type cell lies on top of the road number. Without the two lines about
+   `pointer-events`, a person cannot select the road number with a mouse. */
+.equipment .type {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: inherit;
-  text-align: start;
+  pointer-events: none;
 }
 
+.equipment .type > * {
+  pointer-events: auto;
+}
+
+.equipment .type .plate {
+  visibility: hidden;
+}
+
+/* The road number and its invisible copy need the same width. Without this
+   weight, the road number is bolder than the copy. */
 .equipment .plate {
   padding-inline: 0.7em;
+  font-weight: 700;
 }
 
 .equipment .label {

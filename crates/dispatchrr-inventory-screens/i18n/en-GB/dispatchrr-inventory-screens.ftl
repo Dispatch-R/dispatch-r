@@ -75,7 +75,9 @@ inventory-matches =
 # The name of the list and the headings of the columns are hidden on the screen.
 # A screen reader still reads them out loud.
 inventory-list = Rolling stock
-inventory-road-number-and-model = Road number with model or type
+inventory-road-number = Road number
+# If a car or locomotive has a model, such as GP38-2, this column shows the model.
+inventory-type = Type
 inventory-label = Label
 inventory-kept-at = Kept at
 inventory-remarks = Remarks

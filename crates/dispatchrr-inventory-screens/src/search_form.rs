@@ -4,6 +4,10 @@ use dioxus::prelude::*;
 use dispatchrr_core::FluentArgs;
 use dispatchrr_web_shell::words::{message, message_with};
 
+// Fluent puts the first character before each value in a message. It puts the
+// second character after the value. Both characters are invisible.
+const VALUE_MARKS: [char; 2] = ['\u{2068}', '\u{2069}'];
+
 /// Draws the search box and the Still to label button. The button is on the
 /// screen if any item needs a label, or if the person has already pressed the
 /// button.
@@ -53,7 +57,15 @@ pub(crate) fn SearchForm(
                         was_used.set(true);
                         on_switch.call(!only_unlabeled);
                     },
-                    {button}
+                    // A look can draw the number and the words differently. The
+                    // part with a digit is the number.
+                    for part in button.split(VALUE_MARKS).filter(|part| !part.is_empty()) {
+                        if part.contains(char::is_numeric) {
+                            bdi { class: "count", {part} }
+                        } else {
+                            span { class: "name", {part} }
+                        }
+                    }
                 }
             }
         }

@@ -38,7 +38,12 @@ fn locomotive(record_keys: RecordKeys) -> InventoryItem {
 fn row(item: InventoryItem) -> Vec<String> {
     let page = draw(vec![item]);
     let row = page.split("</thead>").nth(1).unwrap_or_default();
-    cells(row)
+    // The type cell starts with an invisible copy of the road number. See
+    // equipment.css for the reason.
+    let number = cells(row).remove(0);
+    let copy = format!(r#"<span class="plate" aria-hidden=true translate="no">{number}</span>"#);
+    assert!(row.contains(&copy), "{row}");
+    cells(&row.replace(&copy, ""))
 }
 
 fn draw(items: Vec<InventoryItem>) -> String {
@@ -66,7 +71,7 @@ const PLACE: &str = "Bookcase › Shelf 2 › Case A1";
 
 #[test]
 fn a_row_shows_the_number_type_label_and_place_of_a_car() {
-    let expected = ["ATSF 12345\nBoxcar", "0042", PLACE, ""];
+    let expected = ["ATSF 12345", "Boxcar", "0042", PLACE, ""];
     assert_eq!(row(boxcar()), expected);
 }
 
@@ -75,7 +80,7 @@ fn a_car_shows_the_readable_name_of_its_type() {
     let mut hopper = boxcar();
     hopper.details.type_name = String::from("HopCmnt");
     hopper.details.common_type = Some(CommonType::CementHopper);
-    assert_eq!(row(hopper)[0], "ATSF 12345\nCement Hopper");
+    assert_eq!(row(hopper)[1], "Cement Hopper");
 }
 
 #[test]
@@ -83,10 +88,10 @@ fn a_locomotive_shows_its_model_in_place_of_its_type() {
     let mut diesel = locomotive(RecordKeys::Equipment("ATSF12345".to_owned()));
     diesel.details.type_name = String::from("Diesel");
     diesel.details.common_type = Some(CommonType::Diesel);
-    assert_eq!(row(diesel.clone())[0], "ATSF 12345\nDiesel");
+    assert_eq!(row(diesel.clone())[1], "Diesel");
 
     diesel.details.common.model = String::from("GP38-2");
-    assert_eq!(row(diesel)[0], "ATSF 12345\nGP38-2");
+    assert_eq!(row(diesel)[1], "GP38-2");
 }
 
 // A key in the text file, such as `equipment-type-coal-hopper`, has the same
@@ -105,7 +110,7 @@ fn each_common_type_shows_its_own_name() {
         let mut item = boxcar();
         let common_type = serde_json::from_value(key.replace('-', "_").into());
         item.details.common_type = Some(common_type.unwrap());
-        assert_eq!(row(item)[0], format!("ATSF 12345\n{name}"));
+        assert_eq!(row(item)[1], name);
     }
 }
 
@@ -113,12 +118,7 @@ fn each_common_type_shows_its_own_name() {
 fn each_column_has_a_heading() {
     let page = draw(vec![boxcar()]);
     let (headings, _) = page.split_once("</thead>").unwrap();
-    let expected = [
-        "Road number with model or type",
-        "Label",
-        "Kept at",
-        "Remarks",
-    ];
+    let expected = ["Road number", "Type", "Label", "Kept at", "Remarks"];
     let headings = headings.split_once("</caption>").unwrap().1;
     assert_eq!(cells(headings), expected);
 }
@@ -131,7 +131,7 @@ fn a_road_number_without_a_label_code_is_shown_in_full() {
         copy_number: Some("1".to_owned()),
         ..RoadNumber::with_base("3150")
     };
-    assert_eq!(row(copy)[0], "ATSF 3150-1\nBoxcar");
+    assert_eq!(row(copy)[..2], ["ATSF 3150-1", "Boxcar"]);
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn a_locomotive_without_a_number_has_the_name_of_its_dcc_record() {
     without.details.common.road_name = String::new();
 
     for locomotive in [with_road_name, without] {
-        assert_eq!(row(locomotive)[0], "Big Boy\nBoxcar");
+        assert_eq!(row(locomotive)[..2], ["Big Boy", "Boxcar"]);
     }
 }
 
@@ -151,7 +151,7 @@ fn a_locomotive_without_a_number_has_the_name_of_its_dcc_record() {
 fn a_label_that_several_items_share_shows_the_number_of_the_item() {
     let mut second = boxcar();
     second.road_number.item_number = Some("2".to_owned());
-    assert_eq!(row(second)[1], "0042-2");
+    assert_eq!(row(second)[2], "0042-2");
 }
 
 #[test]
@@ -160,13 +160,13 @@ fn a_missing_label_is_shown_only_if_the_item_needs_one() {
         label_code: None,
         ..boxcar()
     };
-    assert_eq!(row(unlabeled.clone())[1], "");
+    assert_eq!(row(unlabeled.clone())[2], "");
 
     let still_to_label = InventoryItem {
         needs_label_code: true,
         ..unlabeled
     };
-    assert_eq!(row(still_to_label)[1], "No label");
+    assert_eq!(row(still_to_label)[2], "No label");
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn a_row_shows_where_an_item_is_and_what_is_wrong_with_it() {
         place: None,
         ..boxcar()
     };
-    assert_eq!(row(nowhere.clone())[2..], ["No place recorded", ""]);
+    assert_eq!(row(nowhere.clone())[3..], ["No place recorded", ""]);
 
     let cases = [
         (
@@ -197,8 +197,8 @@ fn a_row_shows_where_an_item_is_and_what_is_wrong_with_it() {
             ..not_placed.clone()
         };
         let remark = format!("In the shop: {name}");
-        assert_eq!(row(not_placed)[2..], ["No place recorded", &remark]);
-        assert_eq!(row(placed)[2..], [PLACE, &remark]);
+        assert_eq!(row(not_placed)[3..], ["No place recorded", &remark]);
+        assert_eq!(row(placed)[3..], [PLACE, &remark]);
     }
 }
 
@@ -207,20 +207,20 @@ fn a_lost_item_shows_the_last_place_that_was_recorded() {
     let mut lost = boxcar();
     lost.details.location_unknown = true;
     let last_place = format!("Place unknown. Last recorded place: {PLACE}");
-    assert_eq!(row(lost.clone())[2], last_place);
+    assert_eq!(row(lost.clone())[3], last_place);
 
     let never_placed = InventoryItem {
         place: None,
         ..lost
     };
-    assert_eq!(row(never_placed.clone())[2], "Place unknown");
+    assert_eq!(row(never_placed.clone())[3], "Place unknown");
 
     let last_in_the_shop = InventoryItem {
         shop: Some(ShopState::Stage(shop_track("Needs paint"))),
         ..never_placed
     };
     let last_place = "Last recorded in the shop: Needs paint";
-    assert_eq!(row(last_in_the_shop)[2..], ["Place unknown", last_place]);
+    assert_eq!(row(last_in_the_shop)[3..], ["Place unknown", last_place]);
 }
 
 // See section 3 of docs/architecture/0005-inventory.md for how to show an item
@@ -234,11 +234,11 @@ fn an_item_out_of_service_has_a_remark_unless_it_is_in_storage() {
         car
     };
     assert_eq!(
-        row(on_a_track_with(Some(Role::Layout)))[3],
+        row(on_a_track_with(Some(Role::Layout)))[4],
         "Out of service"
     );
-    assert_eq!(row(on_a_track_with(None))[3], "Out of service");
-    assert_eq!(row(on_a_track_with(Some(Role::Storage)))[3], "");
+    assert_eq!(row(on_a_track_with(None))[4], "Out of service");
+    assert_eq!(row(on_a_track_with(Some(Role::Storage)))[4], "");
 }
 
 // See section 5 of docs/architecture/0005-inventory.md for how an equipment
@@ -257,11 +257,11 @@ fn a_locomotive_shows_what_we_know_about_its_dcc_record() {
     };
     let no_dcc_record = locomotive(RecordKeys::Equipment(equipment()));
     let only_dcc_record = locomotive(RecordKeys::Dcc(dcc()));
-    assert_eq!(row(unread)[3], "DCC record cannot be read");
-    assert_eq!(row(no_dcc_record)[3], "No matching DCC record");
+    assert_eq!(row(unread)[4], "DCC record cannot be read");
+    assert_eq!(row(no_dcc_record)[4], "No matching DCC record");
     let remark = "Only a DCC record: Santa Fe 2650";
-    assert_eq!(row(only_dcc_record)[3], remark);
-    assert_eq!(row(locomotive(both))[3], "");
+    assert_eq!(row(only_dcc_record)[4], remark);
+    assert_eq!(row(locomotive(both))[4], "");
 }
 
 #[test]
@@ -273,8 +273,8 @@ fn the_remark_leaves_out_the_name_of_a_dcc_record_that_the_row_already_shows() {
 
     for (locomotive, name) in [(without_number, "Big Boy"), (same_name, "ATSF 12345")] {
         let row = row(locomotive);
-        assert_eq!(row[0], format!("{name}\nBoxcar"));
-        assert_eq!(row[3], "Only a DCC record");
+        assert_eq!(row[..2], [name, "Boxcar"]);
+        assert_eq!(row[4], "Only a DCC record");
     }
 }
 

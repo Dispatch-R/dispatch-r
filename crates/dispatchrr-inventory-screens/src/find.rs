@@ -191,10 +191,12 @@ fn ResultList(results: Results, is_old: bool, on_page: EventHandler<usize>) -> E
         p { role: "status", class: status_class, "data-announce": "", {status} }
 
         if total > 0 {
-            div { class: "results", "data-stale": is_old, aria_busy: is_old,
-                EquipmentList { items }
+            div { class: "list-page",
+                div { class: "results", "data-stale": is_old, aria_busy: is_old,
+                    EquipmentList { items }
+                }
+                PageButtons { page: search.page, total, on_page }
             }
-            PageButtons { page: search.page, total, on_page }
         }
     }
 }
