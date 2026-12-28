@@ -182,12 +182,13 @@ impl InUseMark {
 
         // The other install can be writing its mark at this moment.
         let found = loop {
-            match self.read()? {
-                None if start.elapsed() < self.pauses.until_visible => {
-                    wait(self.pauses.between_looks);
-                }
-                found => break found,
+            let found = self.read()?;
+
+            if found.is_some() || start.elapsed() >= self.pauses.until_visible {
+                break found;
             }
+
+            wait(self.pauses.between_looks);
         };
 
         match found {
@@ -491,6 +492,24 @@ mod tests {
         let old = second.read()?;
         second.take_if_unchanged(old.as_ref())?;
         second.take_if_unchanged(None)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_layout_without_a_mark_is_taken_after_a_short_time() -> TestResult {
+        let layout = tempdir()?;
+        let mark = install(layout.path(), "Laptop");
+        let other = mark.clone();
+        let start = Instant::now();
+        let taking = thread::spawn(move || other.take_if_unchanged(None));
+
+        while !taking.is_finished() {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            wait(PAUSES.between_looks);
+        }
+
+        taking.join().unwrap()?;
+        mark.check()?;
         Ok(())
     }
 
