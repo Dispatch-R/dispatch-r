@@ -1399,6 +1399,10 @@ dependencies = [
 [[package]]
 name = "dispatchrr-look-friendly"
 version = "0.0.1"
+dependencies = [
+ "dispatchrr-core",
+ "dispatchrr-web-shell",
+]
 
 [[package]]
 name = "dispatchrr-server"

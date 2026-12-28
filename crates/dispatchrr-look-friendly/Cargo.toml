@@ -3,11 +3,18 @@ name = "dispatchrr-look-friendly"
 description = "The Friendly look for Dispatch-R's screens."
 version.workspace = true
 edition.workspace = true
-rust-version = "1.85"
+rust-version = "1.88"
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 categories.workspace = true
+
+[dependencies]
+dispatchrr-core = { path = "../dispatchrr-core" }
+# TODO: Put the things that a look needs from the web shell in a small crate.
+# We can then change the web shell without changing the looks. Record 0001 in
+# docs/architecture/ describes the crate.
+dispatchrr-web-shell = { path = "../dispatchrr-web-shell" }
 
 [lints]
 workspace = true

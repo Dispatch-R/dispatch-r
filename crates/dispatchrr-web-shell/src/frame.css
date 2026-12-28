@@ -70,6 +70,10 @@ body {
   border: 0;
 }
 
+.settings-panel fieldset + fieldset {
+  margin-block-start: 1rem;
+}
+
 .choice input {
   flex: none;
   box-sizing: border-box;

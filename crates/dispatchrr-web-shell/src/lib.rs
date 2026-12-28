@@ -9,6 +9,7 @@ pub mod browser;
 pub mod frame;
 mod home;
 mod icons;
+pub mod looks;
 mod popup;
 pub mod settings;
 pub mod views;

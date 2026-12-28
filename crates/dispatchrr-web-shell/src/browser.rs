@@ -19,12 +19,13 @@ use web_sys::wasm_bindgen::prelude::Closure;
 use web_sys::{AbortController, FocusOptions, HtmlElement, MediaQueryList, Storage};
 
 use crate::frame::{Job, STYLE_SHEET, show_frame};
+use crate::looks::{LOOK_SETTING, Look, find_look};
 use crate::settings::{Settings, THEME_SETTING, Theme, saved_as};
 use crate::words::Words;
 
 /// Reads the web address and draws the matching view in the reader's language.
-/// Call this function once, in the page's root component. The CSS in `look`
-/// gives the page its colors, font, and borders.
+/// Call this function once, in the page's root component. The CSS in
+/// `style_sheet` puts the parts of each job's screen in their places.
 ///
 /// # Errors
 ///
@@ -33,20 +34,35 @@ use crate::words::Words;
 /// [`TextFileError`](dispatchrr_core::TextFileError). If a message is missing
 /// from the files, this function returns a
 /// [`MessageError`](dispatchrr_core::MessageError).
-pub fn show_page(files: &[TextFile], look: &str, home: fn() -> Element, jobs: &[Job]) -> Element {
+pub fn show_page(
+    files: &[TextFile],
+    style_sheet: &str,
+    looks: &'static [Look],
+    home: fn() -> Element,
+    jobs: &[Job],
+) -> Element {
     let words = use_hook(|| Words::new(files, &browser_languages()))?;
     set_page_language(&words);
     let settings = Settings {
+        looks,
+        look: use_look(looks),
         theme: use_theme(),
         save,
     };
     use_context_provider(|| words);
     let fragment = use_fragment();
+    // `document::Style` puts the CSS on the page once and ignores later
+    // changes. When a person picks another look, `use_look` replaces the CSS.
+    let look_style_sheet = use_hook(|| {
+        let look = find_look(looks, Some(*settings.look.peek()));
+        look.map_or("", |look| look.style_sheet)
+    });
     let frame = show_frame(home, jobs, &fragment(), settings)?;
 
     rsx! {
         document::Style { {STYLE_SHEET} }
-        document::Style { {look} }
+        document::Style { {style_sheet} }
+        document::Style { id: "look", {look_style_sheet} }
         {frame}
     }
 }
@@ -76,6 +92,33 @@ fn use_fragment() -> Signal<String> {
 fn listen(action: impl FnMut() + 'static) -> Function {
     let listener = Closure::<dyn FnMut()>::new(action);
     listener.into_js_value().unchecked_into()
+}
+
+// Puts the style sheet of the chosen look on the page. The screen checker tests
+// the page in every look. The checker reads the names of the looks from the
+// `data-looks` attribute.
+//
+// TODO: Save the look with the person's account. If the person signs in on
+// another device, that device should show the same look.
+fn use_look(looks: &'static [Look]) -> Signal<&'static str> {
+    use_hook(|| {
+        let names: Vec<_> = looks.iter().map(|look| look.name).collect();
+        mark_page("data-looks", &names.join(" "));
+    });
+
+    let chosen = use_signal(|| saved_look(looks));
+
+    use_effect(move || {
+        let Some(look) = find_look(looks, Some(chosen())) else {
+            return;
+        };
+
+        if let Some(style) = find("#look") {
+            style.set_text_content(Some(look.style_sheet));
+        }
+    });
+
+    chosen
 }
 
 // Puts the theme on the `html` element, so that the style sheets can read it.
@@ -111,10 +154,18 @@ fn save(setting: &str, value: &str) {
     }
 }
 
+fn saved_look(looks: &[Look]) -> &'static str {
+    let look = find_look(looks, saved(LOOK_SETTING).as_deref());
+    look.map_or("", |look| look.name)
+}
+
 fn saved_theme() -> Theme {
-    let saved = storage().and_then(|storage| storage.get_item(&saved_as(THEME_SETTING)).ok()?);
-    let theme = saved.and_then(|name| Theme::from_name(&name));
+    let theme = saved(THEME_SETTING).and_then(|name| Theme::from_name(&name));
     theme.unwrap_or_default()
+}
+
+fn saved(setting: &str) -> Option<String> {
+    storage()?.get_item(&saved_as(setting)).ok()?
 }
 
 fn device_asks_for_contrast() -> bool {
