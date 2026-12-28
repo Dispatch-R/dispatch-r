@@ -74,7 +74,8 @@ step, and can take each step one area at a time.
   trains lose power together (HW-15). They also show which command station
   reaches a locomotive standing there (0004, section 10). If Dispatch-R is not
   certain where a train is, the train counts as being on the section that lost
-  power.
+  power. A programming track is the exception: if only a programming track lost
+  power, the train does not count as being there (HW-15).
 - **A piece can record a top speed.** Each way through the piece can record a
   lower speed of its own. For example, the diverging way through a switch can
   record a lower speed than the straight way. Nobody has to record a speed. The

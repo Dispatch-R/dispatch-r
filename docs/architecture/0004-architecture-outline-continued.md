@@ -423,6 +423,23 @@ and the work of a helper machine.
   the power comes back on. While the power is off, a program cannot drive them.
   During a short circuit, Dispatch-R leaves every speed as it is. If Dispatch-R
   cannot tell why the power is off, it treats the cause as a short circuit.
+- **A driver or a program can turn a speed down but not up in two cases**
+  (HW-15): either the track has no power, or the command station has not yet
+  reported whether the power is on. Otherwise a train could start, or go faster
+  than before, when the power comes back on. A train that runs itself does not
+  start or speed up then either. If Dispatch-R is not certain where a train is,
+  the train counts as being on a track that has no power. A programming track
+  is the exception: if only a programming track has no power, the train does
+  not count as being on it ([0009](0009-track-model.md), section 2).
+  - **A throttle page** shows why the track has no power. If Dispatch-R cannot
+    tell why, the page shows that.
+  - **A throttle app** can still send a higher speed. Dispatch-R refuses that
+    speed and does not save it for later. If the app's protocol allows it,
+    Dispatch-R sends the app the reason and the speed that the locomotive
+    keeps. Dispatch-R cannot control what the app shows.
+  - **A handheld throttle that talks straight to the command station** is
+    outside Dispatch-R. Dispatch-R cannot refuse its speed. The train on that
+    throttle may start when the power comes back on.
 - **Bad-ordering a locomotive that is being driven never takes it off its
   throttle.** The bad order is recorded at once, and the locomotive stays on
   the throttle until it has stopped. Only then can it be released, and no other
@@ -434,9 +451,9 @@ and the work of a helper machine.
   starts nothing. The brake stops that train only. The emergency stop of
   every train is the button above (UI-4).
 
-TODO: decide what a throttle does while track power is off. A driver can turn
-the knob then. If someone then switches power back on from a handheld throttle,
-that driver's train may start.
+TODO: decide whether a driver can change direction while the track has no
+power. After a short circuit, a train goes on by itself and could then go the
+other way. Backing up can also clear a short circuit.
 
 See [0010](0010-train-safety.md) for the rules themselves: who may do what,
 speed caps, and time limits.
