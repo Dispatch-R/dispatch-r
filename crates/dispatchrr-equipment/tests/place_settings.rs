@@ -171,3 +171,21 @@ fn a_copy_number_is_read_in_the_layouts_form() {
     let reading = settings(CopyForm::Parentheses).read_item(&item, &PlaceLookup::default());
     assert_eq!(reading.road_number.copy_number.as_deref(), Some("1"));
 }
+
+#[test]
+fn every_setting_on_the_layout_can_find_another_code() {
+    let finds_other_code = |road_number, comment, code| {
+        let item = ItemEntry {
+            place: None,
+            road_number,
+            comment,
+        };
+        settings(CopyForm::Plain).finds_other_code(&item, code)
+    };
+
+    assert!(finds_other_code("12-0043", "", "0042"));
+    assert!(finds_other_code("12-0042", "1957 paint", "0042"));
+    assert!(finds_other_code("12", "1957 paint", ""));
+    assert!(!finds_other_code("12-0042", "0042 needs a coupler", "0042"));
+    assert!(!finds_other_code("12", "Needs a coupler", ""));
+}
