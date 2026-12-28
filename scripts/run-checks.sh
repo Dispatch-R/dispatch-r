@@ -11,14 +11,17 @@
 #     sh scripts/run-checks.sh message.txt
 #
 # pre-commit (https://pre-commit.com) runs the checks that
-# .pre-commit-config.yaml lists. If a check fails, pre-commit still runs the
-# other checks. If you have not installed the tool for a check, the check fails.
-# The output then names the tool. Do not edit files during the run. If a file
-# changes while a check runs, pre-commit reports that the check failed.
+# .pre-commit-config.yaml lists. The quick checks run first. They look at
+# wording, comments, and paths, among other things. If a quick check fails, the
+# script stops at once. The slow checks run after every quick check has passed. If
+# a slow check fails, the other slow checks still run. If you have not installed
+# the tool for a check, the check fails. The output then names the tool. Do not
+# edit files during the run. If a file changes while a check runs, pre-commit
+# reports that the check failed.
 #
-# pre-commit checks a commit message in a run of its own, so this script starts
-# pre-commit twice. A Makefile or just (https://just.systems/) could do that too,
-# but then you would have to install one more tool.
+# This script starts pre-commit several times. A Makefile or just
+# (https://just.systems/) could do that too. But then you would have to install
+# one more tool.
 #
 # If you have staged all your changes and every check passes, the script saves
 # an empty file in the folder review-records/passed-checks, inside the .git
@@ -29,19 +32,35 @@
 # the staged files. If you stage an edit later, the hash changes, so run the
 # script again.
 #
+# A later run can skip the slowest tests. They have the alias `program-tests` in
+# .pre-commit-config.yaml. The script skips them if only comments and documents
+# changed since the last run in which every check passed.
+# scripts/compare-without-comments.py finds out whether anything else changed. If
+# that script cannot find out, every check runs. If the slowest tests were
+# skipped, the script saves its empty file in the folder
+# review-records/passed-without-slow-tests. You can then ask for a review. Before
+# you push, run every check on the files that you are going to push:
+#
+#     sh scripts/run-checks.sh --full
+#
 # git-test (https://github.com/mhagger/git-test) also records which files
 # passed. But it saves no result while you have changes that are not committed,
 # and this project reviews a change before the commit.
 #
-# To ask whether every check passed on some files, give the script the hash that
+# To ask whether the checks passed on some files, give the script the hash that
 # `git write-tree` printed for the files:
 #
 #     sh scripts/run-checks.sh --has-passed HASH
 #
-# If every check passed, the script prints nothing and exits with status 0. If
-# not, the script prints what to do and exits with status 1. Any other status
-# means that the script could not find out. scripts/write-review-brief.py asks
-# before it writes a brief.
+# If the checks passed, the script prints nothing and exits with status 0. It does
+# the same if that run skipped the slowest tests. If the checks have not passed,
+# the script prints what to do and exits with status 1. Any other status means that
+# the script could not find out. Before scripts/write-review-brief.py writes a
+# brief, it asks this question.
+#
+# If an LLM agent pushes, pre-commit first runs this script with the option
+# --check-push. If the slowest tests were skipped on the pushed files, the script
+# refuses the push.
 #
 # If the first option is --dry-run, the script runs the checks and shows which
 # file it would save:
@@ -50,7 +69,9 @@
 
 set -u
 
-saved_results=$(git rev-parse --path-format=absolute --git-common-dir)/review-records/passed-checks || exit
+records=$(git rev-parse --path-format=absolute --git-common-dir)/review-records || exit
+full_runs=$records/passed-checks
+short_runs=$records/passed-without-slow-tests
 if [ "${1:-}" = --has-passed ]; then
     tree=${2:-}
     if [ -z "$tree" ]; then
@@ -58,7 +79,7 @@ if [ "${1:-}" = --has-passed ]; then
         exit 2
     fi
 
-    if [ -f "$saved_results/$tree" ]; then
+    if [ -f "$full_runs/$tree" ] || [ -f "$short_runs/$tree" ]; then
         exit 0
     fi
 
@@ -68,12 +89,30 @@ if [ "${1:-}" = --has-passed ]; then
     exit 1
 fi
 
+if [ "${1:-}" = --check-push ]; then
+    # pre-commit puts the pushed commit in PRE_COMMIT_TO_REF. If you run the
+    # command by hand, the script looks at your last commit.
+    tree=$(git rev-parse --verify --quiet "${PRE_COMMIT_TO_REF:-HEAD}^{tree}") || exit
+    if [ -f "$short_runs/$tree" ] && [ ! -f "$full_runs/$tree" ]; then
+        echo "The slowest tests have not run on the files that you want to push."
+        echo "Run \`sh scripts/run-checks.sh --full\`. Then push again."
+        exit 1
+    fi
+
+    exit 0
+fi
+
 status=0
 dry_run=no
-if [ "${1:-}" = --dry-run ]; then
-    dry_run=yes
+full=no
+while :; do
+    case ${1:-} in
+        --dry-run) dry_run=yes ;;
+        --full) full=yes ;;
+        *) break ;;
+    esac
     shift
-fi
+done
 
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT
@@ -81,7 +120,7 @@ trap 'rm -rf "$folder"' EXIT
 # Runs pre-commit, shows its output, and saves a copy of the output.
 run() {
     {
-        pre-commit run --color never --all-files "$@" 2>&1
+        pre-commit run --color never "$@" 2>&1
         echo $? >"$folder/status.txt"
     } | tee -a "$folder/output.txt"
     [ "$(cat "$folder/status.txt")" -eq 0 ] || status=1
@@ -93,36 +132,68 @@ unstaged_files() {
     git ls-files --others --exclude-standard
 }
 
+# If a check failed, names the failed checks and stops.
+stop_after_a_failure() {
+    [ "$status" -ne 0 ] || return 0
+    failed=$(sed -n 's/\.\.\.*Failed$//p' "$folder/output.txt")
+    echo
+    if [ -z "$failed" ]; then
+        echo "pre-commit could not run the checks. The output above gives the reason."
+        exit 1
+    fi
+
+    echo "These checks failed:"
+    echo "$failed" | sed 's/^/  /'
+    [ -z "$1" ] || echo "$1"
+    echo "The output above gives the reason for each one. After you fix them, run this script again."
+    exit 1
+}
+
+# If only comments and documents changed since the last run in which every check
+# ran and passed, the function succeeds.
+only_comments_changed() {
+    # Reading the names from `ls` is safe here, because each name is a hash.
+    # shellcheck disable=SC2012
+    last=$(ls -t "$full_runs" 2>/dev/null | head -n 1)
+    [ -n "$last" ] || return 1
+    python3 scripts/compare-without-comments.py "$last" "$tree"
+}
+
 tree=$(git write-tree) || exit 1
 skipped=${SKIP:-}
 
-# The script skips the comments-only hook, because that hook only prints comments
-# for a reviewer to read.
-SKIP="comments-only,$skipped" run --hook-stage manual
+echo "The quick checks run first."
 if [ $# -gt 0 ]; then
     # Without --all-files, pre-commit moves your unstaged changes out of the way
     # until the run ends.
-    run --hook-stage commit-msg --commit-msg-filename "$1"
+    run --all-files --fail-fast --hook-stage commit-msg --commit-msg-filename "$1"
+    stop_after_a_failure "The other checks did not run."
 fi
 
-echo
-failed=$(sed -n 's/\.\.\.*Failed$//p' "$folder/output.txt")
-if [ "$status" -ne 0 ] && [ -z "$failed" ]; then
-    echo "pre-commit could not run the checks. The output above gives the reason."
-    exit 1
-fi
-
-if [ "$status" -ne 0 ]; then
-    echo "These checks failed:"
-    echo "$failed" | sed 's/^/  /'
-    echo "The output above gives the reason for each one. After you fix them, run this script again."
-    exit 1
-fi
+# The script skips the comments-only hook, because that hook only prints comments
+# for a reviewer to read.
+export SKIP="comments-only,slow,program-tests,$skipped"
+run --all-files --fail-fast --hook-stage manual
+export SKIP="$skipped"
+stop_after_a_failure "The other checks did not run."
 
 if ! grep -q 'Passed$' "$folder/output.txt"; then
     echo "No check ran. This script runs the hooks with the stage \"manual\" in .pre-commit-config.yaml."
     exit 1
 fi
+
+echo
+echo "The quick checks passed. Now the slow checks run."
+run slow --all-files --hook-stage manual
+short=no
+if [ "$full" = no ] && [ -z "$(unstaged_files)" ] && only_comments_changed; then
+    short=yes
+else
+    run program-tests --all-files --hook-stage manual
+fi
+
+stop_after_a_failure ""
+echo
 
 if [ -n "$skipped" ]; then
     echo "SKIP is set, so these checks did not run: $skipped"
@@ -148,10 +219,17 @@ if [ "$(git write-tree)" != "$tree" ]; then
     exit 1
 fi
 
+results=$full_runs
+if [ "$short" = yes ]; then
+    results=$short_runs
+    echo "The slowest tests did not run, because only comments or documents changed since the last run in which every check passed."
+    echo "You can ask for a review now. Before you push, run \`sh scripts/run-checks.sh --full\`."
+fi
+
 if [ "$dry_run" = yes ]; then
-    echo "The checks passed on the staged files. Without --dry-run, the script would save the file $saved_results/$tree."
+    echo "The checks passed on the staged files. Without --dry-run, the script would save the file $results/$tree."
     exit 0
 fi
 
-mkdir -p "$saved_results" && : >"$saved_results/$tree" || exit 1
+mkdir -p "$results" && : >"$results/$tree" || exit 1
 echo "The checks passed on the staged files. The result is saved."

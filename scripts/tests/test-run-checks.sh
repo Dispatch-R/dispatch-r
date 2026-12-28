@@ -7,6 +7,8 @@
 
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR SKIP
+# Before a push, pre-commit sets this variable for every hook.
+unset PRE_COMMIT_TO_REF
 
 root=$(pwd)
 repo=$(mktemp -d)
@@ -15,6 +17,8 @@ failures=0
 
 cd "$repo" || exit 2
 git init -q .
+mkdir scripts
+cp "$root/scripts/compare-without-comments.py" "$root/scripts/documents-only.sh" scripts
 cat >.pre-commit-config.yaml <<'END'
 repos:
   - repo: local
@@ -23,7 +27,10 @@ repos:
       - {id: horn, name: horn, language: unsupported, entry: missing-horn-tool, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: bell, name: bell, language: unsupported, entry: echo ding, pass_filenames: false, always_run: true, verbose: true, stages: [manual]}
       - {id: printer, alias: comments-only, name: comments-only, language: unsupported, entry: echo all the comments, verbose: true, stages: [manual]}
+      - {id: compiler, alias: slow, name: compiler, language: unsupported, entry: test ! -e broken.txt, pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: engine, alias: program-tests, name: engine, language: unsupported, entry: test ! -e stalled.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: message, name: message, language: unsupported, entry: grep -q Add, stages: [commit-msg]}
+      - {id: caboose, name: caboose, language: unsupported, entry: grep -q roster, stages: [commit-msg]}
       - {id: edit, name: edit, language: unsupported, entry: grep -q loading cars.txt, pass_filenames: false, stages: [commit-msg]}
 END
 echo 'empty' >cars.txt
@@ -47,11 +54,19 @@ expect() {
     fi
 }
 
-expect 1 'missing-horn-tool' "a tool that is not installed"
-expect 1 'ding' "a check that comes after two failed checks"
-expect 1 'message.*Passed' "a good message after failed checks" good.txt
+# `did_run CHECK` looks for the result of CHECK in the output of the last run.
+did_run() { printf '%s\n' "$said" | grep -Eq "^$1\.+(Passed|Failed)$"; }
+
+expect 1 'The other checks did not run' "a quick check failed" good.txt
+! did_run bell || fail "a quick check ran after another quick check had failed"
+expect 1 'message.*Failed' "a bad message" bad.txt
+! did_run caboose || fail "a message check ran after another message check had failed"
+! did_run roster || fail "another check ran after the check of the message had failed"
+! did_run compiler || fail "a slow check ran after a quick check had failed"
+! did_run engine || fail "a slow test ran after a quick check had failed"
 
 touch roster.txt
+expect 1 'missing-horn-tool' "a tool that is not installed"
 export SKIP=horn
 expect 0 'roster.*Passed' "every check passes"
 export PRE_COMMIT_COLOR=always
@@ -65,6 +80,7 @@ expect 1 'message.*Failed' "a bad message" bad.txt
 
 expect 1 'These checks failed:.*' "a list of the failed checks" bad.txt
 expect 1 '^  message$' "the name of a failed check" bad.txt
+! did_run compiler || fail "a slow check ran after the check of the message had failed"
 
 # `saved` and `not_saved` look for the saved result of the files that are staged
 # now.
@@ -106,8 +122,77 @@ expect 0 'did not run: check-branch-size' "SKIP names only check-branch-size"
 saved "SKIP names only check-branch-size"
 export SKIP=
 
+touch broken.txt stalled.txt
+expect 1 '^  engine$' "a slow check and a slow test fail"
+expect 1 '^  compiler$' "a slow check and a slow test fail"
+rm broken.txt stalled.txt
+
+# `ran_short` fails the test if the last run included the slowest tests.
+# `ran_in_full` fails the test if the last run skipped them. Both functions also
+# check which result the script saved.
+short_result() { echo ".git/review-records/passed-without-slow-tests/$(git write-tree)"; }
+ran_short() {
+    ! did_run engine || fail "$1: the slow tests ran"
+    [ -f "$(short_result)" ] || fail "$1: the script did not save the result of the short run"
+    not_saved "$1"
+}
+ran_in_full() {
+    did_run engine || fail "$1: the slow tests did not run"
+    [ ! -e "$(short_result)" ] || fail "$1: the script saved the result of a short run"
+    saved "$1"
+}
+
+printf '#!/bin/sh\n# Loads a car.\necho load\n' >load.sh
+git add .
+expect 0 'load.sh has changes outside its comments' "a new script"
+ran_in_full "a new script"
+
+sed -i.old 's/Loads a car/Loads one car/' load.sh && rm load.sh.old
+git add .
+expect 0 'run-checks.sh --full' "a changed comment"
+ran_short "a changed comment"
+touch broken.txt
+expect 1 '^  compiler$' "if a comment changed, the checks that read comments still run"
+rm broken.txt
+
+sed -i.old 's/Loads one car/Loads two cars/' load.sh && rm load.sh.old
+git add .
+expect 0 'saved' "a second changed comment"
+ran_short "a second changed comment"
+
+# `check_push STATUS CASE` asks whether the last commit may be pushed.
+check_push() {
+    said=$(sh "$root/scripts/run-checks.sh" --check-push 2>&1)
+    status=$?
+    [ "$status" -eq "$1" ] || fail "$2. The test expected status $1. The script exited with status $status and printed: $said"
+}
+
+commit() { git -c user.name=test -c user.email=test@example.invalid commit -q -m "$1"; }
+commit "Two cars"
+check_push 1 "a push after a short run"
+PRE_COMMIT_TO_REF=0000 check_push 1 "a commit that does not exist"
+expect 0 'engine.*Passed' "a full run after a short run" --full
+saved "a full run after a short run"
+check_push 0 "a push after a full run"
+
+sed -i.old 's/echo load/echo unload/' load.sh && rm load.sh.old
+git add .
+expect 0 'load.sh has changes outside its comments' "a changed command"
+ran_in_full "a changed command"
+
+sed -i.old 's/echo unload/echo load/' load.sh && rm load.sh.old
+echo '# An older command' >>load.sh
+git add .
+expect 0 'load.sh has changes outside its comments' "a command from an older run"
+ran_in_full "a command from an older run"
+
+echo '# Three cars' >>load.sh
+expect 0 'engine.*Passed' "a changed comment that is not staged"
+git add .
+commit "Three cars"
+check_push 0 "a push of files that the script never checked"
+
 # All worktrees of a repository share the saved results.
-git -c user.name=test -c user.email=test@example.invalid commit -q -m base
 rm -r .git/review-records/passed-checks
 git worktree add -q "$repo-copy" 2>/dev/null
 cd "$repo-copy" || exit 2
@@ -132,6 +217,9 @@ answer() {
 
 passed=$(git rev-parse 'HEAD^{tree}')
 answer 0 '^$' "the checks passed on the files" "$passed"
+mkdir -p .git/review-records/passed-without-slow-tests
+touch .git/review-records/passed-without-slow-tests/roster
+answer 0 '^$' "a short run passed on the files" roster
 answer 1 'sh scripts/run-checks.sh' "the checks have not passed on the files" "$(git write-tree)"
 answer 2 'Give the hash' "no hash" ""
 expect 2 'Give the hash' "no hash after the option" --has-passed

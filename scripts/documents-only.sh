@@ -16,6 +16,13 @@
 # paths-filter runs only inside a workflow. The setting `paths-ignore` of
 # GitHub would skip the whole workflow. GitHub would then wait forever for the
 # required checks.
+#
+# To ask about one file, add --is-document and the path of the file. If the path
+# is on the list of documents, the script exits with status 0. If not, the
+# script exits with status 1. scripts/compare-without-comments.py runs a command
+# like this one:
+#
+#     sh scripts/documents-only.sh --is-document docs/VISION.md
 
 set -u
 
@@ -61,6 +68,11 @@ documents_only() {
 $files
 EOF
 }
+
+if [ "${1:-}" = --is-document ]; then
+    is_document "${2:-}"
+    exit
+fi
 
 if documents_only "${1:-}"; then
     echo documents_only=true

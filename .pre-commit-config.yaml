@@ -242,6 +242,7 @@ repos:
         types: [text]
 
       - id: personal-details-tests
+        alias: program-tests
         name: the personal-detail check's tests
         entry: python3 scripts/tests/test-check-personal-details.py
         language: unsupported
@@ -249,6 +250,7 @@ repos:
         files: ^scripts/(check-personal-details\.py|tests/test-check-personal-details\.py)$
 
       - id: layout-roundtrip-tests
+        alias: program-tests
         name: the tests of the layout round-trip tool
         entry: python3 -m unittest discover tools/layout-roundtrip/tests
         language: unsupported
@@ -272,6 +274,7 @@ repos:
         stages: [commit-msg]
 
       - id: private-terms-tests
+        alias: program-tests
         name: the private-list check's tests
         entry: python3 scripts/tests/test-check-private-terms.py
         language: unsupported
@@ -299,6 +302,7 @@ repos:
         types: [rust]
 
       - id: comment-wrap-tests
+        alias: program-tests
         name: the comment wrap check's tests
         entry: python3 scripts/tests/test-check-comment-wrap.py
         language: unsupported
@@ -306,6 +310,7 @@ repos:
         files: ^scripts/(check-comment-wrap\.py|tests/test-check-comment-wrap\.py)$
 
       - id: copied-text-tests
+        alias: program-tests
         name: the copied text check's tests
         entry: python3 scripts/tests/test-check-copied-text.py
         language: unsupported
@@ -313,6 +318,7 @@ repos:
         files: ^scripts/(check-copied-text\.py|tests/test-check-copied-text\.py)$
 
       - id: update-names-tests
+        alias: program-tests
         name: the railroad name script's tests
         entry: python3 scripts/tests/test-update-names.py
         language: unsupported
@@ -320,6 +326,7 @@ repos:
         files: ^(crates/railroad-names/update-names\.py|scripts/tests/test-update-names\.py)$
 
       - id: outside-links-tests
+        alias: program-tests
         name: the outside link check's tests
         entry: python3 scripts/tests/test-check-outside-links.py
         language: unsupported
@@ -327,6 +334,7 @@ repos:
         files: ^scripts/(check-outside-links\.py|tests/test-check-outside-links\.py)$
 
       - id: finished-checks-tests
+        alias: program-tests
         name: the tests of report-finished-checks.py
         entry: python3 scripts/tests/test-report-finished-checks.py
         language: unsupported
@@ -341,6 +349,7 @@ repos:
         types: [rust]
 
       - id: blank-lines-tests
+        alias: program-tests
         name: the blank line check's tests
         entry: python scripts/tests/test-check-blank-lines.py
         language: python
@@ -357,6 +366,7 @@ repos:
         files: ^(crates/.*(\.rs|Cargo\.toml)|scripts/separate-types\.toml|scripts/check-repeated-names\.py)$
 
       - id: repeated-names-tests
+        alias: program-tests
         name: the tests of check-repeated-names.py
         entry: python scripts/tests/test-check-repeated-names.py
         language: python
@@ -365,6 +375,7 @@ repos:
         files: ^scripts/(check-repeated-names\.py|tests/test-check-repeated-names\.py)$
 
       - id: changed-assertions-tests
+        alias: program-tests
         name: the changed-assertions script's tests
         entry: python scripts/tests/test-changed-assertions.py
         language: python
@@ -373,6 +384,7 @@ repos:
         files: ^scripts/(changed-assertions\.py|tests/test-changed-assertions\.py)$
 
       - id: review-quotes-tests
+        alias: program-tests
         name: the tests of check-review-quotes.py
         entry: python3 scripts/tests/test-check-review-quotes.py
         language: unsupported
@@ -380,6 +392,7 @@ repos:
         files: ^scripts/(check-review-quotes\.py|tests/test-check-review-quotes\.py)$
 
       - id: change-size-tests
+        alias: program-tests
         name: the change-size script's tests
         entry: python3 scripts/tests/test-check-change-size.py
         language: unsupported
@@ -387,6 +400,7 @@ repos:
         files: ^scripts/(check-change-size\.py|tests/test-check-change-size\.py)$
 
       - id: describe-risk-tests
+        alias: program-tests
         name: the tests of the script that describes a change's risk
         entry: python scripts/tests/test-describe-risk.py
         language: python
@@ -395,6 +409,7 @@ repos:
         files: ^scripts/(describe-risk|check-change-size|changed-assertions|tests/test-describe-risk)\.py$
 
       - id: untested-lines-tests
+        alias: program-tests
         name: the tests of check-untested-lines.py
         entry: python scripts/tests/test-check-untested-lines.py
         language: python
@@ -412,6 +427,7 @@ repos:
         files: ^(crates/.*/i18n/|crates/.*/(src|examples)/.*\.rs$|l10n\.toml$|scripts/check-translations\.py$)
 
       - id: translations-tests
+        alias: program-tests
         name: the translation check's tests
         entry: python scripts/tests/test-check-translations.py
         language: python
@@ -439,6 +455,7 @@ repos:
         exclude: ^\.pre-commit-config\.yaml$
 
       - id: ast-grep-tests
+        alias: program-tests
         name: the ast-grep rules' tests
         entry: ast-grep test --config .ast-grep/sgconfig.yml --skip-snapshot-tests
         language: python
@@ -447,6 +464,7 @@ repos:
         files: ^\.ast-grep/
 
       - id: ast-grep-path-tests
+        alias: program-tests
         name: the test that only the listed crates may open files
         entry: python scripts/tests/test-crate-does-io-paths.py
         language: python
@@ -489,6 +507,7 @@ repos:
         files: ^(docs/(ROADMAP\.md|architecture/.*|requirements/inventory\.md)|scripts/check-roadmap\.py)$
 
       - id: check-roadmap-tests
+        alias: program-tests
         name: the tests of check-roadmap.py
         entry: python3 scripts/tests/test-check-roadmap.py
         language: unsupported
@@ -496,6 +515,7 @@ repos:
         files: ^scripts/(check-roadmap\.py|tests/test-check-roadmap\.py)$
 
       - id: related-passages-tests
+        alias: program-tests
         name: the tests of find-related-passages.py
         entry: python3 scripts/tests/test-find-related-passages.py
         language: unsupported
@@ -528,6 +548,7 @@ repos:
         verbose: true
 
       - id: script-tests
+        alias: program-tests
         name: the check scripts' own tests
         entry: sh -c 'status=0; for test in scripts/tests/test-*.sh; do sh "$test" || status=1; done; exit $status'
         language: unsupported
@@ -576,7 +597,28 @@ repos:
         always_run: true
         stages: [pre-push]
 
+      # If only comments changed, scripts/run-checks.sh can skip the slowest tests.
+      # If the last run on the pushed files skipped those tests, this hook refuses
+      # an LLM agent's push.
+      - id: every-check-ran
+        name: the last run on the pushed files did not skip the slowest tests
+        entry: sh scripts/run-for-agents.sh sh scripts/run-checks.sh --check-push
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
+      - id: compare-without-comments-tests
+        alias: program-tests
+        name: the tests of compare-without-comments.py
+        entry: python scripts/tests/test-compare-without-comments.py
+        language: python
+        additional_dependencies: [*ast-grep-py]
+        pass_filenames: false
+        files: ^scripts/(compare-without-comments\.py|documents-only\.sh|tests/test-compare-without-comments\.py)$
+
       - id: review-gate-tests
+        alias: program-tests
         name: review gate tests
         entry: python3 scripts/tests/test-review-gate.py
         language: unsupported
@@ -593,22 +635,42 @@ repos:
   # Each check below is too slow for every commit or needs a tool that you
   # install yourself. scripts/run-checks.sh runs them all.
   #
+  # scripts/run-checks.sh runs the hooks of this file in three groups. The hooks
+  # with the alias `slow` or `program-tests` wait until every other hook has
+  # passed. The hooks with the alias `slow` run next. The hooks with the alias
+  # `program-tests` run last. If only comments and documents changed since the
+  # last run in which every check passed, the script skips the hooks with the
+  # alias `program-tests`.
+  #
+  # Before you give a hook that alias, find out which comments and documents of
+  # this repository it reads. If scripts/documents-only.sh lists such a document,
+  # add the document to `READ_BY_A_TEST` in scripts/compare-without-comments.py. If
+  # the hook looks for a word in comments, as check-untested-lines looks for
+  # `nomut`, add the word to `MARK_FOR_A_CHECK` in the same script.
+  #
   # TODO: let .github/workflows/ci.yml run these hooks by their IDs. Each command
   # is written in both files today, so a check can pass on your computer and fail
   # on GitHub (https://github.com/).
   - repo: local
     hooks:
       - &slow-check
-        id: clippy
-        name: clippy
-        entry: cargo clippy --workspace --all-targets --locked -- -D warnings
+        id: cargo-machete
+        name: no unused dependencies
+        entry: cargo machete
         language: unsupported
         pass_filenames: false
         always_run: true
         stages: [manual]
 
       - <<: *slow-check
+        id: clippy
+        alias: slow
+        name: clippy
+        entry: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - <<: *slow-check
         id: tests
+        alias: program-tests
         name: tests
         entry: cargo nextest run --workspace --locked
 
@@ -616,6 +678,7 @@ repos:
       # packages.
       - <<: *slow-check
         id: check-untested-lines
+        alias: program-tests
         name: a test for each changed line of a Python script
         entry: python scripts/check-untested-lines.py
         language: python
@@ -629,21 +692,25 @@ repos:
 
       - <<: *slow-check
         id: doctests
+        alias: slow
         name: the examples in the doc comments
         entry: cargo test --doc --workspace --locked
 
       - <<: *slow-check
         id: web-build
+        alias: slow
         name: the web page builds
         entry: cargo build -p dispatchrr-web -p dispatchrr-equipment -p dispatchrr-inventory --target wasm32-unknown-unknown --locked
 
       - <<: *slow-check
         id: doc-build
+        alias: slow
         name: the documentation of every crate builds
         entry: env RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --no-deps --locked
 
       - <<: *slow-check
         id: each-feature
+        alias: slow
         name: each Cargo feature builds by itself
         entry: cargo hack --each-feature check --workspace --locked
 
@@ -653,17 +720,13 @@ repos:
         entry: cargo deny --log-level error check bans sources licenses
 
       - <<: *slow-check
-        id: cargo-machete
-        name: no unused dependencies
-        entry: cargo machete
-
-      - <<: *slow-check
         id: check-comment-density
         name: no crate has too many comments
         entry: python3 scripts/check-comment-density.py
 
       - <<: *slow-check
         id: comment-density-tests
+        alias: program-tests
         name: the tests of check-comment-density.py
         entry: python3 scripts/tests/test-check-comment-density.py
 
