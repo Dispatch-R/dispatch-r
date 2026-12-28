@@ -13,12 +13,20 @@ numbers of published crates stay as they are.
 
 Run this script from the repository root:
 
-    python3 scripts/check-rust-versions-needed.py [--dry-run]
+    python3 scripts/check-rust-versions-needed.py [--dry-run] [--first-wait SECONDS]
 
 The script lists every `rust-version` that is too high. For each one, it also
 gives the lowest version that works. If any `rust-version` is too high, the
 script exits with status 1. If a command fails, or if the search finds no
 version that builds a crate, the script exits with status 2.
+
+cargo-msrv downloads a list of all versions of Rust. If the server with that list
+does not answer or refuses the download, the script waits, and then starts the
+search again. The script tries four times in all. It waits 10 seconds, then 30
+seconds, and then 90 seconds between the tries. After any other failure, the
+script stops at once. If the connection breaks in the middle of the download, the
+script also stops at once. cargo-msrv then reports an "I/O error", which can also
+mean that a disk is broken.
 
 cargo-msrv installs old versions of Rust with rustup (https://rustup.rs/).
 With `--dry-run`, the script lists the searches that it would do, and installs
@@ -33,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 # Rust 1.85 was the first Rust with the 2024 edition. No crate here can use a
@@ -49,6 +58,12 @@ WEB_PAGE = "dispatchrr-web"
 # These settings turn a warning into an error. A warning from an older Rust does
 # not show that a `rust-version` is right, so the search runs without them.
 FLAGS = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS")
+# If the server with the list of Rust versions does not answer or refuses the
+# download, the reason that cargo-msrv prints starts with these words.
+FAILED_DOWNLOAD = "HTTP error: "
+TRIES = 4
+# Each wait is this many times as long as the wait before it.
+LONGER = 3
 
 
 class CheckError(Exception):
@@ -58,15 +73,27 @@ class CheckError(Exception):
     """
 
 
+class DownloadError(CheckError):
+    """The script raises this error if the server with the list of Rust versions did not send it.
+
+    The server did not answer, or it refused the download.
+    """
+
+
 def events(printed):
     """Returns the JSON events that cargo-msrv printed."""
     return [json.loads(line) for line in printed.splitlines() if line.startswith("{")]
 
 
+def final_reasons(printed):
+    """Returns the reasons that cargo-msrv gave for its own failure. The function leaves out the compiler's errors."""
+    return [event["reason"]["description"] for event in printed if event.get("type") == "terminate_with_failure"]
+
+
 def reason(done):
     """Returns the explanation that the failed command printed."""
     printed = events(done.stderr)
-    reasons = [event["reason"]["description"] for event in printed if event.get("type") == "terminate_with_failure"]
+    reasons = final_reasons(printed)
 
     # If no version of Rust builds the crate, cargo-msrv gives only a general
     # reason. The compiler's errors are in the output of the last build.
@@ -82,9 +109,37 @@ def run(command, folder):
     done = subprocess.run(command, cwd=folder, env=environment, capture_output=True, text=True, check=False)
 
     if done.returncode:
-        raise CheckError(f"{' '.join(command)}\n{reason(done)}")
+        download_failed = any(text.startswith(FAILED_DOWNLOAD) for text in final_reasons(events(done.stderr)))
+        error = DownloadError if download_failed else CheckError
+        raise error(f"{' '.join(command)}\n{reason(done)}")
 
     return done
+
+
+def run_again_after_a_failed_download(command, folder, first_wait):
+    """Runs a command and returns its result.
+
+    After a `DownloadError`, this function waits and runs the command again. If
+    the last try also fails, the function raises `DownloadError`. After any other
+    failure, the function raises `CheckError` at once.
+    """
+    failed = 0
+
+    while True:
+        try:
+            return run(command, folder)
+        except DownloadError as error:
+            failed += 1
+
+            if failed == TRIES:
+                raise
+
+            seconds = first_wait * LONGER ** (failed - 1)
+            print(
+                f"{error}\nThe list of Rust versions did not download. Seconds until the next try: {seconds}",
+                file=sys.stderr,
+            )
+            time.sleep(seconds)
 
 
 def members(folder):
@@ -110,7 +165,7 @@ def web_page_crates(folder, names):
     return {line.split()[0] for line in printed.splitlines() if line} & names
 
 
-def lowest_for_target(folder, package, target):
+def lowest_for_target(folder, package, target, first_wait):
     """Returns the second number of the oldest Rust that builds the crate."""
     check = ["cargo", "check", "--locked", "--target", target]
     # The script does not build the tests for the browser, because a browser
@@ -120,17 +175,17 @@ def lowest_for_target(folder, package, target):
     search = ["cargo", "msrv", "--output-format", "json", "find", "--target", target]
     search += ["--manifest-path", package["manifest_path"]]
     search += ["--min", f"1.{OLDEST_MINOR}", "--max", package["declared"]]
-    printed = events(run([*search, "--", *check], folder).stderr)
+    printed = events(run_again_after_a_failed_download([*search, "--", *check], folder, first_wait).stderr)
     version = next(event["result"]["version"] for event in printed if event.get("type") == "subcommand_result")
     return minor(version)
 
 
-def lowest_needed(folder, package, targets):
+def lowest_needed(folder, package, targets, first_wait):
     """Returns the second number of the oldest Rust that builds every target."""
     needed = OLDEST_MINOR
 
     for target in targets:
-        needed = max(needed, lowest_for_target(folder, package, target))
+        needed = max(needed, lowest_for_target(folder, package, target, first_wait))
 
         if needed >= minor(package["declared"]):
             break
@@ -166,7 +221,7 @@ def lower_every_number(packages):
         manifest.write_text(lowered, encoding="utf-8")
 
 
-def too_high(folder):
+def too_high(folder, first_wait):
     """Returns one line for each crate with a `rust-version` that is too high."""
     metadata = members(folder)
     packages = by_name(metadata)
@@ -185,7 +240,7 @@ def too_high(folder):
         targets = [LINUX, WINDOWS] + ([BROWSER] if package["name"] in in_browser else [])
         # A crate that declares the oldest Rust has nothing to search for.
         searched = minor(package["declared"]) > OLDEST_MINOR
-        needed[package["name"]] = lowest_needed(folder, package, targets) if searched else OLDEST_MINOR
+        needed[package["name"]] = lowest_needed(folder, package, targets, first_wait) if searched else OLDEST_MINOR
 
     named = {package["name"]: package for package in packages}
     found = []
@@ -217,16 +272,23 @@ def plan(root):
 def main():
     parser = argparse.ArgumentParser(description="Finds a `rust-version` that is higher than the crate needs.")
     parser.add_argument("--dry-run", action="store_true", help="only list the searches that the script would do")
+    parser.add_argument(
+        "--first-wait",
+        type=int,
+        default=10,
+        metavar="SECONDS",
+        help="the number of seconds to wait after the first failed download (default: %(default)s)",
+    )
     root = Path.cwd()
 
-    dry_run = parser.parse_args().dry_run
+    options = parser.parse_args()
 
     try:
-        if dry_run:
+        if options.dry_run:
             print("\n".join(plan(root)))
             return 0
 
-        found = search_a_copy(root)
+        found = search_a_copy(root, options.first_wait)
     except CheckError as error:
         print(f"check-rust-versions-needed: the script cannot tell: {error}", file=sys.stderr)
         return 2
@@ -237,7 +299,7 @@ def main():
     return 1 if found else 0
 
 
-def search_a_copy(root):
+def search_a_copy(root, first_wait):
     """Returns the lines that `too_high` gives for a copy of the workspace."""
     # The script lowers each `rust-version` in a copy of the workspace. Your
     # files stay as they are.
@@ -245,7 +307,7 @@ def search_a_copy(root):
         folder = Path(temporary).resolve() / "workspace"
         ignored = shutil.ignore_patterns(".git", "target", "node_modules")
         shutil.copytree(root, folder, symlinks=True, ignore=ignored)
-        return too_high(folder)
+        return too_high(folder, first_wait)
 
 
 if __name__ == "__main__":
