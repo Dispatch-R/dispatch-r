@@ -3,6 +3,8 @@
 # good example and one broken example of each of these:
 #
 #   - a path in backticks in a guide;
+#   - a path in backticks in the instructions for a helper of an LLM agent;
+#   - a file in .claude/agents/ that names its own instructions in .agents/agents/;
 #   - a path and a glob in a workflow;
 #   - each of the three ways to cite a heading in Markdown:
 #       FILE.md ("Heading")
@@ -72,6 +74,13 @@ cat >docs/process/checks.md <<'MD'
 
 Run `scripts/nowhere.sh`.
 MD
+mkdir -p .agents/agents .claude/agents
+# shellcheck disable=SC2016 # the backticks are Markdown, not the shell's
+echo 'Run `scripts/tool.sh`, not `scripts/old.sh`.' >.agents/agents/helper.md
+# shellcheck disable=SC2016 # the backticks are Markdown, not the shell's
+echo 'Read `.agents/agents/helper.md`, not `.agents/agents/renamed.md`.' >.claude/agents/helper.md
+# shellcheck disable=SC2016 # the backticks are Markdown, not the shell's
+echo 'Read `.agents/agents/helper.md`.' >.claude/agents/other.md
 cat >README.md <<'MD'
 # Project
 MD
@@ -173,6 +182,9 @@ expected="AGENTS.md: \`notes/draft.txt\` $untracked
 AGENTS.md: \`scripts/missing.sh\` $untracked
 docs/process/checks.md: \`scripts/nowhere.sh\` $untracked
 docs/process/llm-agents.md: \`scripts/lost.sh\` $untracked
+.agents/agents/helper.md: \`scripts/old.sh\` $untracked
+.claude/agents/helper.md: \`.agents/agents/renamed.md\` $untracked
+.claude/agents/other.md: this file must name the helper's instructions, \`.agents/agents/other.md\`
 .github/workflows/ci.yml: \`scripts/*.py\` matches no file git tracks
 .github/workflows/ci.yml: \`scripts/gone.sh\` $untracked
 CODE_QUALITY.md:4: CONTRIBUTING.md has no heading \"Nope\"
@@ -210,6 +222,9 @@ echo '## Nope' >>CONTRIBUTING.md
 expect "with fixes not yet staged" "AGENTS.md: \`notes/draft.txt\` $untracked
 docs/process/checks.md: \`scripts/nowhere.sh\` $untracked
 docs/process/llm-agents.md: \`scripts/lost.sh\` $untracked
+.agents/agents/helper.md: \`scripts/old.sh\` $untracked
+.claude/agents/helper.md: \`.agents/agents/renamed.md\` $untracked
+.claude/agents/other.md: this file must name the helper's instructions, \`.agents/agents/other.md\`
 .github/workflows/ci.yml: \`scripts/*.py\` matches no file git tracks
 .github/workflows/ci.yml: \`scripts/gone.sh\` $untracked
 CODE_QUALITY.md:6: CONTRIBUTING.md has no heading \"Gone\"
@@ -228,6 +243,9 @@ AGENTS.md: \`scripts/missing.sh\` $untracked
 CODE_QUALITY.md: this guide is missing, or not tracked by git; \`git add\` it
 docs/process/checks.md: \`scripts/nowhere.sh\` $untracked
 docs/process/llm-agents.md: \`scripts/lost.sh\` $untracked
+.agents/agents/helper.md: \`scripts/old.sh\` $untracked
+.claude/agents/helper.md: \`.agents/agents/renamed.md\` $untracked
+.claude/agents/other.md: this file must name the helper's instructions, \`.agents/agents/other.md\`
 .github/workflows/ci.yml: \`scripts/*.py\` matches no file git tracks
 .github/workflows/ci.yml: \`scripts/gone.sh\` $untracked
 $sections

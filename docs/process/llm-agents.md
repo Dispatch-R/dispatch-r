@@ -59,6 +59,25 @@ brief. Start your own session in your clone. Claude Code uses the hooks of the
 folder where you start the session. Run your tools there too. The person's copy
 stays as they left it, and they can always carry on without you.
 
+## The helpers
+
+A helper is a subagent with a fixed job. The folder `.agents/agents/` holds the
+instructions for each helper:
+
+- The builder (`.agents/agents/builder.md`) builds one piece of work that is
+  already designed.
+- The chore helper (`.agents/agents/chore.md`) does one mechanical job.
+- The reviewer (`.agents/agents/reviewer.md`) reviews a plan or a change.
+
+[Claude Code](https://claude.com/product/claude-code) finds its helpers in
+`.claude/agents/`. Each file there gives a helper's name, description, and
+tools. The rest of the file asks the helper to read its instructions in
+`.agents/agents/`. To change what a helper does, edit its file in
+`.agents/agents/`. If you use another LLM tool, start a new session. Then give
+the session the file in `.agents/agents/` for the helper that you want. The file
+`.claude/settings.json` stays where it is, because Claude Code reads the
+project's hooks and permissions there.
+
 ## Passages about the subject of your work
 
 If your work changes what Dispatch-R shows, saves, or accepts, search for
