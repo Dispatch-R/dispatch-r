@@ -372,6 +372,13 @@ repos:
         pass_filenames: false
         files: ^scripts/(changed-assertions\.py|tests/test-changed-assertions\.py)$
 
+      - id: review-quotes-tests
+        name: the tests of check-review-quotes.py
+        entry: python3 scripts/tests/test-check-review-quotes.py
+        language: unsupported
+        pass_filenames: false
+        files: ^scripts/(check-review-quotes\.py|tests/test-check-review-quotes\.py)$
+
       - id: change-size-tests
         name: the change-size script's tests
         entry: python3 scripts/tests/test-check-change-size.py

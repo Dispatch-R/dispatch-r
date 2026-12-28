@@ -34,6 +34,9 @@ ideas could catch mistakes that our reviews miss.
   a program looks for the line in the file that the reviewer names. The idea
   comes from
   [toppingout](https://github.com/kaithoughtarchitect/toppingout/blob/main/skills/f-audit/audit-gate.mjs).
+  We added `scripts/check-review-quotes.py` on December 28, 2026, to check the
+  quotes in our own reviews. The page about [trials](trials.md) will have the
+  result.
 - **Watch the quality of the code over time.** In
   [SlopCodeBench](https://arxiv.org/abs/2603.24755), the code usually got worse
   while an agent kept adding to it. With better instructions, the code started

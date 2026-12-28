@@ -147,6 +147,18 @@ reviewers too. The reviewer gets nothing else.
   prints one message. Send the reviewer that message and add nothing. Do not give
   the reviewer your notes, a summary of your work, or a list of what you changed.
   Run `python3 scripts/write-review-brief.py -h` for the arguments.
+- Save each reviewer's whole reply in a file. If the reply is from a full review
+  of a staged change, check its quotes with this command. Put the path of the
+  file in place of `REPLY`. For `BASE` and `TREE`, use the two hashes in the line
+  of the brief that starts with "The staged tree":
+
+  ```sh
+  python3 scripts/check-review-quotes.py REPLY --base BASE --tree TREE
+  ```
+
+  If a quote is not in the file that the reviewer named, the script lists the
+  quote. Even if a quote is wrong, the finding may be right. Before you drop the
+  finding, look for the problem yourself.
 - If a reviewer's reply has a line that starts with "Escalate:", pass the line on
   to the person the work is for. The reviewer is asking for a stronger model to
   take over. Do not turn the request down yourself.
@@ -495,7 +507,11 @@ leave it out, and if nothing is left, say so plainly.
 1. **Findings that matter** (at most 8, most serious first). For each:
    - a one-line title, marked either *would regret approving without this* or
      *worth fixing*;
-   - what is wrong, quoting the work;
+   - what is wrong. Quote the work word for word. If you leave something out,
+     write "..." there. Put the quote on lines of its own that start with `> `.
+     Name the file on the line above the quote (for example,
+     `File: docs/process/checks.md`). The author runs a script to check that the
+     quote is in that file. Do not start any other line with `>`;
    - the requirement ID or the source you checked;
    - what will go wrong if nobody fixes the problem;
    - the smallest change that would fix it;
