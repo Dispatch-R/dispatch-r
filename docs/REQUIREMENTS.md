@@ -377,12 +377,21 @@ The inventory and shop requirements, INV-1 onward, are in
   and only then disconnects.
 - **HW-15.** If someone switches track power off, Dispatch-R sets every
   locomotive that it drives on that track to zero. Those locomotives stay
-  stopped when the power comes back on. While the power is off, a program cannot
-  drive them. During a short circuit, Dispatch-R leaves every speed as it is. If
-  Dispatch-R cannot tell why the power is off, it does the same. The trains on
-  the shorted track stand still until someone clears the short circuit.
-  Dispatch-R then lets them go on. A handheld throttle on the command station
-  itself is outside this (HW-4).
+  stopped when the power comes back on. While the power is off, a program
+  cannot drive them. During a short circuit, Dispatch-R leaves every speed as
+  it is. If Dispatch-R cannot tell why the power is off, it does the same. The
+  trains on the shorted track stand still until someone clears the short
+  circuit. Dispatch-R then lets them go on. A driver or a program can turn a
+  speed down but not up in two cases: either the track has no power, or the
+  command station has not yet reported whether the power is on. A train that
+  runs itself does not start or speed up then either. If Dispatch-R is not
+  certain where a train is, the train counts as being on a track that has no
+  power. A programming track is the exception: if only a programming track has
+  no power, the train does not count as being on it. A throttle page shows why
+  the track has no power. If Dispatch-R cannot tell why the power is off, the
+  page shows that. If a throttle app sends a higher speed, Dispatch-R refuses
+  that speed. A handheld throttle on the command station itself is outside
+  these rules (HW-4).
 - **HW-16.** If a locomotive is bad-ordered while someone is driving it,
   Dispatch-R records the bad order at once. The locomotive stays on the
   throttle until it has stopped, and then it can be released. A throttle app
