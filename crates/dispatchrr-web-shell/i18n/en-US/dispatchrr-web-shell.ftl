@@ -56,3 +56,7 @@ web-shell-theme-auto = Auto
 web-shell-theme-light = Light
 web-shell-theme-dark = Dark
 web-shell-theme-contrast = High contrast
+
+# A button in a form shows this hint until a person picks something from the
+# button's list.
+web-shell-choose = Choose…

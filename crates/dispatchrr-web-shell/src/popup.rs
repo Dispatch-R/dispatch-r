@@ -1,5 +1,5 @@
-//! Opens and closes the frame's popups. For example, the More button opens a
-//! list of jobs. Only one popup is open at a time.
+//! Opens and closes popups. For example, the More button opens a list of jobs.
+//! Only one popup is open at a time.
 //!
 //! TODO: Let the browser open and close the popups. HTML has a `popover`
 //! attribute for that, but some people's browsers are too old to support it.
@@ -9,13 +9,15 @@ use dioxus::core::queue_effect;
 use dioxus::prelude::*;
 
 use crate::browser::focus_without_scrolling;
-use crate::icons::{MORE_ICON, PERSON_ICON, draw_icon};
+use crate::icons::draw_icon;
 
 /// A list or a panel that opens on top of the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Popup {
     MoreJobs,
     Settings,
+    /// The text is the `id` of a [`Picker`](crate::picker::Picker).
+    Picker(&'static str),
 }
 
 impl Popup {
@@ -25,13 +27,7 @@ impl Popup {
         match self {
             Self::MoreJobs => "more-jobs",
             Self::Settings => "your-settings",
-        }
-    }
-
-    const fn icon(self) -> &'static str {
-        match self {
-            Self::MoreJobs => MORE_ICON,
-            Self::Settings => PERSON_ICON,
+            Self::Picker(id) => id,
         }
     }
 }
@@ -49,23 +45,29 @@ pub(crate) fn close_others(kept: Popup, open: Signal<Option<Popup>>) {
     }
 }
 
-/// Closes the open popup when a person presses Escape. The keyboard focus goes
-/// back to the button that opened the popup.
-pub(crate) fn close_on_escape(key: &Key, mut open: Signal<Option<Popup>>) {
+/// Closes the open popup when a person presses Escape.
+pub(crate) fn close_on_escape(key: &Key, open: Signal<Option<Popup>>) {
+    if *key == Key::Escape {
+        return_to_button(open);
+    }
+}
+
+/// Closes the open popup. The keyboard focus goes back to the button that
+/// opened the popup.
+pub(crate) fn return_to_button(mut open: Signal<Option<Popup>>) {
     let Some(popup) = open() else {
         return;
     };
 
-    if *key == Key::Escape {
-        open.set(None);
-        queue_effect(move || focus_without_scrolling(&format!("[data-control={}]", popup.id())));
-    }
+    open.set(None);
+    queue_effect(move || focus_without_scrolling(&format!("[data-control={}]", popup.id())));
 }
 
 /// Draws the button that opens and closes a popup.
 pub(crate) fn popup_button(
     popup: Popup,
     component: &str,
+    icon: &str,
     label: &str,
     mut open: Signal<Option<Popup>>,
 ) -> Element {
@@ -93,7 +95,7 @@ pub(crate) fn popup_button(
                 open.set(Some(popup));
                 queue_effect(move || focus_without_scrolling(&format!("#{}", popup.id())));
             },
-            {draw_icon(popup.icon())}
+            {draw_icon(icon)}
             {label}
         }
     }

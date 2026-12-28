@@ -235,6 +235,18 @@ pub fn show_from_top(selector: &str) {
     }
 }
 
+/// If a part of the page is out of sight, this function scrolls until a person
+/// can see that part.
+pub(crate) fn scroll_into_sight(selector: &str) {
+    let Some(element) = find(selector) else {
+        return;
+    };
+
+    let options = web_sys::ScrollIntoViewOptions::new();
+    options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+    element.scroll_into_view_with_scroll_into_view_options(&options);
+}
+
 /// Writes a problem to the browser's console. A developer can read the problem
 /// there.
 pub fn warn(problem: &CapturedError) {

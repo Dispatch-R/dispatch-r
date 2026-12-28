@@ -1,16 +1,17 @@
 //! Checks the frame that every screen shares.
 
 mod common;
+#[path = "common/events.rs"]
+mod events;
+#[path = "common/keys.rs"]
+mod keys;
 
-use std::any::Any;
 use std::cell::RefCell;
-use std::rc::Rc;
 
-use dioxus::core::{AttributeValue, ElementId, Mutation, Mutations, NoOpMutations};
+use dioxus::core::{Mutations, NoOpMutations};
 use dioxus::prelude::*;
 use dioxus_html::{
-    PlatformEventData, SerializedFocusData, SerializedFormData, SerializedHtmlEventConverter,
-    SerializedKeyboardData, SerializedMouseData, set_event_converter,
+    PlatformEventData, SerializedFormData, SerializedHtmlEventConverter, set_event_converter,
 };
 use dispatchrr_core::MessageError;
 use dispatchrr_web_shell::Home;
@@ -20,6 +21,8 @@ use dispatchrr_web_shell::views::View;
 use dispatchrr_web_shell::words::{TEXT_FILES, Words};
 
 use common::use_settings;
+use events::{click, control, send};
+use keys::{element_that_listens_for, focus, press};
 
 const JOBS: &[Job] = &[
     Job {
@@ -305,49 +308,6 @@ fn the_first_page_has_the_same_jobs_as_the_list_beside_it() {
     }
 }
 
-fn element_that_listens_for(name: &str, changes: &Mutations) -> Option<ElementId> {
-    changes.edits.iter().find_map(|change| match change {
-        Mutation::NewEventListener { name: event, id } if event == name => Some(*id),
-        _ => None,
-    })
-}
-
-/// Finds the control that has this name in its `data-control` attribute.
-fn control(name: &str, changes: &Mutations) -> Option<ElementId> {
-    changes.edits.iter().find_map(|change| match change {
-        Mutation::SetAttribute {
-            name: "data-control",
-            value: AttributeValue::Text(text),
-            id,
-            ..
-        } if text == name => Some(*id),
-        _ => None,
-    })
-}
-
-fn send(page: &VirtualDom, id: ElementId, event: &str, data: PlatformEventData) {
-    let data: Rc<dyn Any> = Rc::new(data);
-    page.runtime()
-        .handle_event(event, Event::new(data, true), id);
-}
-
-fn click(page: &VirtualDom, id: ElementId) {
-    let data = PlatformEventData::new(Box::new(SerializedMouseData::default()));
-    send(page, id, "click", data);
-}
-
-fn focus(page: &VirtualDom, id: ElementId) {
-    let data = PlatformEventData::new(Box::new(SerializedFocusData::default()));
-    send(page, id, "focusin", data);
-}
-
-fn press(page: &VirtualDom, id: ElementId, key: Key) {
-    let place = Location::Standard;
-    let none = Modifiers::empty();
-    let data = SerializedKeyboardData::new(key, Code::Unidentified, place, false, none, false);
-    send(page, id, "keydown", PlatformEventData::new(Box::new(data)));
-}
-
 fn page_with_five_jobs() -> (VirtualDom, Mutations) {
     set_event_converter(Box::new(SerializedHtmlEventConverter));
     let props = PageWithManyJobsProps {
@@ -380,7 +340,7 @@ fn the_more_jobs_button_opens_and_closes_a_list_of_the_other_jobs() {
         &|page| click(page, button),
         &|page| click(page, frame),
         &|page| focus(page, frame),
-        &|page| press(page, button, Key::Escape),
+        &|page| press(page, button, Key::Escape, false),
     ];
 
     // The bar always has links to Home and three jobs. The open list has links
@@ -397,7 +357,7 @@ fn the_more_jobs_button_opens_and_closes_a_list_of_the_other_jobs() {
     // on the button then closes the list.
     click(&page, button);
     assert_eq!(count_links_on_bar(&mut page), 6);
-    press(&page, button, Key::Tab);
+    press(&page, button, Key::Tab, false);
     click(&page, button);
     assert_eq!(count_links_on_bar(&mut page), 4);
 }
@@ -476,7 +436,12 @@ fn the_settings_panel_stays_open_and_saves_each_choice_that_a_person_picks() {
         assert!(choice.contains(&format!(">{label}</label>")), "{drawn}");
     }
 
-    press(&page, control("theme-auto", &panel).unwrap(), Key::Escape);
+    press(
+        &page,
+        control("theme-auto", &panel).unwrap(),
+        Key::Escape,
+        false,
+    );
     assert_eq!(open_popups(&mut page), [""; 0]);
 }
 

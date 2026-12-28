@@ -10,6 +10,7 @@ pub mod frame;
 mod home;
 mod icons;
 pub mod looks;
+pub mod picker;
 mod popup;
 pub mod settings;
 pub mod views;

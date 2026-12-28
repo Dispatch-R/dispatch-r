@@ -4,6 +4,7 @@
 use dioxus::prelude::*;
 
 use crate::frame::{Job, home_link, job_link, list_groups};
+use crate::icons::MORE_ICON;
 use crate::popup::{Popup, close_on_escape, close_others, close_popup, popup_button};
 use crate::words::message;
 
@@ -68,7 +69,7 @@ pub(crate) fn draw_bar(jobs: &[Job], current: &str, open: Signal<Option<Popup>>)
                 li { {home} }
                 {links.into_iter()}
                 if !others.is_empty() {
-                    li { {popup_button(Popup::MoreJobs, "bar-link", &more, open)} }
+                    li { {popup_button(Popup::MoreJobs, "bar-link", MORE_ICON, &more, open)} }
                 }
             }
         }
