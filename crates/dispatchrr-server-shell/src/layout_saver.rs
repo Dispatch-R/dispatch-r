@@ -828,6 +828,18 @@ mod tests {
         Ok(())
     }
 
+    // On Windows, nobody can move or remove a folder while a program has a file
+    // in it open. The saver opens the in-use mark for a moment at each refresh.
+    fn move_folder(from: &Path, to: &Path) -> TestResult {
+        wait_until("the folder is moved", || fs::rename(from, to).is_ok())
+    }
+
+    fn remove_folder(folder: &Path) -> TestResult {
+        wait_until("the folder is removed", || {
+            fs::remove_dir_all(folder).is_ok() || !folder.exists()
+        })
+    }
+
     // The file server is down when Dispatch-R starts. The path of the share
     // then leads to an empty folder. Later the server comes back.
     #[test]
@@ -842,8 +854,8 @@ mod tests {
         let saver = computer.start()?;
         wait(SEVERAL_TRIES);
         assert_eq!(fs::read_dir(&club)?.count(), 0);
-        fs::remove_dir(&club)?;
-        fs::rename(computer.path("server"), &club)?;
+        remove_folder(&club)?;
+        move_folder(&computer.path("server"), &club)?;
         computer.wait_for(NEXT_COPY)?;
         finish(saver)
     }
@@ -856,15 +868,15 @@ mod tests {
         let club = computer.path("Club.jmri");
         let saver = computer.start()?;
         computer.wait_for(NEXT_COPY)?;
-        fs::rename(&club, computer.path("moved"))?;
+        move_folder(&club, &computer.path("moved"))?;
         fs::create_dir(&club)?;
         fs::write(club.join("roster.xml"), "<other-roster/>")?;
         let before = contents(&club)?;
         wait(SEVERAL_TRIES);
         assert_eq!(contents(&club)?, before);
 
-        fs::remove_dir_all(&club)?;
-        fs::rename(computer.path("moved"), &club)?;
+        remove_folder(&club)?;
+        move_folder(&computer.path("moved"), &club)?;
         computer.wait_for("Club.jmri/dispatch-r/layout-3.sqlite3")?;
         finish(saver)?;
         assert!(!computer.path(MARK).exists());
