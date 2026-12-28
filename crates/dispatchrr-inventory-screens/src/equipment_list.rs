@@ -13,7 +13,8 @@ use crate::type_text::model_or_type;
 pub fn EquipmentList(items: Vec<InventoryItem>) -> Element {
     let caption = message("inventory-list")?;
     let columns = [
-        message("inventory-road-number-and-model")?,
+        message("inventory-road-number")?,
+        message("inventory-type")?,
         message("inventory-label")?,
         message("inventory-kept-at")?,
         message("inventory-remarks")?,
@@ -38,6 +39,7 @@ pub fn EquipmentList(items: Vec<InventoryItem>) -> Element {
 }
 
 fn draw_row(item: &InventoryItem) -> Element {
+    let number = name(item);
     let place = place(item)?;
     let remarks = remarks(item)?;
     let model_or_type = model_or_type(item)?;
@@ -47,8 +49,13 @@ fn draw_row(item: &InventoryItem) -> Element {
     rsx! {
         tr { class: "equipment", role: "row",
             th { class: "item", scope: "row", role: "rowheader",
-                span { class: "plate", translate: "no", "data-value": "road-number", {name(item)} }
-                span { class: "type", {model_or_type} }
+                span { class: "plate", translate: "no", "data-value": "road-number", {number.clone()} }
+            }
+            td { class: "type", role: "cell",
+                // The type cell starts with an invisible copy of the road
+                // number. See equipment.css for the reason.
+                span { class: "plate", aria_hidden: true, translate: "no", {number} }
+                span { {model_or_type} }
             }
             td { class: "label", role: "cell",
                 if let Some(label) = label {

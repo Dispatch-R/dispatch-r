@@ -113,6 +113,11 @@ async fn the_screen_searches_after_a_person_stops_typing() {
     screen.assert_shows(&["Boxcar", LIST], &[]);
 }
 
+// Draws the words and the number on the Still to label button.
+fn still_to_label(count: &str) -> String {
+    format!(r#"<span class="name">Still to label </span><bdi class="count">{count}</bdi>"#)
+}
+
 // See ARCH-8 in `docs/REQUIREMENTS.md` for the size of the largest layout.
 #[tokio::test]
 async fn a_person_can_search_the_largest_layout() {
@@ -127,7 +132,7 @@ async fn a_person_can_search_the_largest_layout() {
     screen.click(NEXT);
     screen.assert_shows(&["Hopper", "Page 2"], &[]);
     screen.click(STILL_TO_LABEL);
-    screen.assert_shows(&["Still to label 1,000", "Page 1"], &[]);
+    screen.assert_shows(&[&still_to_label("1,000"), "Page 1"], &[]);
 }
 
 #[tokio::test]
@@ -200,7 +205,7 @@ fn the_still_to_label_button_opens_the_first_page() {
 #[test]
 fn the_still_to_label_button_is_shown_if_an_item_needs_a_label() {
     let screen = Screen::open([cars(3, "Boxcar"), cars_without_a_label(8, "Hopper")].concat());
-    screen.assert_shows(&["Still to label 8", "aria-pressed=false"], &[]);
+    screen.assert_shows(&[&still_to_label("8"), "aria-pressed=false"], &[]);
 
     let screen = Screen::open(cars(3, "Boxcar"));
     screen.assert_shows(&[], &["Still to label"]);
@@ -213,7 +218,45 @@ fn the_still_to_label_button_stays_after_a_click() {
     screen.click(STILL_TO_LABEL);
     screen.receive(cars(1, "Boxcar"));
     screen.click(STILL_TO_LABEL);
-    screen.assert_shows(&["Still to label 0", "aria-pressed=false"], &[]);
+    screen.assert_shows(&[&still_to_label("0"), "aria-pressed=false"], &[]);
+}
+
+// In another language, the number can come first, and the words can depend on
+// the number.
+#[test]
+fn a_translator_can_reorder_the_still_to_label_button() {
+    let translation = TextFile {
+        language: "en-CA",
+        text: "inventory-still-to-label = { $count ->
+            [one] { $count } car needs a label
+           *[other] { $count } cars need labels
+        }",
+        ..TEXT_FILES[0]
+    };
+    let files = [&[translation], TEXT_FILES].concat();
+
+    for (count, words) in [(1, "car needs a label"), (2, "cars need labels")] {
+        let items = cars_without_a_label(count, "Hopper");
+        let screen = Screen::open_in("en-CA", files.clone(), items);
+        let button = format!(r#"<bdi class="count">{count}</bdi><span class="name"> {words}"#);
+        screen.assert_shows(&[&button], &[]);
+    }
+}
+
+// A look can draw one sheet of paper behind the element that holds the list and
+// the page buttons.
+#[test]
+fn one_element_holds_the_list_and_the_page_buttons() {
+    let page = Screen::open(cars(45, "Boxcar")).html();
+    let (_, sheet) = page.split_once(r#"<div class="list-page">"#).unwrap();
+    let (list, _) = sheet.split_once("<nav").unwrap();
+    assert!(list.contains(LIST), "{page}");
+    // If this fails, the element ends before the page buttons.
+    assert_eq!(
+        list.matches("<div").count(),
+        list.matches("</div>").count(),
+        "{page}"
+    );
 }
 
 // Draws the line that a screen reader announces.
@@ -272,7 +315,7 @@ async fn a_newer_list_waits_for_the_next_search() {
 
     for screen in [&mut searched, &mut turned, &mut switched] {
         screen.receive(cars_without_a_label(50, "Caboose"));
-        screen.assert_shows(&["Hopper", "Still to label 21", LIST], &["Caboose"]);
+        screen.assert_shows(&["Hopper", &still_to_label("21"), LIST], &["Caboose"]);
     }
 
     searched.type_text("caboose");
@@ -282,7 +325,7 @@ async fn a_newer_list_waits_for_the_next_search() {
     switched.click(STILL_TO_LABEL);
 
     for screen in [searched, turned, switched] {
-        screen.assert_shows(&["Caboose", "Still to label 50", LIST], &["Hopper"]);
+        screen.assert_shows(&["Caboose", &still_to_label("50"), LIST], &["Hopper"]);
     }
 }
 
