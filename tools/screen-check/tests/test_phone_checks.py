@@ -88,6 +88,50 @@ class NeverPressesWhatCouldMoveATrain(unittest.TestCase):
         )
         self.assertTrue([m for m in stopped if "web socket to another host (stopped)" in m], lines)
 
+    def test_the_arrow_keys_pick_no_radio_button_that_the_tool_must_not_press(self):
+        """If an arrow key picked a radio button on this page, the page would send a request."""
+        sends = "onclick=\"fetch('http://localhost:9/power')\""
+        radio = f'<label><input type="radio" name="%s" %s {sends}>%s</label> '
+        body = (
+            f"<button>Before</button><div data-check-skip>{radio % ('power', 'checked', 'On')}{radio % ('power', '', 'Off')}</div><button>One</button>"
+            f"<div data-estop>{radio % ('stop', 'checked', 'Run')}{radio % ('stop', '', 'Stop')}</div><button>Two</button>"
+            f"{radio % ('track', 'checked', 'Main')}{radio % ('track', 'data-check-skip', 'Siding')}"
+        )
+        lines = run_tool(HEAD % ("", body), *options_for("keyboard,no-network", "412"))
+        self.assertEqual(of_check(lines, "keyboard") + of_check(lines, "no-network"), [])
+
+    def test_the_arrow_keys_leave_a_slider_alone(self):
+        """If a person picks a radio button on this page, the focus moves to a slider."""
+        body = (
+            '<label><input type="radio" name="unit" checked>Feet</label> <label><input type="radio" name="unit">Inches</label>'
+            '<input type="range" id="speed" aria-label="Speed"><script>const speed = document.getElementById("speed");'
+            "document.addEventListener('change', () => speed.focus());"
+            "speed.addEventListener('input', () => fetch('http://localhost:9/speed'));</script>"
+        )
+        lines = run_tool(HEAD % ("", body), *options_for("keyboard,no-network", "412"))
+        self.assertEqual(of_check(lines, "no-network"), [])
+
+    def test_a_slider_that_takes_the_focus_from_a_group_gets_no_arrow_key(self):
+        """On this page, a pick in the first group hides the second group and moves the focus to a slider."""
+        radio = '<label><input type="radio" name="%s" data-control="%s" %s>%s</label> '
+        moves = (
+            "hides.hidden = true; speed.focus();",
+            "hides.addEventListener('focusin', () => speed.focus());",
+            "setTimeout(() => speed.focus(), 5);",
+        )
+        for move in moves:
+            body = (
+                f"{radio % ('unit', 'feet', 'checked', 'Feet')}{radio % ('unit', 'inches', '', 'Inches')}{radio % ('unit', 'meters', '', 'Meters')}<button>One</button>"
+                f'<div id="hides">{radio % ("track", "main", "checked", "Main")}{radio % ("track", "siding", "", "Siding")}</div>'
+                '<input type="range" id="speed" aria-label="Speed"><script>'
+                "const [hides, speed] = ['hides', 'speed'].map((id) => document.getElementById(id));"
+                f"document.addEventListener('change', (e) => {{ if (e.target.name === 'unit') {{ {move} }} }});"
+                "speed.addEventListener('input', () => fetch('http://localhost:9/speed'));</script>"
+            )
+            with self.subTest(move):
+                lines = run_tool(HEAD % ("", body), *options_for("keyboard,no-network", "412"))
+                self.assertEqual(of_check(lines, "no-network"), [])
+
     def test_a_control_marked_data_check_skip_is_in_no_list_of_things_to_press(self):
         body = (
             '<div data-check-skip><button data-control="t" role="switch" aria-checked="false">Power</button>'
@@ -669,6 +713,46 @@ class TabOrderDownThePage(unittest.TestCase):
     def test_a_tab_order_that_goes_up_the_page_is_flagged(self):
         found = problems("keyboard", "#form {display: flex; flex-direction: column-reverse}", self.LINKS + self.FORM)
         self.assertTrue([m for m in found if "jumps up from" in m])
+
+
+class TabStopsOnceInARadioGroup(unittest.TestCase):
+    RADIO = '<label><input type="radio" name="%s" data-control="%s"%s>%s</label> '
+
+    def test_radio_buttons_that_the_arrow_keys_reach_pass(self):
+        body = self.RADIO % ("unit", "feet", " checked", "Feet") + self.RADIO % ("unit", "inches", "", "Inches")
+        self.assertEqual(problems("keyboard", "", f"<button>Before</button>{body}<button>After</button>"), [])
+
+    def test_a_group_that_ignores_the_arrow_keys_is_flagged(self):
+        script = "<script>document.addEventListener('keydown', e => e.key.startsWith('Arrow') && e.preventDefault());</script>"
+        body = self.RADIO % ("unit", "feet", " checked", "Feet") + self.RADIO % ("unit", "inches", "", "Inches")
+        found = problems("keyboard", "", f"<button>Before</button>{body}{script}")
+        self.assertIn("Tab never reached", "".join(found))
+
+    def test_a_missed_control_that_a_pick_hides_is_flagged(self):
+        """Tab never reaches the text field. If a person picks the second radio button, the page hides the field."""
+        script = (
+            "<script>const track = document.getElementById('track');"
+            "track.addEventListener('focus', () => document.getElementById('after').focus());"
+            "document.addEventListener('change', () => { track.hidden = true; });</script>"
+        )
+        body = self.RADIO % ("unit", "feet", " checked", "Feet") + self.RADIO % ("unit", "inches", "", "Inches")
+        field = '<input id="track" aria-label="Track"> <button id="after">After</button>'
+        found = problems("keyboard", "", body + field + script)
+        self.assertIn("Tab never reached", "".join(found))
+
+    def test_a_group_that_tab_never_reaches_is_flagged(self):
+        """The script on this page moves the focus past the second group."""
+        script = (
+            "<script>document.addEventListener('focusin', e => {"
+            "if (e.target.name === 'label') document.getElementById('after').focus(); });</script>"
+        )
+        body = (
+            self.RADIO % ("unit", "feet", " checked", "Feet")
+            + self.RADIO % ("label", "give", " checked", "Give it a label")
+            + self.RADIO % ("label", "none", "", "No label")
+        )
+        found = problems("keyboard", "", f'{body}<button id="after">After</button>{script}')
+        self.assertIn("Tab never reached", "".join(found))
 
 
 class OnOffMeansSettingsOnly(unittest.TestCase):

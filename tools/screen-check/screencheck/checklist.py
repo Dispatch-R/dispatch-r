@@ -40,7 +40,7 @@ CHECKS = {
     "weekday": "a model date without a weekday",
     "motion": "endless animation with reduced motion requested",
     "focus": "a control that shows nothing when it has keyboard focus",
-    "keyboard": "a control Tab cannot reach, a focus trap, a tab order that jumps up within a column (a jump to the next column on the right is fine), or a menu Escape does not close",
+    "keyboard": "a control that a person cannot reach with Tab (or with the arrow keys, in a group of radio buttons), a focus trap, a tab order that jumps up within a column (a jump to the next column on the right is fine), or a menu Escape does not close",
     "hover-selected": "hovered or selected text with too little contrast",
     "surface": "controls or text drawn straight on the page background, with no data-surface under them",
     "field-edge": "a text field whose border or fill is not 3:1 against what is around it, so an empty one cannot be seen",

@@ -157,11 +157,63 @@
     return window.__scBase.size;
   },
 
-  // Controls the Tab key never reached.
+  // Returns all the radio buttons in the group of this radio button. A radio
+  // button without a name has no group.
+  radioGroup(radio) {
+    if (!radio.name) return [radio];
+    return [...document.querySelectorAll('input[type=radio]')].filter(
+      (e) => e.name === radio.name && e.form === radio.form,
+    );
+  },
+
+  // Lists the controls that the Tab key missed. Tab stops at only one radio
+  // button of a group. The check then presses the arrow keys in that group. This
+  // function returns the number of radio buttons from which the check does this.
+  //
+  // An arrow key picks a radio button, and the page can then hide some controls.
+  // For that reason, the check makes this list before it presses an arrow key. If
+  // the tool must not press a radio button, the check presses no arrow key in that
+  // group and does not report its other radio buttons.
+  listMissed() {
+    const stops = [...window.__scSeen].filter((e) => e.matches('input[type=radio]'));
+    const mayPressAll = (stop) => this.radioGroup(stop).every((e) => this.mayPress(e));
+    window.__scRadioStops = stops.filter(mayPressAll);
+    // The page can move the focus to another control at any moment, such as to a
+    // slider for the speed of a train. An arrow key would change that control. If
+    // a key is not for one of these radio buttons, the check drops the key.
+    window.__scStrayKeys = (key) => {
+      const mayPick = window.__scRadioStops.flatMap((e) => this.radioGroup(e));
+      if (mayPick.includes(document.activeElement)) return;
+      key.preventDefault();
+      key.stopImmediatePropagation();
+    };
+    const leaveAlone = new Set(stops.filter((e) => !mayPressAll(e)).flatMap((e) => this.radioGroup(e)));
+    window.__scMissed = [...window.__scBase.keys()].filter(
+      (e) => !window.__scSeen.has(e) && !leaveAlone.has(e) && this.visible(e),
+    );
+    window.addEventListener('keydown', window.__scStrayKeys, { capture: true });
+    return window.__scRadioStops.length;
+  },
+
+  // Puts the focus on the radio button at `index` in the list of radio buttons
+  // that Tab stopped at. Returns the number of radio buttons in its group.
+  focusRadioStop(index) {
+    window.__scRadioStops[index].focus();
+    return this.radioGroup(window.__scRadioStops[index]).length;
+  },
+
+  // After an arrow key: is the focus still in the same group of radio buttons?
+  isStillInRadioGroup(index) {
+    const e = document.activeElement;
+    if (!this.radioGroup(window.__scRadioStops[index]).includes(e)) return false;
+    window.__scSeen.add(e);
+    return true;
+  },
+
+  // Returns the names of the controls that the Tab key and the arrow keys missed.
   focusMissed() {
-    return [...window.__scBase.keys()]
-      .filter((e) => !window.__scSeen.has(e) && this.visible(e))
-      .map((e) => this.label(e));
+    window.removeEventListener('keydown', window.__scStrayKeys, { capture: true });
+    return window.__scMissed.filter((e) => !window.__scSeen.has(e)).map((e) => this.label(e));
   },
 
   // Returns true when Tab went past the last control. The focus is then outside

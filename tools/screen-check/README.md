@@ -284,7 +284,7 @@ criterion the check covers.
 | `weekday` | a model date without a weekday | (project rule) |
 | `motion` | endless animation with reduced motion requested | 2.3.3, 2.2.2 |
 | `focus` | a control that shows nothing when it has keyboard focus | 2.4.7 |
-| `keyboard` | a control Tab cannot reach, a focus trap, a tab order that jumps up within a column (a jump to the next column on the right is fine), or a menu Escape does not close | 2.1.1, 2.1.2, 2.4.3 |
+| `keyboard` | a control that a person cannot reach with Tab (or with the arrow keys, in a group of radio buttons), a focus trap, a tab order that jumps up within a column (a jump to the next column on the right is fine), or a menu Escape does not close | 2.1.1, 2.1.2, 2.4.3 |
 | `hover-selected` | hovered or selected text with too little contrast | 1.4.3 |
 | `surface` | controls or text drawn straight on the page background, with no data-surface under them | 1.4.3, 1.4.11 (project rule) |
 | `field-edge` | a text field whose border or fill is not 3:1 against what is around it, so an empty one cannot be seen | 1.4.11 |
@@ -687,7 +687,8 @@ attribute or a storage key, so the real interface can follow them too.
   an image or gradient: the solid color that hover contrast and `affordance` judge against.
 - **Mockups.** `data-mockup` once on a page that is a mockup, which allows the
   phrase "not in this mockup".
-- **Exemptions.** `data-check-skip` on a control the click check must not press;
+- **Exemptions.** `data-check-skip` on a control that the tool must not press. If a radio button
+  has this mark, the tool also presses no arrow key in its group;
   `data-live` on what changes by itself (a clock); `data-jmri-ok` where [JMRI](https://www.jmri.org/)
   may be named; `data-copy-ok` to skip the wording check on an element;
   `data-real-date` on a real (not model) date; `data-tap-ok`
