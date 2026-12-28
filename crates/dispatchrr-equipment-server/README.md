@@ -7,12 +7,12 @@ tracks belong to your repair shop. This crate also reads those settings. See
 example of the settings file.
 
 `apply_changes` works out what a request to add or change a car does to the
-layout. The function returns the new values. If the layout already has those
-values, the function returns `Unchanged`. If a change cannot be made, the
-function returns the reason. For example, the program that saves the layout may
-not accept a value. The function saves nothing. See
-[record 0012](../../docs/architecture/0012-the-public-interface.md) for the
-rules.
+layout. The function returns the new values. If another item has the same road
+and number, the new values include a copy number, such as the `-2` in `3150-2`.
+If the request changes nothing, the function returns `Unchanged`. If a change
+cannot be made, the function returns the reason. For example, the program that
+saves the layout may not accept a value. The function saves nothing. See [record
+0012](../../docs/architecture/0012-the-public-interface.md) for the rules.
 
 TODO: Use `apply_changes` in the server. The server needs this function to let a
 person add a car.

@@ -40,8 +40,6 @@ pub(crate) fn check_codes(
     let name = joined_name(after);
     let has_name = |other: &ListedItem| name.is_some() && joined_name(other) == name;
 
-    // TODO: Give a second car with the same road and number a copy number, so
-    // that a person can add two cars that are alike.
     if before.and_then(joined_name) != name
         && let Some(item) = find_other(&has_name)
     {
@@ -57,10 +55,11 @@ fn code_fields(item: &ListedItem) -> [&str; 3] {
     [&values.road_number, &values.label_code, &values.comment]
 }
 
-// INV-14 describes a program that finds an item by this name. The program keeps
-// only one item of each name. The program skips an item without a road number.
-// Dispatch-R uses the same rule for every layout.
-fn joined_name(item: &ListedItem) -> Option<String> {
+// Joins an item's road and full road number into one name. INV-14 describes a
+// program that finds an item by this name. The program keeps only one item of
+// each name. The program skips an item without a road number. Dispatch-R uses
+// the same rule for every layout.
+pub(crate) fn joined_name(item: &ListedItem) -> Option<String> {
     let number = item.full_road_number();
     let is_listed = item.item_type != RecordType::Dcc && !number.is_empty();
     is_listed.then(|| format!("{}{number}", item.values.road_name))

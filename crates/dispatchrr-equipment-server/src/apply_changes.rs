@@ -11,6 +11,7 @@ use dispatchrr_equipment::{
 use serde_json::{Map, Value};
 
 use crate::check_codes::check_codes;
+use crate::copy_numbers::{loses_copy_number, with_copy_number};
 
 /// A car or locomotive on the layout.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,6 +116,17 @@ fn apply_change(
                 },
             )
         }
+    };
+
+    // A person can take the `-2` off `3150-2`. If another item has `3150`,
+    // `check_codes` refuses the change. A new copy number would not be what the
+    // person asked for.
+    let is_change = matches!(change, CarChange::Change { .. });
+
+    let after = if is_change && loses_copy_number(before, &after, settings.copy_form) {
+        after
+    } else {
+        with_copy_number(items, settings.copy_form, *record, after)
     };
 
     match (before, change) {

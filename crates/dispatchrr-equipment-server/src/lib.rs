@@ -8,6 +8,7 @@
 
 mod apply_changes;
 mod check_codes;
+mod copy_numbers;
 mod inventory_items;
 mod settings_file;
 

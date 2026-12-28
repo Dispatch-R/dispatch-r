@@ -100,6 +100,10 @@ fn layout(codes: LabelCodes) -> Result<Items, Box<dyn Error>> {
     ]))
 }
 
+fn new_numbers(items: &Items) -> Vec<String> {
+    items.values().map(ListedItem::full_road_number).collect()
+}
+
 fn settings(label_codes: LabelCodes) -> LayoutSettings {
     LayoutSettings {
         label_codes,
@@ -500,57 +504,254 @@ fn a_car_in_a_set_keeps_its_item_number() -> TestResult {
 // The road CN with the number W12 makes the word CNW12. The road CNW with the
 // number 12 makes the same word (INV-14).
 #[test]
-fn two_items_cannot_have_the_same_road_and_number_joined() -> TestResult {
-    for (road, number, item) in [
-        ("CNW", "12", ENGINE),
-        ("CN", "W12", ENGINE),
-        ("ATSF", "12345", BOXCAR),
-    ] {
-        let item = item.parse()?;
-        let now = json!({ "road_name": road, "road_number": number });
-        check_refused(
-            LabelCodes::Unused,
-            &now,
-            ChangeProblem::RoadNumberInUse { item },
-        )?;
-    }
-
+fn a_road_and_number_that_join_to_the_word_of_another_item_are_refused() -> TestResult {
     let codes = LabelCodes::Unused;
+    let engine = ENGINE.parse()?;
+    let now = json!({ "road_name": "CN", "road_number": "W12" });
+    check_refused(codes, &now, ChangeProblem::RoadNumberInUse { item: engine })?;
+
     let new_road = change(
         HOPPER,
         &json!({ "road_name": "ATSF", "road_number": "12346" }),
-        &json!({ "road_name": "CNW", "road_number": "12" }),
+        &json!({ "road_name": "CN", "road_number": "W12" }),
     );
     let result = send(&layout(codes)?, codes, json!([new_road]))?;
     assert_eq!(
         result,
-        refused(ChangeProblem::RoadNumberInUse {
-            item: ENGINE.parse()?
-        })
+        refused(ChangeProblem::RoadNumberInUse { item: engine })
     );
+
     let mut items = layout(codes)?;
-    items.insert(NEW.parse()?, item(RecordType::Car, codes, "SP", "12", ""));
+    let car = item(RecordType::Car, codes, "SP", "W12", "");
+    items.insert(NEW.parse()?, car);
     let new_road_only = change(
         NEW,
         &json!({ "road_name": "SP" }),
-        &json!({ "road_name": "CNW" }),
+        &json!({ "road_name": "CN" }),
     );
     let result = send(&items, codes, json!([new_road_only]))?;
     assert_eq!(
         result,
-        refused(ChangeProblem::RoadNumberInUse {
-            item: ENGINE.parse()?
-        })
+        refused(ChangeProblem::RoadNumberInUse { item: engine })
     );
-    // The roster entry has no equipment record.
-    added_number(codes, &json!({ "road_name": "UP", "road_number": "844" }))?;
+    Ok(())
+}
+
+#[test]
+fn a_car_can_share_its_number_with_a_locomotive_that_has_only_a_dcc_record() -> TestResult {
+    let now = json!({ "road_name": "UP", "road_number": "844" });
+    assert_eq!(added_number(LabelCodes::Unused, &now)?, "844");
+    Ok(())
+}
+
+#[test]
+fn a_second_car_with_the_same_road_and_number_gets_a_copy_number() -> TestResult {
+    let alike = |id| add(id, &json!({ "road_name": "ATSF", "road_number": "12345" }));
+
+    for (codes, copy_form, numbers) in [
+        (LabelCodes::Unused, CopyForm::Plain, ["12345-2", "12345-3"]),
+        (in_comment(), CopyForm::Plain, ["12345-2", "12345-3"]),
+        (
+            LabelCodes::Unused,
+            CopyForm::Parentheses,
+            ["12345-(2)", "12345-(3)"],
+        ),
+    ] {
+        let settings = LayoutSettings {
+            copy_form,
+            ..settings(codes)
+        };
+        let changes: Vec<CarChange> = serde_json::from_value(json!([alike(NEW), alike(NEWER)]))?;
+        let items = layout(codes)?;
+        let result = changed(apply_changes(&items, &settings, &MadeUpLimits, &changes))?;
+        assert_eq!(new_numbers(&result), numbers);
+    }
+
+    Ok(())
+}
+
+#[test]
+fn a_new_copy_gets_the_next_number_if_every_copy_has_a_number() -> TestResult {
+    let new_car = json!({ "road_name": "SP", "road_number": "3150" });
+    let none = LabelCodes::Unused;
+
+    for (codes, others, expected) in [
+        (none, vec![("3150-1", "")], "3150-2"),
+        (none, vec![("3150-1", ""), ("3150-2", "")], "3150-3"),
+        (
+            after_number(),
+            vec![("3150-1", "4207"), ("3150-2", "4208")],
+            "3150-3",
+        ),
+    ] {
+        let mut items = layout(codes)?;
+
+        for (id, (number, code)) in [NEWER, HOPPER].into_iter().zip(others) {
+            let other = item(RecordType::Car, codes, "SP", number, code);
+            items.insert(id.parse()?, other);
+        }
+
+        let result = changed(send(&items, codes, json!([add(NEW, &new_car)]))?)?;
+        assert_eq!(new_numbers(&result), [expected]);
+    }
+
+    Ok(())
+}
+
+#[test]
+fn a_copy_number_that_is_free_is_used_again() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let mut items = layout(codes)?;
+    items.insert(
+        NEWER.parse()?,
+        item(RecordType::Car, codes, "ATSF", "12345-3", ""),
+    );
+    let alike = add(NEW, &json!({ "road_name": "ATSF", "road_number": "12345" }));
+    let result = changed(send(&items, codes, json!([alike]))?)?;
+    assert_eq!(new_numbers(&result), ["12345-2"]);
+    Ok(())
+}
+
+#[test]
+fn a_copy_that_is_added_twice_stays_the_same() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let alike = add(NEW, &json!({ "road_name": "ATSF", "road_number": "12345" }));
+    let mut items = layout(codes)?;
+    items.extend(changed(send(&items, codes, json!([alike]))?)?);
+    let result = send(&items, codes, json!([alike]))?;
+    assert_eq!(result, ChangesResult::Unchanged);
+    Ok(())
+}
+
+#[test]
+fn a_copy_number_that_a_person_typed_stays_as_typed() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let typed = json!({ "road_name": "ATSF", "road_number": "12345-7" });
+    assert_eq!(added_number(codes, &typed)?, "12345-7");
+
+    let mut items = layout(codes)?;
+    let other = NEWER.parse()?;
+    items.insert(other, item(RecordType::Car, codes, "ATSF", "12345-7", ""));
+    let result = send(&items, codes, json!([add(NEW, &typed)]))?;
+    let problem = ChangeProblem::RoadNumberInUse { item: other };
+    assert_eq!(result, refused(problem));
+    Ok(())
+}
+
+#[test]
+fn a_car_that_changes_to_a_number_in_use_gets_a_copy_number() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let same_number = change(
+        HOPPER,
+        &json!({ "road_number": "12346" }),
+        &json!({ "road_number": "12345" }),
+    );
+    let result = changed(send(&layout(codes)?, codes, json!([same_number]))?)?;
+    assert_eq!(new_numbers(&result), ["12345-2"]);
+    Ok(())
+}
+
+#[test]
+fn a_copy_cannot_lose_its_copy_number_while_the_number_is_in_use() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let number = |number| json!({ "road_number": number });
+    let number_and_color = |number, color| json!({ "road_number": number, "color": color });
+
+    for (copy, was, now) in [
+        ("12345-2", number("12345-2"), number("12345")),
+        // The copy number `-2` is free.
+        ("12345-3", number("12345-3"), number("12345")),
+        (
+            "12345-2",
+            number_and_color("12345-2", ""),
+            number_and_color("12345", "Red"),
+        ),
+    ] {
+        let mut items = layout(codes)?;
+        items.insert(NEW.parse()?, item(RecordType::Car, codes, "ATSF", copy, ""));
+        let result = send(&items, codes, json!([change(NEW, &was, &now)]))?;
+        let item = BOXCAR.parse()?;
+        let problem = ChangeProblem::RoadNumberInUse { item };
+        assert_eq!(result, refused(problem), "{was} to {now}");
+    }
+
+    Ok(())
+}
+
+// A person can use this for a real number, such as `40`, on a layout that has
+// another real number, such as `40-8`.
+#[test]
+fn a_copy_can_lose_its_copy_number_if_the_number_is_free() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let mut items = layout(codes)?;
+    items.insert(NEW.parse()?, item(RecordType::Car, codes, "SP", "40-2", ""));
+    items.insert(
+        NEWER.parse()?,
+        item(RecordType::Car, codes, "SP", "40-8", ""),
+    );
+    let was = json!({ "road_number": "40-2" });
+    let plain = change(NEW, &was, &json!({ "road_number": "40" }));
+    let result = changed(send(&items, codes, json!([plain]))?)?;
+    assert_eq!(new_numbers(&result), ["40"]);
+    Ok(())
+}
+
+#[test]
+fn a_copy_that_moves_to_another_number_in_use_gets_a_copy_number_there() -> TestResult {
+    let codes = LabelCodes::Unused;
+
+    for (road, number) in [("ATSF", "12346-2"), ("SP", "12345-2")] {
+        let mut items = layout(codes)?;
+        items.insert(NEW.parse()?, item(RecordType::Car, codes, road, number, ""));
+        let was = json!({ "road_name": road, "road_number": number });
+        let now = json!({ "road_name": "ATSF", "road_number": "12345" });
+        let result = changed(send(&items, codes, json!([change(NEW, &was, &now)]))?)?;
+        assert_eq!(new_numbers(&result), ["12345-2"], "{was}");
+    }
+
+    Ok(())
+}
+
+#[test]
+fn cars_without_a_road_number_get_no_copy_number() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let mut items = layout(codes)?;
+    items.insert(NEW.parse()?, item(RecordType::Car, codes, "ATSF", "", ""));
+    let clear = change(
+        HOPPER,
+        &json!({ "road_number": "12346" }),
+        &json!({ "road_number": "" }),
+    );
+    let result = changed(send(&items, codes, json!([clear]))?)?;
+    assert_eq!(new_numbers(&result), [""]);
+    Ok(())
+}
+
+#[test]
+fn a_car_with_the_road_and_number_of_a_locomotive_gets_a_copy_number() -> TestResult {
+    let now = json!({ "road_name": "CNW", "road_number": "12" });
+    assert_eq!(added_number(LabelCodes::Unused, &now)?, "12-2");
+    Ok(())
+}
+
+// The layout's program can already have two items with the same road and
+// number.
+#[test]
+fn a_repeated_number_from_before_does_not_change() -> TestResult {
+    let codes = LabelCodes::Unused;
+    let mut items = layout(codes)?;
+    let id = NEW.parse()?;
+    items.insert(id, item(RecordType::Car, codes, "ATSF", "12345", ""));
+    let paint = change(NEW, &json!({ "color": "" }), &json!({ "color": "Red" }));
+    let result = changed(send(&items, codes, json!([paint]))?)?;
+    assert_eq!(new_numbers(&result), ["12345"]);
     Ok(())
 }
 
 // Without the code, the car would have the same full road number as the new
 // car.
 #[test]
-fn clearing_a_code_can_make_two_road_numbers_the_same() -> TestResult {
+fn a_car_that_loses_its_code_can_get_a_copy_number() -> TestResult {
     let codes = after_number();
     let plain = add(NEW, &json!({ "road_name": "ATSF", "road_number": "12345" }));
     let clear = change(
@@ -558,12 +759,28 @@ fn clearing_a_code_can_make_two_road_numbers_the_same() -> TestResult {
         &json!({ "label_code": "0042" }),
         &json!({ "label_code": "" }),
     );
-    let result = send(&layout(codes)?, codes, json!([plain, clear]))?;
-    let problem = ChangeProblem::RoadNumberInUse { item: NEW.parse()? };
-    assert_eq!(
-        result,
-        ChangesResult::Problems(BTreeMap::from([(1, problem)]))
+    let result = changed(send(&layout(codes)?, codes, json!([plain, clear]))?)?;
+    let boxcar = result.get(&BOXCAR.parse()?).ok_or("no boxcar")?;
+    assert_eq!(boxcar.full_road_number(), "12345-2");
+    Ok(())
+}
+
+// `4207` has no zero in front and could also be a copy number.
+#[test]
+fn a_code_that_looks_like_a_copy_number_is_still_a_code() -> TestResult {
+    let codes = after_number();
+    let mut items = layout(codes)?;
+    let plain = item(RecordType::Car, codes, "ATSF", "3150", "");
+    items.insert(NEW.parse()?, plain);
+    let car = item(RecordType::Car, codes, "ATSF", "3150", "4207");
+    items.insert(NEWER.parse()?, car);
+    let clear = change(
+        NEWER,
+        &json!({ "label_code": "4207" }),
+        &json!({ "label_code": "" }),
     );
+    let result = changed(send(&items, codes, json!([clear]))?)?;
+    assert_eq!(new_numbers(&result), ["3150-2"]);
     Ok(())
 }
 
