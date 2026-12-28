@@ -4,6 +4,9 @@
 #   ruff check . && ruff format --check .
 line-length = 120
 target-version = "py310"
+# The plugin reads TOML (https://toml.io/) files with tomllib. Python 3.11 is
+# the first version that has tomllib.
+per-file-target-version = { "agent-workflow/plugin/**" = "py311" }
 
 [lint]
 # PLR1702 is still a preview rule. Only the preview rules named below are on.
@@ -37,6 +40,12 @@ extend-select = [
 # The round-trip tool runs Java with a list of arguments and no shell. The XML
 # is a layout that you chose to try. The parser fetches nothing from outside it.
 "tools/layout-roundtrip/*.py" = ["S314", "S603"]
+
+# The programs of the plugin print their answers. They run git and gh with a list
+# of arguments and no shell.
+"agent-workflow/plugin/*.py" = ["T201", "S603", "S607"]
+# The numbers and folders in the tests are only examples.
+"agent-workflow/plugin/**/tests/*.py" = ["S", "T201", "PLR2004"]
 
 [lint.mccabe]
 max-complexity = 10

@@ -281,7 +281,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: pip install -r tools/requirements-dev.txt
-      - run: vulture tools/ scripts/ --min-confidence 80 --exclude node_modules
+      - run: vulture tools/ scripts/ agent-workflow/ --min-confidence 80 --exclude node_modules
       # The next steps run Node tools. Their versions are pinned in
       # tools/screen-check/lint/package.json, and Dependabot updates them.
       - run: npm ci --prefix tools/screen-check/lint

@@ -60,3 +60,9 @@ __pycache__/
 !/.vale/config/
 .vale/config/grammars/
 .vale/config/templates/
+
+# The settings of the plugin in agent-workflow/plugin name private folders. The
+# zip file of the plugin has the settings too.
+/agent-workflow/plugin/hooks/settings.toml
+/agent-workflow/plugin/*.zip
+dispatch-r-rules*.zip

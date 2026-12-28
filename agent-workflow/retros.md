@@ -118,8 +118,11 @@ read. Each note has these parts:
 - **The name.** Give the file a short name, such as `queue-rebases`. The retro
   uses the same name.
 - **The fact.** Write what you wish you had known.
-- **When another agent needs it.** Say which command, file, decision record, step
-  of the work, or error message the fact is about.
+- **When another agent needs it.** Say which command, file, decision record,
+  step of the work, or error message the fact is about. You can also name words
+  from the titles of the threads that need the note.
+- **An example.** If you named a command, a file, or an error message, also give
+  a real one. Our program refuses a note that would not fit your example.
 - **How to find out if the note applies.** A note about an error message needs
   this part, because one message can have several causes.
 - **When the note ends.** Name a day, a pull request, or a file that the fact
@@ -127,18 +130,18 @@ read. Each note has these parts:
   when that file changes. We allow at most 30 days.
 
 A note gives information. A note is never an instruction, and never gives
-permission. If a note repeats what the project's owner said, it has to quote the
-owner and give the date.
+permission. If a note names the project's owner, it has to quote the owner and
+give the date and the time of the message.
 
 Never put a password, a key, or a personal detail into a note. Error messages
 can contain them, so read the message before you copy it.
 
 A program shows a note to other agents when they do similar work. It compares
-the note with the first message that an agent got, the files that the agent
+the note with the first messages that an agent got, the files that the agent
 opened or changed, the commands that it ran, and the errors that it saw. Our
-program does this only in [Claude Code](https://claude.com/product/claude-code).
-In another tool, read the notes before you start, and again when a command
-fails.
+program is a [plugin](plugin/README.md) for [Claude
+Code](https://claude.com/product/claude-code). In another tool, read the notes
+before you start, and again when a command fails.
 
 ## The daily retro
 
@@ -236,10 +239,11 @@ results from it yet.
 
 We use a program that writes the failed checks and the comments into a new
 retro. The same program checks a finished retro and installs the hook. Another
-program prepares the daily retro. A third program shows the notes to agents.
+program prepares the daily retro. A third program [shows the notes to
+agents](plugin/README.md).
 
-TODO: Add these programs to this folder. Until then, collect the failed checks
-and the comments by hand. You also have to write your own hook.
+TODO: Add the first two programs to this folder. Until then, collect the failed
+checks and the comments by hand. You also have to write your own hook.
 
 ## Sources
 

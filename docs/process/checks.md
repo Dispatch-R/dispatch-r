@@ -120,7 +120,7 @@ on its own from the repository root:
   then [ruff](https://docs.astral.sh/ruff/)'s `pre-commit run ruff-check --all-files` and
   `pre-commit run ruff-format --all-files` (limits and rules in `ruff.toml`,
   including early-exit style, print, and security rules) and
-  `vulture tools/ scripts/ --min-confidence 80 --exclude node_modules` (unused code,
+  `vulture tools/ scripts/ agent-workflow/ --min-confidence 80 --exclude node_modules` (unused code,
   [vulture](https://github.com/jendrikseipp/vulture)).
 - JavaScript in `tools/`: after `npm ci --prefix tools/screen-check/lint`,
   `npx --prefix tools/screen-check/lint eslint --config tools/screen-check/lint/eslint.config.mjs --suppressions-location tools/screen-check/lint/eslint-suppressions.json tools/screen-check/js`
@@ -463,6 +463,8 @@ on its own from the repository root:
   `python3 scripts/tests/test-run-speed-checks.py`,
   `python3 tools/layout-roundtrip/tests/test_roundtrip.py`,
   `python3 tools/layout-roundtrip/tests/test_check_edited.py`,
+  `sh agent-workflow/plugin/tests/run.sh` (needs Python 3.11, and does not run
+  on Windows),
   `pre-commit run ast-grep-tests --all-files`,
   `pre-commit run ast-grep-path-tests --all-files`,
   `python3 scripts/tests/test-review-gate.py`,
