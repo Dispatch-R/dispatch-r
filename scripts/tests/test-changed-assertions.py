@@ -51,8 +51,8 @@ class ChangedAssertions(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-q", "--allow-empty", "-m", "files")
 
-    def compare(self, base, folder="."):
-        command = [sys.executable, str(SCRIPT), base]
+    def compare(self, base, folder=".", with_files=None):
+        command = [sys.executable, str(SCRIPT), base, *(["--with", with_files] if with_files else [])]
         return subprocess.run(
             command, cwd=self.folder / folder, env=ENVIRONMENT, capture_output=True, text=True, check=False
         )
@@ -171,6 +171,62 @@ class ChangedAssertions(unittest.TestCase):
         self.commit({"tests/a.py": GUEST, "README.md": "Notes\n"})
         self.commit({"tests/a.py": "", "README.md": "More notes\n"})
         self.assertEqual(self.compare("HEAD~1").stdout, "")
+
+    def test_lists_each_new_mark_that_skips_a_test(self):
+        python = (
+            "@unittest.skip('slow')\ndef test_a(): ...\ndef test_b():\n    self.skipTest('later')\n    pytest.skip()\n"
+            "@needs('slow')\ndef test_c():\n    raise unittest.SkipTest('no')\npytestmark = pytest.mark.skipif(True)\n"
+        )
+        self.commit({"src/lib.rs": DOUBLES, "tests/a.py": "", "tests/b.rs": "#[ignore]\nfn moved() {}\n"})
+        rust = '#[ignore = "slow"]\n#[cfg_attr(windows, ignore)]\n' + DOUBLES + "fn f() { list.iter().skip(1); }\n"
+        self.commit({"src/lib.rs": rust, "tests/a.py": python, "tests/c.rs": "#[ignore]\nfn moved() {}\n"})
+        lines = self.compare("HEAD~1").stdout.splitlines()
+        self.assertIn("### New skipped tests", lines)
+        listed = [line for line in lines if line.startswith("- ")]
+        expected = [
+            '- `src/lib.rs`: `#[ignore = "slow"]`',
+            "- `src/lib.rs`: `#[cfg_attr(windows, ignore)]`",
+            "- `tests/a.py`: `@unittest.skip('slow')`",
+            "- `tests/a.py`: `self.skipTest('later')`",
+            "- `tests/a.py`: `pytest.skip()`",
+            "- `tests/a.py`: `@needs('slow')`",
+            "- `tests/a.py`: `unittest.SkipTest('no')`",
+            "- `tests/a.py`: `pytest.mark.skipif(True)`",
+        ]
+        self.assertEqual(listed, expected)
+
+    def test_lists_a_mark_that_moved_to_another_test(self):
+        python = "class Stops:\n    {}\n    def test_a(self): ...\n    {}\n    def test_b(self):\n        {}\n"
+        skip = "@unittest.skip"
+        for file, before, after, mark in (
+            (
+                "tests/a.rs",
+                "#[ignore]\nfn a() {}\nfn b() {}\n",
+                "fn a() {}\n#[ignore]\n#[test]\nfn b() {}\n",
+                "#[ignore]",
+            ),
+            ("tests/a.py", python.format(skip, "", "pass"), python.format("", skip, "pass"), skip),
+            ("tests/b.py", "def a(): self.skipTest()\n", "def b(): self.skipTest()\n", "self.skipTest()"),
+        ):
+            with self.subTest(file):
+                self.commit({file: before})
+                self.commit({file: after})
+                self.assertIn(f"- `{file}`: `{mark}`", self.compare("HEAD~1").stdout)
+
+    def test_lists_a_new_skipped_test_when_only_tests_changed(self):
+        self.commit({"tests/a.py": GUEST})
+        self.commit({"tests/a.py": "@unittest.expectedFailure\n"})
+        note = self.compare("HEAD~1").stdout
+        self.assertIn("@unittest.expectedFailure", note)
+        self.assertNotIn("FORBIDDEN", note)
+
+    def test_compares_the_base_with_the_staged_files(self):
+        self.commit({"src/lib.rs": DOUBLES})
+        (self.folder / "src/lib.rs").write_text("")
+        self.git("add", ".")
+        command = ["git", "write-tree"]
+        run = subprocess.run(command, cwd=self.folder, env=ENVIRONMENT, capture_output=True, text=True, check=True)
+        self.assertIn("assert_eq!", self.compare("HEAD", with_files=run.stdout.strip()).stdout)
 
     def test_fails_when_the_base_is_missing_or_has_no_common_history(self):
         self.commit({"tests/a.py": GUEST})

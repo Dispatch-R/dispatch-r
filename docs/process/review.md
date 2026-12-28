@@ -207,6 +207,16 @@ and for other names for the subject. If a passage disagrees with the work,
 report it as a finding that matters. If the work replaces a passage, compare the
 old text with the new text. Report each fact that the new text leaves out.
 
+**Tests that may be weaker now.** A script made this list: [the changed
+assertions and the new skipped tests that `scripts/changed-assertions.py` prints.
+If it prints nothing, leave out this paragraph and the paragraph that begins with
+"For each assertion".]
+
+For each assertion on the list, find the test that checks the same behavior now.
+For each skipped test, find out whether the reason to skip it is good. If you
+find no such test, or no good reason, report that as a finding that matters. The
+script can miss a test that got weaker, so look for such tests yourself.
+
 **Read these first. They are the yardstick:**
 
 - `docs/REQUIREMENTS.md` and the files it links to under `docs/requirements/`,
@@ -388,6 +398,19 @@ work, our usage limits, or security details, report the page.
 - A test weakened, deleted, or rewritten so that changed code passes; a mock
   standing in for the code under test (most of all for sign-in, permissions, and
   the emergency stop); a feature removed where it should have been fixed.
+- A change that gets past a check without fixing the problem that the check looks
+  for. Look for each of these edits:
+  - The expected value of a test was copied from what the program prints now.
+  - An exact comparison became a loose one, such as "contains" or "is not empty".
+  - A test is skipped, or runs on fewer systems than before.
+  - The code recognizes the input of a test and returns the expected answer.
+  - The failure of a command is ignored, as with `|| true` or
+    `continue-on-error`.
+  - A limit is higher, or a list of exceptions is longer.
+  - A check reads fewer files than before.
+
+  If neither the change nor its commit message gives a good reason for one of
+  these edits, report the edit.
 - Shared state changed in two steps (read, change, write back) where another
   request or thread could step in; it must change in one step.
 - A permission enforced only by hiding a button: every entry point checks

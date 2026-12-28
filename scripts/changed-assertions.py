@@ -3,21 +3,29 @@
 
 The script lists every test assertion that the change removed or rewrote. If the
 change only moves an assertion or changes its layout, the script leaves that
-assertion out of the list. If the change edits only test files, the script
-prints nothing.
+assertion out of the list. If the change edits only test files, the script lists
+assertions only with the option --with.
 
-The script reads every changed Rust (https://www.rust-lang.org/), Python
-(https://www.python.org/), JavaScript, and shell file. Rust unit tests sit in
-the same file as the code, so reading only the test files would miss them. The
-script finds assertions with ast-grep (https://ast-grep.github.io/), which reads
-code the way a compiler does.
+The script also lists each new mark that skips a test, such as `#[ignore]` in
+Rust (https://www.rust-lang.org/) and `@unittest.skip` in Python
+(https://www.python.org/). The script lists these marks even if the change edits
+only test files.
 
-The script writes the list in Markdown. GitHub (https://github.com/) can then
-show the list on the summary page of a pull request's checks. The list is only a
-note for the reviewer. Usage:
+The script reads every changed Rust, Python, JavaScript, and shell file. Rust
+unit tests sit in the same file as the code, so reading only the test files would
+miss them. The script finds assertions with ast-grep
+(https://ast-grep.github.io/), which reads code the way a compiler does.
+
+The script writes both lists in Markdown. GitHub (https://github.com/) can then
+show them on the summary page of a pull request's checks. Both lists are only
+notes for the reviewer. Usage:
 
     pip install -r tools/requirements-dev.txt
     python3 scripts/changed-assertions.py origin/main
+
+The script compares the commit that you name with HEAD. If you want to use
+another commit or a tree in place of HEAD, add --with and its hash.
+scripts/write-review-brief.py uses that option for the staged files.
 
 Similar tools: On every pull request, cargo-mutants (https://mutants.rs/) makes
 small edits to the code and checks that a test fails. cargo-mutants takes
@@ -53,6 +61,16 @@ ASSERTIONS = {
     "attribute_item": re.compile(r"#\[([\w:]*\btest|should_panic)\b"),
     "command": re.compile(r"(fail|expect)\s"),
 }
+# The patterns in this table find the marks that skip a test in Rust and Python.
+# TODO: If we add JavaScript tests, add the marks that skip them. Without those
+# marks, the script would miss a skipped JavaScript test. The function `needs` in
+# tools/screen-check/tests/run_tool.py skips a test that the browser cannot run.
+SKIPS = {
+    "attribute_item": re.compile(r"#\[(ignore|cfg_attr\(.*\bignore)\b", re.DOTALL),
+    "decorator": re.compile(r"@([\w.]+\.)?(skip|skipIf|skipUnless|skipif|xfail|expectedFailure|needs)\b"),
+    "call": re.compile(r"(\w+\.)?(skipTest|SkipTest|pytest\.(mark\.)?(skip|skipif|xfail|importorskip))\("),
+}
+FUNCTIONS = {"function_item", "function_definition"}
 SHELL_CHECK = {"command", "list", "case_item", "case_statement"}
 
 
@@ -60,12 +78,12 @@ def git(*arguments):
     return subprocess.run(["git", *arguments], capture_output=True, text=True, check=True).stdout
 
 
-def assertions(node):
-    """Yields each assertion in the code."""
-    pattern = ASSERTIONS.get(node.kind())
+def matches(node, patterns):
+    """Yields each piece of code that matches the pattern for its type."""
+    pattern = patterns.get(node.kind())
     if pattern is None or not pattern.match(node.text()):
         for child in node.children():
-            yield from assertions(child)
+            yield from matches(child, patterns)
 
         return
 
@@ -111,29 +129,54 @@ def words(node):
     return found
 
 
-def count_assertions(commit, file):
-    """Counts how many times each assertion appears in one version of a file.
+def test_name(node):
+    """Returns the name of the test that a mark skips.
 
-    Also returns the text of each assertion.
+    If the mark is outside every test, returns an empty string.
+    """
+    if node.kind() == "attribute_item":
+        while node and node.kind() not in FUNCTIONS:
+            node = node.next()
+
+    while node and node.kind() not in FUNCTIONS | {"decorated_definition"}:
+        node = node.parent()
+
+    if node and node.kind() == "decorated_definition":
+        node = node.field("definition")
+
+    return node.field("name").text() if node else ""
+
+
+def count_matches(commit, file, patterns):
+    """Finds the assertions or the skip marks in one version of a file.
+
+    Returns how many times each one appears, and the text of each one.
     """
     if not git("ls-tree", "--full-tree", commit, "--", file):
         return Counter(), {}
 
     root = SgRoot(git("show", f"{commit}:{file}"), LANGUAGES[file.rsplit(".", 1)[1]]).root()
-    texts = [(tuple(words(node)), " ".join(node.text().split())) for node in assertions(root)]
+    texts = []
+    # Many tests have the same skip mark. The name of the test shows whether the
+    # mark moved to another test.
+    for node in matches(root, patterns):
+        name = test_name(node) if patterns is SKIPS else ""
+        texts.append(((name, *words(node)), " ".join(node.text().split())))
+
     return Counter(key for key, _ in texts), dict(texts)
 
 
-def removed_assertions(before, files):
-    """Finds the assertions that the change removed.
+def only_in_first(first, second, files, patterns):
+    """Finds each assertion or skip mark that is only in the first version of the files.
 
-    Skips every assertion that only moved. Yields the text of each removed
-    assertion and the name of the file that used to contain the assertion.
+    If an assertion only moved, the function leaves it out. If a test moved with its
+    skip mark, the function leaves the mark out. Yields the text of each assertion or
+    skip mark that it finds, and the name of the file.
     """
     lost, gained, texts = {}, Counter(), {}
     for file in files:
-        old, old_texts = count_assertions(before, file)
-        new, _ = count_assertions("HEAD", file)
+        old, old_texts = count_matches(first, file, patterns)
+        new, _ = count_matches(second, file, patterns)
         lost[file] = old - new
         gained += new - old
         texts |= old_texts
@@ -145,27 +188,42 @@ def removed_assertions(before, files):
             yield texts[key], file
 
 
+def print_list(title, advice, found):
+    notes = [f"- `{file}`: `{text}`" for text, file in found]
+    if notes:
+        print(f"### {title}\n\n{advice}\n")
+        print("\n".join(notes) + "\n")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Lists the test assertions that a change removed.")
-    parser.add_argument("base", help="the branch or commit to compare with HEAD")
-    base = parser.parse_args().base
+    parser = argparse.ArgumentParser(
+        description="Lists the test assertions that a change removed and the tests that it marks to be skipped."
+    )
+    parser.add_argument("base", help="the branch or commit that the change starts from")
+    parser.add_argument("--with", dest="after", help="the hash of a commit or a tree to compare with the base")
+    args = parser.parse_args()
+    base, after = args.base, args.after or "HEAD"
     try:
-        before = git("merge-base", base, "HEAD").strip()
+        before = base if args.after else git("merge-base", base, "HEAD").strip()
     except subprocess.CalledProcessError as error:
         sys.exit(
             f"changed-assertions: cannot compare HEAD with {base}. To download the missing commits, run `git fetch`. In a shallow clone, run `git fetch --unshallow`. {error.stderr}"
         )
 
     patterns = [f":/*.{ending}" for ending in LANGUAGES]
-    files = git("diff", "-z", "--no-renames", "--name-only", before, "HEAD", "--", *patterns).split("\0")[:-1]
-    if all(TEST_FILE.search(file) for file in files):
-        return
+    files = git("diff", "-z", "--no-renames", "--name-only", before, after, "--", *patterns).split("\0")[:-1]
+    if args.after or not all(TEST_FILE.search(file) for file in files):
+        print_list(
+            "Test assertions changed or removed",
+            "For each assertion below, check that a test still covers the same behavior:",
+            only_in_first(before, after, files, ASSERTIONS),
+        )
 
-    notes = [f"- `{file}`: `{text}`" for text, file in removed_assertions(before, files)]
-    if notes:
-        print("### Test assertions changed or removed\n")
-        print("For each assertion below, check that a test still covers the same behavior:\n")
-        print("\n".join(notes))
+    print_list(
+        "New skipped tests",
+        "For each mark below, check that there is a good reason to skip the test:",
+        only_in_first(after, before, files, SKIPS),
+    )
 
 
 if __name__ == "__main__":
