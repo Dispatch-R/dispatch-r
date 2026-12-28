@@ -1,0 +1,65 @@
+/* Puts the parts of a picker in their places. A picker is a button that opens a
+   list of choices. Each look then adds its own colors, font, and borders. */
+
+.picker-button {
+  display: flex;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  padding: 0.5rem 0.875rem;
+  column-gap: 0.5rem;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  text-align: start;
+}
+
+.picker-name {
+  font-size: 0.875rem;
+}
+
+/* If this rule were for every picker, the button of the next picker would show
+   through the open list. */
+.picker:has(.picker-popup) {
+  position: relative;
+}
+
+.picker-popup {
+  display: flex;
+  position: absolute;
+  box-sizing: border-box;
+  flex-direction: column;
+  inline-size: 100%;
+  max-block-size: var(--tallest-list);
+  margin-block-start: 0.25rem;
+}
+
+/* An open list near the end of a page can reach below the page. The bottom bar
+   would then cover part of the list. While a list is open, this rule makes
+   the page longer. A person can then scroll to every choice. */
+.frame:has(.picker-popup) {
+  /* On a phone held sideways, a list of 60svh would reach under the bottom bar.
+     The last line of the calculation keeps two rows of choices in sight if the
+     text is large. */
+  --between-bars: calc(100svh - 2 * var(--top-bar) - 1rem - var(--bottom-bar));
+  --tallest-list: max(5.5rem, min(60svh, 27.5rem, var(--between-bars)));
+
+  box-sizing: border-box;
+  padding-block-end: calc(var(--tallest-list) + 1.25rem);
+}
+
+.choices {
+  flex: auto;
+  margin: 0;
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.choices li {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: 0.375rem 0.875rem;
+}

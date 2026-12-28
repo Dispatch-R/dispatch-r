@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use dispatchrr_core::MessageError;
 
+use crate::icons::PERSON_ICON;
 use crate::looks::{Look, choose_look};
 use crate::popup::{Popup, close_on_escape, close_others, popup_button};
 use crate::words::message;
@@ -66,7 +67,7 @@ impl Theme {
 
 pub(crate) fn draw_settings(settings: Settings, open: Signal<Option<Popup>>) -> Element {
     let label = message("web-shell-your-settings")?;
-    let button = popup_button(Popup::Settings, "top-button", &label, open)?;
+    let button = popup_button(Popup::Settings, "top-button", PERSON_ICON, &label, open)?;
     let looks = choose_look(settings)?;
     let themes = choose_theme(settings)?;
 

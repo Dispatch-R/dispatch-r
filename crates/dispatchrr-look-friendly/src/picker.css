@@ -1,0 +1,73 @@
+/* Sets the colors and borders of a picker. A picker is a button that opens a
+   list of choices. */
+
+.picker-button {
+  border: 2px solid var(--quiet-text);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.picker-button:hover,
+.choices li:hover {
+  background: var(--raised);
+}
+
+.picker-button:has(.picked) {
+  border-color: var(--link);
+}
+
+.picked {
+  font-weight: 700;
+}
+
+.picker-name,
+.picker-hint {
+  color: var(--quiet-text);
+}
+
+.picker-hint {
+  font-style: italic;
+}
+
+.picker-popup {
+  border: 2px solid var(--link);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+/* The list and the popup have the same background color. If the list had no
+   background, axe-core (https://github.com/dequelabs/axe-core) could not check
+   the contrast of the choices that are scrolled out of sight. */
+.choices {
+  background: var(--surface);
+}
+
+.choices li {
+  border-block-end: 1px solid var(--border);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.choices li[aria-selected="true"] {
+  border-inline-start: 6px solid var(--link);
+  padding-inline-start: calc(0.875rem - 6px);
+  font-weight: 800;
+}
+
+/* The keyboard focus stays on the whole list. This outline shows which choice
+   the Enter key picks. */
+.choices li[data-active="true"] {
+  outline-color: var(--focus);
+  outline-style: solid;
+  outline-width: 3px;
+}
+
+/* This rule draws both outlines inside the border of the popup. */
+.choices li[data-active="true"],
+.choices:focus-visible {
+  outline-offset: -3px;
+}

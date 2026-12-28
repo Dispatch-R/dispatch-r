@@ -27,5 +27,5 @@ pub const TEXT_FILES: &[TextFile] = &[
 pub const LOOK: Look = Look {
     name: "friendly",
     label: || message("look-friendly-name"),
-    style_sheet: include_str!("friendly.css"),
+    style_sheet: concat!(include_str!("friendly.css"), include_str!("picker.css")),
 };
