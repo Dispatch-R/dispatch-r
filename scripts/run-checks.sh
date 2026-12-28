@@ -66,6 +66,16 @@
 # file it would save:
 #
 #     sh scripts/run-checks.sh --dry-run
+#
+# The script measures the size of your change. It also looks for changed lines of
+# Python (https://www.python.org/) that no test checks. For both jobs, the script
+# compares your files with the commit where your branch left the main branch. If
+# your branch builds on the branch of another pull request, give the script the
+# name of that branch:
+#
+#     sh scripts/run-checks.sh --base BRANCH
+#
+# The script then looks only at the lines that you changed on top of BRANCH.
 
 set -u
 
@@ -105,10 +115,40 @@ fi
 status=0
 dry_run=no
 full=no
+# The hooks check-untested-lines and check-branch-size read CHANGE_BASE. If
+# CHANGE_BASE is not set, the hooks use the commit where your branch left the main
+# branch.
+unset CHANGE_BASE
 while :; do
     case ${1:-} in
         --dry-run) dry_run=yes ;;
         --full) full=yes ;;
+        --base)
+            branch=${2:-}
+            if [ -n "$branch" ] && [ "$branch" = "$(git branch --show-current)" ]; then
+                echo "You are on the branch \"$branch\". Give --base the branch that yours builds on."
+                exit 2
+            fi
+
+            if ! CHANGE_BASE=$(git merge-base "refs/remotes/origin/$branch" HEAD 2>/dev/null); then
+                echo "The script could not find where your branch left the branch \"$branch\" of origin."
+                echo "Run \`git fetch origin BRANCH\`. Then run \`sh scripts/run-checks.sh --base BRANCH\`."
+                exit 2
+            fi
+
+            # You can stage a change on the last commit of the other branch and
+            # commit nothing yet. If the other branch has more commits than that,
+            # the script would leave out the lines of your own commits.
+            head=$(git rev-parse HEAD)
+            if [ "$CHANGE_BASE" = "$head" ] && [ "$(git rev-parse "refs/remotes/origin/$branch")" != "$head" ]; then
+                echo "The branch \"$branch\" has all your commits and more. Give --base the branch that yours builds on."
+                echo "If \"$branch\" is that branch, move your change onto its newest commit first."
+                exit 2
+            fi
+
+            export CHANGE_BASE
+            shift
+            ;;
         *) break ;;
     esac
     shift
