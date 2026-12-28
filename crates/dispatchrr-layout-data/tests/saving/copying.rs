@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use tempfile::{TempDir, tempdir};
 
 use crate::made_up_request::{
-    CAR, FIRST, LAYOUT, SECOND, TestResult, database, move_car, place_of_car,
+    CAR, FIRST, LAYOUT, SECOND, TestResult, damage_the_last_place, database, move_car, place_of_car,
 };
 
 fn note(text: Value) -> BTreeMap<String, Value> {
@@ -113,6 +113,24 @@ fn a_number_that_is_too_high_does_not_stop_the_next_copy() -> TestResult {
     assert!(matches!(answer, Err(CopyError::Database(_))), "{answer:?}");
     // The failed call does not use up any number.
     assert_eq!(original.copy_into(&copy_file(&folder), 0)?, 1);
+    Ok(())
+}
+
+// If `copy_into` accepted the damaged value, a wrong copy would replace the
+// good copy in the layout's folder.
+#[test]
+fn a_database_that_was_damaged_is_not_copied() -> TestResult {
+    let folder = tempdir()?;
+    let mut original = database(&folder)?;
+    original.save(&move_car(FIRST, "yard", 1)?)?;
+    original.close()?;
+    let file = folder.path().join("layout.sqlite3");
+    damage_the_last_place(&file)?;
+    let mut damaged = LayoutDatabase::open(&file, LAYOUT.parse()?)?;
+
+    let answer = damaged.copy_into(&copy_file(&folder), 0);
+
+    assert!(matches!(answer, Err(CopyError::Damaged(_))), "{answer:?}");
     Ok(())
 }
 

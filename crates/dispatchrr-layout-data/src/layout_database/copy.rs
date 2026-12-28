@@ -8,6 +8,7 @@ use std::path::Path;
 use rusqlite::types::{ToSqlOutput, ValueRef};
 use rusqlite::{Connection, OpenFlags};
 
+use super::row_checksum::{add_row_checksum, find_damaged_table};
 use super::{FILE_LOCK, LayoutDatabase};
 
 /// The reason that the database could not be copied.
@@ -16,8 +17,8 @@ use super::{FILE_LOCK, LayoutDatabase};
 pub enum CopyError {
     /// SQLite could not read the database or write the copy.
     Database(rusqlite::Error),
-    /// SQLite found a mistake in the finished copy. The error describes the
-    /// mistake.
+    /// The database or the finished copy is damaged. The error describes the
+    /// damage.
     Damaged(String),
 }
 
@@ -29,8 +30,15 @@ impl LayoutDatabase {
     /// # Errors
     ///
     /// Returns a [`CopyError`] if `new_file` already has contents, if `SQLite`
-    /// cannot make the copy, or if a check of the copy finds a mistake.
+    /// cannot make the copy, or if the database or the copy is damaged.
     pub fn copy_into(&mut self, new_file: &Path, newest_in_folder: u32) -> Result<u32, CopyError> {
+        // The next step changes a row. SQLite then calculates a new checksum
+        // for that row. If the row were already damaged, the new checksum would
+        // hide the damage.
+        if let Some(table) = find_damaged_table(&self.connection)? {
+            return Err(CopyError::Damaged(wrong_checksum(&table)));
+        }
+
         // Save the copy's number in the database before SQLite makes the copy.
         // The copy then has its number in it too.
         let number = self.connection.query_one(
@@ -56,6 +64,7 @@ pub(super) fn sql_text(path: &Path) -> ToSqlOutput<'_> {
 fn check(copy: &Path) -> Result<(), CopyError> {
     let connection =
         Connection::open_with_flags_and_vfs(copy, OpenFlags::SQLITE_OPEN_READ_WRITE, FILE_LOCK)?;
+    add_row_checksum(&connection)?;
 
     if let Some(mistake) = find_mistake(&connection)? {
         return Err(CopyError::Damaged(mistake));
@@ -78,7 +87,12 @@ pub(super) fn find_mistake(connection: &Connection) -> rusqlite::Result<Option<S
         return Ok(Some("a row refers to a missing row".to_owned()));
     }
 
-    Ok(None)
+    let table = find_damaged_table(connection)?;
+    Ok(table.map(|table| wrong_checksum(&table)))
+}
+
+fn wrong_checksum(table: &str) -> String {
+    format!("a row of the table `{table}` has a wrong checksum")
 }
 
 impl From<rusqlite::Error> for CopyError {
@@ -91,7 +105,7 @@ impl fmt::Display for CopyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Database(error) => write!(f, "SQLite cannot copy the database: {error}"),
-            Self::Damaged(mistake) => write!(f, "the copy of the database is damaged: {mistake}"),
+            Self::Damaged(mistake) => write!(f, "the database or its copy is damaged: {mistake}"),
         }
     }
 }
@@ -109,17 +123,53 @@ impl Error for CopyError {
 mod tests {
     use std::fs;
 
+    use dispatchrr_core::PermanentId;
     use rusqlite::Connection;
+    use rusqlite::functions::FunctionFlags;
 
-    use super::{CopyError, check};
+    use super::{CopyError, LayoutDatabase, add_row_checksum, check};
+
+    // `copy_into` changes the row of the table `layout`. SQLite then calculates
+    // a new checksum for that row.
+    #[test]
+    fn a_damaged_row_is_found_before_it_gets_a_new_checksum() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("layout.sqlite3");
+        let id: PermanentId = "3lzy4tq2wsk2b".parse().unwrap();
+        let mut database = LayoutDatabase::create(&file, id).unwrap();
+
+        // This stand-in for the real function gives the row a wrong checksum.
+        let connection = &database.connection;
+        connection
+            .create_scalar_function("row_checksum", -1, FunctionFlags::SQLITE_INNOCUOUS, |_| {
+                Ok(0)
+            })
+            .unwrap();
+        connection
+            .execute("UPDATE layout SET copy_number = 7", [])
+            .unwrap();
+        add_row_checksum(connection).unwrap();
+
+        let copy = folder.path().join("copy.sqlite3");
+        let answer = database.copy_into(&copy, 0);
+        let Err(CopyError::Damaged(mistake)) = answer else {
+            panic!("the damage was not found: {answer:?}");
+        };
+        assert_eq!(mistake, "a row of the table `layout` has a wrong checksum");
+        assert!(!copy.exists());
+    }
 
     #[test]
     fn a_copy_with_a_lost_page_is_refused() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("copy.sqlite3");
         let connection = Connection::open(&file).unwrap();
+        add_row_checksum(&connection).unwrap();
         connection
-            .execute_batch("CREATE TABLE car (name TEXT); CREATE INDEX by_name ON car (name);")
+            .execute_batch(
+                "CREATE TABLE car (name TEXT, checksum INTEGER AS (row_checksum(name)) STORED);
+                 CREATE INDEX by_name ON car (name);",
+            )
             .unwrap();
         connection.close().unwrap();
         check(&file).unwrap();

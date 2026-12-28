@@ -390,6 +390,21 @@ has no place for. Section 7 lists its contents.
   read or written, Dispatch-R still runs, but it saves nothing. If the computer
   falls asleep just after its program has read the mark, that one save can still
   be lost.
+- **Each row in the database has a checksum.** SQLite's integrity check finds
+  damage in the structure of the file. If damage turns one valid value into
+  another valid value, that check finds nothing. For that reason, each table has
+  a column that holds the checksum of each row. When Dispatch-R writes a row,
+  SQLite calculates the checksum again. Dispatch-R compares every checksum with
+  its row when it opens the database, when it opens a copy, and before and after
+  it makes a copy. If a checksum does not fit its row, the file is damaged. If a
+  new copy is damaged, Dispatch-R keeps the older copy in the layout's folder.
+  If the database is damaged, Dispatch-R writes no new copy. TODO: Repair the
+  database. Until then, warn on every screen that new changes are not copied. At
+  the next start, Dispatch-R restores the older copy. The changes made after
+  that copy are then lost. The checksums find damage. They do not show that
+  someone changed a file on purpose, because anyone can calculate a new
+  checksum. Other programs can show the tables. They cannot add or change a row,
+  because they do not have the function that calculates the checksum.
 - **If the database is damaged, Dispatch-R restores the newest good copy by
   itself.** Dispatch-R does not work with a damaged database. It moves the
   damaged database, and the files that SQLite keeps beside it, to a backup
@@ -402,6 +417,13 @@ has no place for. Section 7 lists its contents.
   the layout's folder a few seconds after a change. While the layout's folder is
   out of reach or the layout is handed over, Dispatch-R writes no copy. The
   changes made during that time are then lost too.
+- **If SQLite's log is damaged, Dispatch-R looks for the newest changes in the
+  copy.** SQLite writes new changes to a log beside the database first. If
+  Dispatch-R stops without closing the database, the log stays. At the next
+  start, SQLite ignores the damaged part of the log and everything after it. The
+  newest changes are then missing from the database. If the copy in the layout's
+  folder has them, Dispatch-R adds them to the database (section 8). Changes
+  that were not in a copy yet are lost without a message.
 - **If no good copy is left, a person can still open the layout.** If Dispatch-R
   cannot reach the layout's folder, it first asks for the drive or the file
   server, because a copy may be there. A message then warns that everything that
@@ -653,6 +675,10 @@ What JMRI's files hold is described in
   its time. The damaged database is still there. If the newest copy is damaged
   too, Dispatch-R starts with an older copy from the backups. The next change is
   then saved, although nobody has answered a question.
+- Tests change one bit of a copy, and damage a copy at random places. Dispatch-R
+  refuses the copy, or reads the right values. Another test damages SQLite's
+  log. Dispatch-R refuses the database, or only the newest changes are missing.
+  No value is wrong.
 - A test damages the database and every copy. Dispatch-R warns about what is
   lost. If the person agrees, the layout opens with a new database.
 - A test issues a track warrant while the layout's folder cannot be written.

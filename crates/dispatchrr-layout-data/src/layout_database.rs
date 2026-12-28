@@ -13,6 +13,7 @@ mod copy;
 mod join;
 mod open_copy;
 mod requests;
+mod row_checksum;
 #[cfg(test)]
 mod tests;
 
@@ -25,7 +26,8 @@ pub use join::Clash;
 // databases that the migration has already changed. If even one space in the
 // text of a table changes, `open_copy` refuses every older copy. Add a new
 // migration to the end. If the tables have foreign keys, call
-// `foreign_key_check` on the new migration.
+// `foreign_key_check` on the new migration. Each table needs a column
+// `checksum`. See this crate's README.
 //
 // TODO: Make a backup of a person's database before a new migration changes it.
 // Without the backup, a person cannot go back to the older Dispatch-R.
@@ -34,7 +36,8 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
         only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
         id TEXT NOT NULL,
         -- The program reads the number as a `u32`.
-        copy_number INTEGER NOT NULL DEFAULT 0 CHECK (copy_number <= 4294967295)
+        copy_number INTEGER NOT NULL DEFAULT 0 CHECK (copy_number <= 4294967295),
+        checksum INTEGER NOT NULL AS (row_checksum(only_row, id, copy_number)) STORED
     ) STRICT;
 
     -- The number gives the order of the saves in this database. The number is
@@ -46,7 +49,8 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
         fingerprint TEXT NOT NULL,
         sender TEXT NOT NULL,
         saved_at TEXT NOT NULL,
-        save_mark BLOB NOT NULL UNIQUE
+        save_mark BLOB NOT NULL UNIQUE,
+        checksum INTEGER NOT NULL AS (row_checksum(id, number, fingerprint, sender, saved_at, save_mark)) STORED
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX request_by_number ON request (number);
 
@@ -58,6 +62,7 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
         was TEXT,
         now TEXT,
         is_waiting INTEGER NOT NULL,
+        checksum INTEGER NOT NULL AS (row_checksum(request, position, type, record, was, now, is_waiting)) STORED,
         PRIMARY KEY (request, position)
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX waiting_change ON change (request) WHERE is_waiting;
@@ -70,6 +75,7 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
         value ANY,
         -- The request that set the value or removed the fact.
         request TEXT NOT NULL REFERENCES request (id),
+        checksum INTEGER NOT NULL AS (row_checksum(record, name, value, request)) STORED,
         PRIMARY KEY (record, name)
     ) STRICT, WITHOUT ROWID;
 
@@ -83,6 +89,7 @@ const MIGRATIONS: &[M<'static>] = &[M::up(
         value ANY,
         request TEXT NOT NULL REFERENCES request (id),
         answer TEXT REFERENCES request (id),
+        checksum INTEGER NOT NULL AS (row_checksum(record, name, value, request, answer)) STORED,
         PRIMARY KEY (record, name, request)
     ) STRICT, WITHOUT ROWID;",
 )];
@@ -157,6 +164,7 @@ impl LayoutDatabase {
 // SQLite can leave other write-protected files beside the database.
 fn connect(file: &Path, flags: OpenFlags) -> Result<Connection, OpenError> {
     let connection = Connection::open_with_flags_and_vfs(file, flags, FILE_LOCK)?;
+    row_checksum::add_row_checksum(&connection)?;
     // SQLite takes the lock at the first read, and keeps it until the file is
     // closed.
     connection.pragma_update(None, "locking_mode", "EXCLUSIVE")?;

@@ -9,6 +9,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags};
 use rusqlite_migration::{Migrations, SchemaVersion};
 
 use super::copy::{find_mistake, sql_text};
+use super::row_checksum::add_row_checksum;
 use super::{LayoutDatabase, MIGRATIONS, connect, prepare_for, read_layout_id};
 use crate::OpenError;
 
@@ -85,6 +86,7 @@ fn check_tables(connection: &Connection) -> Result<(), OpenError> {
     }
 
     let mut example = Connection::open_in_memory()?;
+    add_row_checksum(&example)?;
     migrations.to_version(&mut example, version.into())?;
 
     if tables(connection)? != tables(&example)? {
