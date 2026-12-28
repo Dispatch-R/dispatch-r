@@ -4,9 +4,7 @@
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 //!
 //! TODO: call [`open_layout`] when the server starts. Until then, the server
-//! cannot save a change to a layout. The server also has to call
-//! [`KnownLayout::set_last_contact`]. Without that time, Dispatch-R asks a
-//! person about each older copy that a file server brings back.
+//! cannot save a change to a layout.
 
 use std::collections::BTreeMap;
 use std::io;

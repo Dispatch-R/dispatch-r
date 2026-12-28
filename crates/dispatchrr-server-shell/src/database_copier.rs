@@ -5,8 +5,14 @@
 //! section 7 of `docs/architecture/0007-saving-changes-to-a-layout.md` for the
 //! rules.
 //!
-//! The copier calls the `check` of its caller before each copy. The check has
-//! to return an error in these cases:
+//! After each copy, the copier writes the save mark of the copy into the note
+//! about the layout's folder. See [`known_layouts`](crate::known_layouts) for
+//! the note. The note also has the time of the last contact with the folder. If
+//! nobody changes the layout, the copier updates this time every five minutes.
+//! If the last copy is no longer in the folder, the time stays as it is.
+//!
+//! The copier calls the `check` of its caller before each copy and before each
+//! update of the time. The check has to return an error in these cases:
 //!
 //! - Another program has taken the data folder or the layout.
 //! - The layout is handed over.
@@ -37,13 +43,14 @@ use std::time::{Duration, Instant};
 use std::{io, mem};
 
 use dispatchrr_core::PermanentIdMaker;
-use dispatchrr_layout_data::LayoutDatabase;
+use dispatchrr_layout_data::{LayoutDatabase, SaveMark};
 use time::UtcDateTime;
 
 use crate::backups::backup_folder;
 use crate::database_copy::{
     DatabaseCopyError, copy_database, delete_old_backups, newest_copy_number, write_database_copy,
 };
+use crate::known_layouts::KnownLayout;
 use crate::layout_access::LayoutAccess;
 
 const THREAD_STOPPED: &str = "the thread that copies the database stopped";
@@ -52,7 +59,7 @@ const THREAD_STOPPED: &str = "the thread that copies the database stopped";
 /// write a new copy or remove an old one.
 pub type Problem = Box<dyn Error + Send + Sync>;
 
-/// How long the copier waits before it makes a copy.
+/// How long the copier waits before each copy and each update of the time.
 #[derive(Debug, Clone, Copy)]
 pub struct Pauses {
     /// The time after a change. Changes that follow in this time go into the
@@ -60,6 +67,9 @@ pub struct Pauses {
     pub after_change: Duration,
     /// The time after a copy failed.
     pub after_failure: Duration,
+    /// If nobody changes the layout, the copier waits this long before it
+    /// updates the time of the last contact.
+    pub between_contacts: Duration,
 }
 
 impl Default for Pauses {
@@ -67,6 +77,10 @@ impl Default for Pauses {
         Self {
             after_change: Duration::from_secs(5),
             after_failure: Duration::from_secs(60),
+            // After a file server loses its power, `open_layout` looks at the
+            // 10 minutes before the last contact. If this pause were longer,
+            // `open_layout` would look at the wrong 10 minutes.
+            between_contacts: Duration::from_secs(300),
         }
     }
 }
@@ -78,13 +92,15 @@ pub struct DatabaseCopier {
     pub database: Arc<Mutex<LayoutDatabase>>,
     /// The layout's folder.
     pub access: LayoutAccess,
+    /// The note about the layout's folder.
+    pub known: KnownLayout,
     /// This file is in the data folder. The copier copies the database into
     /// this file first. After each copy, the copier deletes the file.
     pub temporary_file: PathBuf,
     /// Makes the ID of each backup folder. Start this maker with a random
     /// number of its own.
     pub ids: PermanentIdMaker,
-    /// How long the copier waits before it makes a copy.
+    /// How long the copier waits before each copy and each update of the time.
     pub pauses: Pauses,
 }
 
@@ -148,9 +164,7 @@ impl DatabaseCopier {
             let is_last = finishes_within(changes, pause);
             let answer = check().and_then(|()| self.make_copy());
 
-            if let Some(line) = new_log_line(&answer, &mut logged) {
-                tracing::warn!("{line}");
-            }
+            log_answer(&answer, &mut logged);
 
             if is_last {
                 return answer.map(drop);
@@ -161,7 +175,7 @@ impl DatabaseCopier {
                 continue;
             }
 
-            if changes.recv().is_err() {
+            if !self.wait_for_change(changes, &check, &mut logged) {
                 return Ok(());
             }
 
@@ -169,10 +183,47 @@ impl DatabaseCopier {
         }
     }
 
-    // Returns an error if the new copy is not in the layout's folder. If only
-    // an old copy could not be moved or deleted, the result is `Ok` with that
-    // problem. The copier then waits for the next change. The new copy is
-    // already in the folder, so the copier has nothing to try again.
+    // Returns false if someone calls `finish`.
+    fn wait_for_change(
+        &mut self,
+        changes: &Receiver<()>,
+        check: impl Fn() -> Result<(), Problem>,
+        logged: &mut Logged,
+    ) -> bool {
+        let last_copy = newest_copy_number(&self.access).ok();
+
+        loop {
+            match changes.recv_timeout(self.pauses.between_contacts) {
+                Ok(()) => return true,
+                Err(RecvTimeoutError::Disconnected) => return false,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+
+            let answer = check().and_then(|()| self.update_last_contact(last_copy));
+
+            // A good answer must not hide a problem with an old copy.
+            if answer.is_err() || *logged == Logged::NewCopy {
+                log_answer(&answer, logged);
+            }
+        }
+    }
+
+    // A file server that loses its power can come back without the last copy.
+    // The time in the note then has to stay as it was. With a newer time, the
+    // next start would ask a person about the folder.
+    fn update_last_contact(&mut self, last_copy: Option<u32>) -> Result<Option<Problem>, Problem> {
+        if Some(newest_copy_number(&self.access)?) != last_copy {
+            return Err("the last copy of the database is not in the layout's folder".into());
+        }
+
+        self.known.set_last_contact(UtcDateTime::now())?;
+        Ok(None)
+    }
+
+    // Returns an error if the new copy is not in the layout's folder. If the
+    // new copy is there and a later step fails, the result is `Ok` with the
+    // problem. A later step writes the note, or moves or deletes an old copy.
+    // The copier does not make the copy again.
     fn make_copy(&mut self) -> Result<Option<Problem>, Problem> {
         let newest = newest_copy_number(&self.access)?;
         let now = UtcDateTime::now();
@@ -183,16 +234,30 @@ impl DatabaseCopier {
         // If the server panics during a save, SQLite takes back the whole save.
         // The copier can still copy the database after that.
         let mut database = self.database.lock().unwrap_or_else(PoisonError::into_inner);
+        let mark = database.save_mark()?;
         let copy = copy_database(&mut database, &self.temporary_file, newest)?;
         drop(database);
 
-        match write_database_copy(&self.access, &copy, &backups) {
-            Err(problem @ DatabaseCopyError::OlderCopy(_)) => return Ok(Some(problem.into())),
-            answer => answer?,
+        let older_copy = match write_database_copy(&self.access, &copy, &backups) {
+            Err(problem @ DatabaseCopyError::OlderCopy(_)) => Some(problem.into()),
+            answer => answer.map(|_| None)?,
         };
+
+        if let Err(error) = self.change_note(mark, now) {
+            return Ok(Some(error.into()));
+        }
+
+        if older_copy.is_some() {
+            return Ok(older_copy);
+        }
 
         let deleted = delete_old_backups(&self.access, now);
         Ok(deleted.err().map(Problem::from))
+    }
+
+    fn change_note(&mut self, mark: Option<SaveMark>, now: UtcDateTime) -> io::Result<()> {
+        self.known.set_last_contact(now)?;
+        mark.map_or(Ok(()), |mark| self.known.set_mark_of_last_copy(mark))
     }
 }
 
@@ -215,6 +280,12 @@ enum Logged {
     Nothing,
     OldCopy,
     NewCopy,
+}
+
+fn log_answer(answer: &Result<Option<Problem>, Problem>, logged: &mut Logged) {
+    if let Some(line) = new_log_line(answer, logged) {
+        tracing::warn!("{line}");
+    }
 }
 
 // The copier tries a failed copy again every minute. If a share is out of reach

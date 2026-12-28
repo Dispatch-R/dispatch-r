@@ -4,9 +4,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
+use std::fs::File;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::mpsc::channel;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -15,9 +16,11 @@ use std::{fs, io};
 use dispatchrr_core::{PermanentIdMaker, RequestStamp};
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedRequest};
 use dispatchrr_server_shell::database_copier::{DatabaseCopier, Pauses, Problem, RunningCopier};
+use dispatchrr_server_shell::known_layouts::KnownLayout;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
 use serde_json::json;
 use tempfile::{TempDir, tempdir};
+use time::UtcDateTime;
 use time::macros::utc_datetime;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -28,6 +31,12 @@ const LONGEST_WAIT: Duration = Duration::from_secs(30);
 const NO_PAUSES: Pauses = Pauses {
     after_change: Duration::ZERO,
     after_failure: Duration::ZERO,
+    between_contacts: LONGEST_WAIT,
+};
+/// The copier updates the time of the last contact every 10 milliseconds.
+const OFTEN: Pauses = Pauses {
+    between_contacts: Duration::from_millis(10),
+    ..NO_PAUSES
 };
 
 /// `Club.jmri` is the layout's folder, and `data` is Dispatch-R's data folder.
@@ -51,6 +60,11 @@ impl Computer {
         self.folder.path().join(name)
     }
 
+    fn known(&self) -> io::Result<KnownLayout> {
+        let id = LAYOUT_ID.parse().map_err(io::Error::other)?;
+        KnownLayout::open_at(&self.path("data"), id, &self.path("Club.jmri"))
+    }
+
     fn start_copier(&self, pauses: Pauses) -> io::Result<RunningCopier> {
         self.start_with_check(pauses, || Ok(()))
     }
@@ -63,6 +77,7 @@ impl Computer {
         let copier = DatabaseCopier {
             database: Arc::clone(&self.database),
             access: LayoutAccess::new(self.path("Club.jmri"), vec![]),
+            known: self.known()?,
             temporary_file: self.path("data/layout.sqlite3.copy"),
             ids: PermanentIdMaker::new(7),
             pauses,
@@ -270,5 +285,141 @@ fn no_temporary_file_stays_in_the_data_folder() -> TestResult {
         assert!(!name.starts_with("layout.sqlite3.copy"), "{name}");
     }
 
+    Ok(())
+}
+
+#[test]
+fn the_note_gets_the_mark_and_the_time_of_each_copy() -> TestResult {
+    let computer = Computer::new()?;
+    let start = UtcDateTime::now() - Duration::from_secs(1);
+    finish(computer.start_copier(NO_PAUSES)?)?;
+    let known = computer.known()?;
+    assert_eq!(known.mark_of_last_copy(), None);
+    assert!(known.last_contact().is_some_and(|time| time > start));
+
+    computer.save(REQUEST_IDS[0], SaveMark([1; 16]))?;
+    finish(computer.start_copier(NO_PAUSES)?)?;
+    let known = computer.known()?;
+    assert_eq!(known.mark_of_last_copy(), Some(SaveMark([1; 16])));
+    Ok(())
+}
+
+// The check deletes the folder that holds the note.
+#[test]
+fn a_copy_is_not_made_again_if_the_note_cannot_be_written() -> TestResult {
+    let computer = Computer::new()?;
+    let notes = computer.path("data/layouts");
+    let check = move || Ok(fs::remove_dir_all(&notes)?);
+
+    let copier = computer.start_with_check(NO_PAUSES, check)?;
+
+    computer.wait_for_copy("layout-1.sqlite3")?;
+    finish(copier)?;
+    assert_eq!(computer.copies()?, names(["layout-1.sqlite3"]));
+    Ok(())
+}
+
+#[test]
+fn the_time_of_the_last_contact_changes_without_a_save() -> TestResult {
+    let computer = Computer::new()?;
+    let copier = computer.start_copier(OFTEN)?;
+    computer.wait_for_copy("layout-1.sqlite3")?;
+    let copied_at = UtcDateTime::now();
+    let end = Instant::now() + LONGEST_WAIT;
+
+    // The note stores the time in whole seconds.
+    while computer.known()?.last_contact() <= Some(copied_at) {
+        assert!(Instant::now() < end, "the time did not change");
+        thread::yield_now();
+    }
+
+    finish(copier)?;
+    assert_eq!(computer.copies()?, names(["layout-1.sqlite3"]));
+    Ok(())
+}
+
+// Every test in this file writes to the same log. Only this test uses the
+// message `the drive was unplugged`.
+#[test]
+fn each_outage_is_logged_once_while_nobody_changes_the_layout() -> TestResult {
+    let computer = Computer::new()?;
+    let log = computer.path("log.txt");
+    let log_file = Arc::new(File::create(&log)?);
+    tracing_subscriber::fmt().with_writer(log_file).init();
+    let (sender, checks) = channel();
+    let count = AtomicU8::new(0);
+    let check = move || {
+        let is_connected = matches!(count.fetch_add(1, Ordering::Relaxed), 0 | 3);
+        sender.send(())?;
+        is_connected
+            .then_some(())
+            .ok_or_else(|| "the drive was unplugged".into())
+    };
+    let copier = computer.start_with_check(OFTEN, check)?;
+
+    wait_for_checks(&checks, 6)?;
+    finish(copier)?;
+    let text = fs::read_to_string(log)?;
+    assert_eq!(text.matches("the drive was unplugged").count(), 2);
+    Ok(())
+}
+
+// The drive is connected only for the first copy.
+#[test]
+fn the_time_of_the_last_contact_stays_if_the_check_fails() -> TestResult {
+    let computer = Computer::new()?;
+    let (sender, checks) = channel();
+    let is_connected = AtomicBool::new(true);
+    let check = move || {
+        sender.send(())?;
+        let was_connected = is_connected.swap(false, Ordering::Relaxed);
+        was_connected
+            .then_some(())
+            .ok_or_else(|| "the share is not connected".into())
+    };
+    let copier = computer.start_with_check(OFTEN, check)?;
+    computer.wait_for_copy("layout-1.sqlite3")?;
+
+    time_of_last_contact_stays(&computer, &checks)?;
+    finish(copier)
+}
+
+// A file server that loses its power can bring back an older copy.
+#[test]
+fn the_time_of_the_last_contact_stays_if_the_last_copy_is_lost() -> TestResult {
+    let computer = Computer::new()?;
+    let (sender, checks) = channel();
+    let copier = computer.start_with_check(OFTEN, move || Ok(sender.send(())?))?;
+    wait_for_checks(&checks, 3)?;
+    let extras = computer.path("Club.jmri/dispatch-r");
+    let older_copy = extras.join("layout-0.sqlite3");
+    fs::rename(extras.join("layout-1.sqlite3"), older_copy)?;
+
+    time_of_last_contact_stays(&computer, &checks)?;
+    finish(copier)
+}
+
+fn wait_for_checks(checks: &Receiver<()>, count: u8) -> TestResult {
+    for _ in 0..count {
+        checks.recv_timeout(LONGEST_WAIT)?;
+    }
+
+    Ok(())
+}
+
+// The note stores the time in whole seconds, so a new time shows after one
+// second.
+fn time_of_last_contact_stays(computer: &Computer, checks: &Receiver<()>) -> TestResult {
+    // The copier may be writing a time now. After two new checks, it is done.
+    checks.try_iter().for_each(drop);
+    wait_for_checks(checks, 2)?;
+    let time = computer.known()?.last_contact();
+    let end = Instant::now() + Duration::from_millis(1100);
+
+    while Instant::now() < end {
+        wait_for_checks(checks, 1)?;
+    }
+
+    assert_eq!(computer.known()?.last_contact(), time);
     Ok(())
 }
