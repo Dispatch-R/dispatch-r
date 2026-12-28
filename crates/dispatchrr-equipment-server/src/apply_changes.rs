@@ -127,7 +127,7 @@ fn apply_change(
     Ok(Some((*record, after)))
 }
 
-// If the car already has every new value, the old values can be out of date.
+// If the car already has every new value, the old values are not compared.
 fn new_values(
     item: &ListedItem,
     was: &Map<String, Value>,
@@ -142,11 +142,15 @@ fn new_values(
     let old = with_changes(current, was).map_err(|error| bad_values(error.to_string()))?;
     let new = with_changes(current, now).map_err(|error| bad_values(error.to_string()))?;
 
+    if new == *current {
+        return Ok(new);
+    }
+
     if let Some(field) = now.keys().find(|field| !was.contains_key(*field)) {
         return Err(bad_values(format!("`was` has no old value for `{field}`")));
     }
 
-    if new != *current && old != *current {
+    if old != *current {
         let current = Box::new(current.clone());
         return Err(ChangeProblem::Conflict { current });
     }

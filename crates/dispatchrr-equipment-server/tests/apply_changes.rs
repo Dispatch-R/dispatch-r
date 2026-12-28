@@ -237,7 +237,9 @@ fn nothing_changes_if_the_values_are_already_there() -> TestResult {
         BOXCAR,
         &json!({ "road_name": "ATSF", "road_number": "12345", "label_code": "0042" }),
     );
-    let result = send(&items, codes, json!([old_values_are_wrong, same_car]))?;
+    let no_old_value = change(BOXCAR, &json!({}), &json!({ "road_number": "12345" }));
+    let changes = json!([old_values_are_wrong, no_old_value, same_car]);
+    let result = send(&items, codes, changes)?;
     assert_eq!(result, ChangesResult::Unchanged);
     Ok(())
 }
