@@ -354,6 +354,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
+    use std::sync::mpsc::channel;
     use std::time::{Duration, Instant};
 
     use dispatchrr_core::RequestStamp;
@@ -558,7 +559,7 @@ mod tests {
         let computer = Computer::with_layout()?;
         let saver = computer.start()?;
         computer.wait_for(MARK)?;
-        saver.finish()?;
+        finish(saver)?;
         assert!(computer.path(COPY).exists() && !computer.path(MARK).exists());
         assert_eq!(
             computer.known()?.mark_of_last_copy(),
@@ -579,7 +580,7 @@ mod tests {
 
         let saver = computer.start()?;
         wait(SEVERAL_TRIES);
-        saver.finish()?;
+        finish(saver)?;
         assert_eq!(contents(&computer.path("Club.jmri"))?, before);
         Ok(())
     }
@@ -640,7 +641,7 @@ mod tests {
         other.take()?;
         let before = contents(&computer.path("Club.jmri"))?;
         computer.wait_until_closed()?;
-        saver.finish()?;
+        finish(saver)?;
         assert_eq!(contents(&computer.path("Club.jmri"))?, before);
         other.check()?;
         Ok(())
@@ -653,7 +654,7 @@ mod tests {
         computer.wait_for(NEXT_COPY)?;
         computer.lose_data_folder()?;
         computer.wait_until_closed()?;
-        saver.finish()
+        finish(saver)
     }
 
     // The database has a change that is not in the last copy. The next copy
@@ -666,7 +667,7 @@ mod tests {
         let saver = saver.start()?;
         computer.wait_for(MARK)?;
         fs::create_dir_all(computer.path("Club.jmri/dispatch-r/layout-1.sqlite3.new"))?;
-        assert!(saver.finish().is_err());
+        assert!(within_limit(move || saver.finish())?.is_err());
         assert!(!computer.path(MARK).exists());
         Ok(())
     }
@@ -685,7 +686,7 @@ mod tests {
             wait(Duration::from_secs(1));
             Ok(())
         })?;
-        saver.finish_copier(copier)?;
+        within_limit(move || saver.finish_copier(copier))??;
         assert_ne!(fs::read(computer.path(MARK))?, before);
         Ok(())
     }
@@ -705,9 +706,23 @@ mod tests {
         let mark = r#"{"install":{"id":"1","name":"Laptop"},"refresh":"1"}"#;
         fs::write(computer.path(MARK), mark)?;
 
-        let lines = logged(|| log_problem(saver.finish_copier(copier)))?;
+        let lines = within_limit(move || logged(|| log_problem(saver.finish_copier(copier))))??;
         assert!(lines.concat().contains("Laptop"), "{lines:?}");
         Ok(())
+    }
+
+    // Runs `work` in a thread of its own. If a fault keeps `work` from ending,
+    // the test fails after `LONGEST_WAIT`.
+    fn within_limit<T: Send + 'static>(
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T, Problem> {
+        let (sender, answer) = channel();
+        std::thread::spawn(move || sender.send(work()));
+        Ok(answer.recv_timeout(LONGEST_WAIT)?)
+    }
+
+    fn finish(saver: RunningSaver) -> TestResult {
+        within_limit(move || saver.finish())?
     }
 
     // Returns the lines that `work` writes to the log.
@@ -785,7 +800,7 @@ mod tests {
         fs::write(&file, "not a database")?;
         let saver = computer.start()?;
         computer.wait_for(NEXT_COPY)?;
-        saver.finish()?;
+        finish(saver)?;
         let backups = contents(&computer.path("data").join("backups"))?;
         assert!(backups.values().any(|bytes| bytes == b"not a database"));
 
@@ -830,7 +845,7 @@ mod tests {
         fs::remove_dir(&club)?;
         fs::rename(computer.path("server"), &club)?;
         computer.wait_for(NEXT_COPY)?;
-        saver.finish()
+        finish(saver)
     }
 
     // While Dispatch-R runs, the folder goes away and another folder takes its
@@ -851,7 +866,7 @@ mod tests {
         fs::remove_dir_all(&club)?;
         fs::rename(computer.path("moved"), &club)?;
         computer.wait_for("Club.jmri/dispatch-r/layout-3.sqlite3")?;
-        saver.finish()?;
+        finish(saver)?;
         assert!(!computer.path(MARK).exists());
         Ok(())
     }
@@ -865,6 +880,6 @@ mod tests {
         fs::remove_file(computer.path(NEXT_COPY))?;
         fs::remove_file(computer.path(MARK))?;
         computer.wait_for("Club.jmri/dispatch-r/layout-3.sqlite3")?;
-        saver.finish()
+        finish(saver)
     }
 }
