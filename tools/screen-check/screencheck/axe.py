@@ -15,6 +15,11 @@ _RUN = """() => axe.run(document, {runOnly: {type: 'tag', values: %s}, resultTyp
         violations: r.violations.map(v => v.nodes.map(n => [v.id, (n.target || []).join(' '), v.help])).flat(),
         unjudged: r.incomplete.filter(v => /^color-contrast/.test(v.id)).flatMap(v => v.nodes.map(n => (n.target || []).join(' '))),
     }))"""
+# Returns [contrast, selector] for each piece of text that axe could judge.
+_CONTRASTS = """() => axe.run(document, {runOnly: ['color-contrast'], resultTypes: ['passes', 'violations']})
+    .then(r => [...r.passes, ...r.violations].flatMap(v => v.nodes)
+        .flatMap(n => n.any.map(a => [a.data && a.data.contrastRatio, n.target.join(' ')]))
+        .filter(([contrast]) => contrast > 0))"""
 AXE_TARGET_SIZE = 24  # the size axe's target-size rule asks for (WCAG 2.5.8)
 SETTLE_TRIES = 10
 SETTLE_MS = 100
@@ -64,6 +69,14 @@ def analyze(run, page, place):
         if not under_chrome_only(page, rule, target)
     }
     return AxeResult(violations, found["unjudged"])
+
+
+def contrasts(page):
+    """Returns the contrast that axe measured for each piece of text, as [contrast, selector]."""
+    settle(page)
+    page.evaluate(AXE_SCRIPT.read_text(encoding="utf-8"))
+    with painted_background(page):
+        return page.evaluate(_CONTRASTS)
 
 
 def under_chrome_only(page, rule, target):
