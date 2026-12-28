@@ -10,7 +10,9 @@ use serde_json::{Map, Value};
 
 /// The values of a car that a person can enter. If a text is empty, nothing is
 /// recorded for that value.
-// TODO: Add the place of the car, so that a person can find the car again.
+// TODO: Add the place of the car. A person needs the place to find the car.
+// TODO: Share the road name, owner, and comment with `CommonDetails`. A change
+// to one of these fields then needs only one edit.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CarValues {

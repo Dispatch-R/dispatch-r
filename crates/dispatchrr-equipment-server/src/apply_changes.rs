@@ -5,27 +5,18 @@
 use std::collections::BTreeMap;
 
 use dispatchrr_core::PermanentId;
-use dispatchrr_equipment::{CarChange, CarValues, ChangeProblem, LabelCodes, LayoutSettings};
+use dispatchrr_equipment::{
+    CarChange, CarValues, ChangeProblem, LabelCodes, LayoutSettings, RecordType,
+};
 use serde_json::{Map, Value};
 
 use crate::check_codes::check_codes;
 
-/// The type of a layout's item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ItemType {
-    /// A car. A person can change its values.
-    Car,
-    /// A locomotive that has an equipment record.
-    Locomotive,
-    /// A locomotive that has only a DCC record. A car can share its number.
-    DccOnly,
-}
-
 /// A car or locomotive on the layout.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedItem {
-    /// Decides whether a person can change the item.
-    pub item_type: ItemType,
+    /// A car, a locomotive, or a DCC record without an equipment record.
+    pub item_type: RecordType,
     /// The values of the item. A locomotive never has a `weight`.
     pub values: CarValues,
     /// The setting that finds this item's label code. If the item has no code,
@@ -55,7 +46,7 @@ pub enum ChangesResult {
     /// Holds the new values of each item that the request changes.
     Changed(BTreeMap<PermanentId, ListedItem>),
     /// The layout is already as the request asks.
-    AlreadySo,
+    Unchanged,
     /// None of the changes can be made. The map holds each problem under the
     /// position of its change in the request. The first position is 0.
     Problems(BTreeMap<usize, ChangeProblem>),
@@ -88,7 +79,7 @@ pub fn apply_changes(
     if !problems.is_empty() {
         ChangesResult::Problems(problems)
     } else if new_items.is_empty() {
-        ChangesResult::AlreadySo
+        ChangesResult::Unchanged
     } else {
         ChangesResult::Changed(new_items)
     }
@@ -103,7 +94,7 @@ fn apply_change(
     let (record, before, after) = match change {
         CarChange::Add { record, now } => {
             let car = ListedItem {
-                item_type: ItemType::Car,
+                item_type: RecordType::Car,
                 values: (**now).clone(),
                 label_codes: settings.label_codes,
                 item_number: String::new(),
@@ -130,8 +121,8 @@ fn apply_change(
         _ => {}
     }
 
-    // TODO: Refuse a value that [JMRI](https://www.jmri.org/) cannot read, so
-    // that nobody can save one. An example is a weight that is not a number.
+    // TODO: Refuse a value that the layout's program cannot read. An example is
+    // a weight that is not a number.
     check_codes(items, settings, *record, before, &after)?;
     Ok(Some((*record, after)))
 }
@@ -142,7 +133,7 @@ fn new_values(
     was: &Map<String, Value>,
     now: &Map<String, Value>,
 ) -> Result<CarValues, ChangeProblem> {
-    if item.item_type != ItemType::Car {
+    if item.item_type != RecordType::Car {
         return Err(ChangeProblem::NotACar);
     }
 

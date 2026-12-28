@@ -9,8 +9,9 @@ use std::num::NonZeroU8;
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
     CarChange, CarValues, ChangeProblem, CopyForm, LabelCodes, LayoutSettings, PlaceSettings,
+    RecordType,
 };
-use dispatchrr_equipment_server::{ChangesResult, ItemType, ListedItem, apply_changes};
+use dispatchrr_equipment_server::{ChangesResult, ListedItem, apply_changes};
 use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -32,7 +33,7 @@ fn in_comment() -> LabelCodes {
 }
 
 fn item(
-    item_type: ItemType,
+    item_type: RecordType,
     label_codes: LabelCodes,
     road: &str,
     number: &str,
@@ -71,19 +72,19 @@ fn layout(codes: LabelCodes) -> Result<Items, Box<dyn Error>> {
     Ok(BTreeMap::from([
         (
             BOXCAR.parse()?,
-            item(ItemType::Car, codes, "ATSF", "12345", boxcar_code),
+            item(RecordType::Car, codes, "ATSF", "12345", boxcar_code),
         ),
         (
             HOPPER.parse()?,
-            item(ItemType::Car, codes, "ATSF", hopper_number, hopper_code),
+            item(RecordType::Car, codes, "ATSF", hopper_number, hopper_code),
         ),
         (
             ENGINE.parse()?,
-            item(ItemType::Locomotive, codes, "CNW", "12", ""),
+            item(RecordType::Locomotive, codes, "CNW", "12", ""),
         ),
         (
             ROSTER_ENTRY.parse()?,
-            item(ItemType::DccOnly, codes, "UP", "844", ""),
+            item(RecordType::Dcc, codes, "UP", "844", ""),
         ),
     ]))
 }
@@ -143,7 +144,7 @@ fn a_new_car_gets_every_value() -> TestResult {
     let codes = after_number();
     let result = send(&layout(codes)?, codes, json!([add(NEW, &now)]))?;
     let car = ListedItem {
-        item_type: ItemType::Car,
+        item_type: RecordType::Car,
         label_codes: codes,
         item_number: String::new(),
         values: CarValues {
@@ -192,7 +193,7 @@ fn a_car_gets_a_code_and_keeps_its_other_values() -> TestResult {
     let codes = after_number();
     let mut items = layout(codes)?;
     let id = NEW.parse()?;
-    let mut car = item(ItemType::Car, codes, "SP", "7", "");
+    let mut car = item(RecordType::Car, codes, "SP", "7", "");
     car.values.owner = "Kim".into();
     items.insert(id, car.clone());
     let give = change(
@@ -210,7 +211,7 @@ fn a_car_gets_a_code_and_keeps_its_other_values() -> TestResult {
 fn every_value_can_change() -> TestResult {
     let codes = after_number();
     let id = NEW.parse()?;
-    let items = BTreeMap::from([(id, item(ItemType::Car, codes, "", "", ""))]);
+    let items = BTreeMap::from([(id, item(RecordType::Car, codes, "", "", ""))]);
     let was = serde_json::to_value(CarValues::default())?;
     let now = json!({
         "road_name": "SP", "road_number": "7", "label_code": "0044",
@@ -224,7 +225,7 @@ fn every_value_can_change() -> TestResult {
 }
 
 #[test]
-fn nothing_changes_if_the_layout_is_already_so() -> TestResult {
+fn nothing_changes_if_the_values_are_already_there() -> TestResult {
     let codes = after_number();
     let items = layout(codes)?;
     let old_values_are_wrong = change(
@@ -237,7 +238,7 @@ fn nothing_changes_if_the_layout_is_already_so() -> TestResult {
         &json!({ "road_name": "ATSF", "road_number": "12345", "label_code": "0042" }),
     );
     let result = send(&items, codes, json!([old_values_are_wrong, same_car]))?;
-    assert_eq!(result, ChangesResult::AlreadySo);
+    assert_eq!(result, ChangesResult::Unchanged);
     Ok(())
 }
 
@@ -347,7 +348,10 @@ fn cars_without_a_road_number_are_never_repeats() -> TestResult {
 fn a_repeated_code_does_not_stop_other_changes() -> TestResult {
     let codes = after_number();
     let mut items = layout(codes)?;
-    items.insert(NEW.parse()?, item(ItemType::Car, codes, "SP", "7", "0042"));
+    items.insert(
+        NEW.parse()?,
+        item(RecordType::Car, codes, "SP", "7", "0042"),
+    );
     let give_owner = change(NEW, &json!({ "owner": "" }), &json!({ "owner": "Kim" }));
     let clear_code = change(
         NEW,
@@ -450,7 +454,7 @@ fn add_with_two_settings(
 fn a_car_in_a_set_keeps_its_item_number() -> TestResult {
     let codes = after_number();
     let id = NEW.parse()?;
-    let mut car = item(ItemType::Car, codes, "SP", "7", "0044");
+    let mut car = item(RecordType::Car, codes, "SP", "7", "0044");
     car.item_number = "1".into();
     let items = BTreeMap::from([(id, car)]);
 
@@ -502,7 +506,7 @@ fn two_items_cannot_have_the_same_road_and_number_joined() -> TestResult {
         })
     );
     let mut items = layout(codes)?;
-    items.insert(NEW.parse()?, item(ItemType::Car, codes, "SP", "12", ""));
+    items.insert(NEW.parse()?, item(RecordType::Car, codes, "SP", "12", ""));
     let new_road_only = change(
         NEW,
         &json!({ "road_name": "SP" }),
@@ -556,11 +560,11 @@ fn each_change_sees_the_changes_before_it() -> TestResult {
         NEWER,
         &json!({ "road_name": "SP", "road_number": "7", "label_code": "0044" }),
     );
-    let already_so = change(BOXCAR, &json!({ "owner": "Sam" }), &json!({ "owner": "" }));
+    let same_values = change(BOXCAR, &json!({ "owner": "Sam" }), &json!({ "owner": "" }));
     let items = changed(send(
         &layout(codes)?,
         codes,
-        json!([new_car, already_so, relabel, next_car]),
+        json!([new_car, same_values, relabel, next_car]),
     )?)?;
     let codes: Vec<_> = items
         .values()
