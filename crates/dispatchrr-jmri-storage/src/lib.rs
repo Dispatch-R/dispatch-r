@@ -8,6 +8,7 @@
 // Cargo.toml stops using the workspace lints.
 #![forbid(unsafe_code)]
 
+mod car_limits;
 mod profile_files;
 mod read_records;
 mod to_records;

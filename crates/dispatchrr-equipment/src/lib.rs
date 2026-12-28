@@ -48,8 +48,8 @@ pub use places::{Place, PlaceLookup, TrackType};
 pub use records::{CommonDetails, DccRecord, EquipmentRecord, ModelDetails};
 pub use road_number::{CopyForm, RoadNumber, RoadNumberSettings, code_in_comment};
 pub use storage::{
-    EquipmentFolders, EquipmentResults, EquipmentStorage, LayoutFiles, ReadError, ReadResult,
-    RecordType,
+    CarLimits, EquipmentFolders, EquipmentResults, EquipmentStorage, LayoutFiles, ReadError,
+    ReadResult, RecordType,
 };
 pub use suggested_codes::{SuggestedCodes, suggest_codes};
 pub use suggested_roles::suggest_roles;

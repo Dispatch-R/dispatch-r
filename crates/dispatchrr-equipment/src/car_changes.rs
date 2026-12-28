@@ -85,6 +85,11 @@ pub enum ChangeProblem {
         /// Explains the mistake to the author of the sending program.
         message: String,
     },
+    /// The layout's program does not accept these values.
+    RefusedValues {
+        /// The names of the fields in [`CarValues`].
+        fields: Vec<String>,
+    },
     /// Another item's road name and road number make the same word (INV-14).
     RoadNumberInUse {
         /// The other item.

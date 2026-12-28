@@ -12,7 +12,7 @@ use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::{DccRecord, EquipmentRecord, Place};
+use crate::{CarValues, DccRecord, EquipmentRecord, Place};
 
 // TODO: Move `LayoutFiles`, `ReadError`, and `ReadResult` to a crate of their
 // own. The server shell and the code that reads tracks and signals will need
@@ -49,6 +49,16 @@ pub trait EquipmentStorage: Debug + Send + Sync {
     /// could not read the file twice in a row, a person sees this name. If the
     /// module cannot name the file, use `None`.
     fn file_name(&self, records: RecordType, error: &ReadError) -> Option<String>;
+}
+
+/// Checks the values of a car against the limits of the program that the layout
+/// comes from. Each storage module does this for one program. The code that
+/// changes a car then works for the files of any program.
+pub trait CarLimits {
+    /// Lists the fields of [`CarValues`] that the program cannot save, or that
+    /// its own windows refuse. `full_road_number` includes the label code, such
+    /// as `12345-0042`.
+    fn refused_fields(&self, car: &CarValues, full_road_number: &str) -> Vec<&'static str>;
 }
 
 /// Opens a layout's files for a storage module. If a file cannot be read, the

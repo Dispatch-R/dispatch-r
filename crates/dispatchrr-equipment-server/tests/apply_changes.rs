@@ -8,8 +8,8 @@ use std::num::NonZeroU8;
 
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
-    CarChange, CarValues, ChangeProblem, CopyForm, LabelCodes, LayoutSettings, PlaceSettings,
-    RecordType,
+    CarChange, CarLimits, CarValues, ChangeProblem, CopyForm, LabelCodes, LayoutSettings,
+    PlaceSettings, RecordType,
 };
 use dispatchrr_equipment_server::{ChangesResult, ListedItem, apply_changes};
 use serde_json::{Value, json};
@@ -23,6 +23,17 @@ const ENGINE: &str = "3m2vhd6pcfs2c";
 const ROSTER_ENTRY: &str = "3m2vhd6pcfs2d";
 const NEW: &str = "3m2vhd6pcfs2e";
 const NEWER: &str = "3m2vhd6pcfs2f";
+
+// Stands in for a program that has limits for the values of a car.
+struct MadeUpLimits;
+
+impl CarLimits for MadeUpLimits {
+    fn refused_fields(&self, car: &CarValues, full_road_number: &str) -> Vec<&'static str> {
+        let too_long = (full_road_number.len() > 12).then_some("road_number");
+        let bad_weight = (car.weight == "heavy").then_some("weight");
+        too_long.into_iter().chain(bad_weight).collect()
+    }
+}
 
 fn after_number() -> LabelCodes {
     NonZeroU8::new(4).map_or(LabelCodes::Unused, LabelCodes::AfterRoadNumber)
@@ -99,7 +110,12 @@ fn settings(label_codes: LabelCodes) -> LayoutSettings {
 
 fn send(items: &Items, codes: LabelCodes, changes: Value) -> Result<ChangesResult, Box<dyn Error>> {
     let changes: Vec<CarChange> = serde_json::from_value(changes)?;
-    Ok(apply_changes(items, &settings(codes), &changes))
+    Ok(apply_changes(
+        items,
+        &settings(codes),
+        &MadeUpLimits,
+        &changes,
+    ))
 }
 
 fn add(id: &str, now: &Value) -> Value {
@@ -449,7 +465,12 @@ fn add_with_two_settings(
     };
     settings.places.insert("4".into(), place);
     let changes: Vec<CarChange> = serde_json::from_value(json!([add(NEW, now)]))?;
-    Ok(apply_changes(&BTreeMap::new(), &settings, &changes))
+    Ok(apply_changes(
+        &BTreeMap::new(),
+        &settings,
+        &MadeUpLimits,
+        &changes,
+    ))
 }
 
 #[test]
@@ -618,6 +639,55 @@ fn a_value_that_a_car_cannot_have_is_refused() -> TestResult {
         assert!(message.contains(expected), "{message}");
     }
 
+    Ok(())
+}
+
+fn refused_values(fields: &[&str]) -> ChangesResult {
+    let fields = fields.iter().map(|field| (*field).to_owned()).collect();
+    refused(ChangeProblem::RefusedValues { fields })
+}
+
+#[test]
+fn a_value_that_the_program_of_the_layout_refuses() -> TestResult {
+    let codes = after_number();
+    let items = layout(codes)?;
+    let long = json!({ "road_number": "1234567890123", "weight": "heavy" });
+    let result = send(&items, codes, json!([add(NEW, &long)]))?;
+    assert_eq!(result, refused_values(&["road_number", "weight"]));
+
+    let was = json!({ "weight": "" });
+    let now = json!({ "weight": "heavy" });
+    let result = send(&items, codes, json!([change(BOXCAR, &was, &now)]))?;
+    assert_eq!(result, refused_values(&["weight"]));
+    Ok(())
+}
+
+#[test]
+fn a_label_code_can_make_the_road_number_too_long() -> TestResult {
+    let codes = after_number();
+    let id = NEW.parse()?;
+    let items = BTreeMap::from([(id, item(RecordType::Car, codes, "SP", "12345678", ""))]);
+    let give = change(
+        NEW,
+        &json!({ "label_code": "" }),
+        &json!({ "label_code": "0099" }),
+    );
+    let result = send(&items, codes, json!([give]))?;
+    assert_eq!(result, refused_values(&["road_number"]));
+    Ok(())
+}
+
+#[test]
+fn an_old_value_that_the_program_refuses_can_stay() -> TestResult {
+    let codes = after_number();
+    let id = NEW.parse()?;
+    let mut car = item(RecordType::Car, codes, "SP", "1234567890123", "");
+    car.values.weight = "heavy".into();
+    let items = BTreeMap::from([(id, car.clone())]);
+    let paint = change(NEW, &json!({ "color": "" }), &json!({ "color": "Red" }));
+    let result = send(&items, codes, json!([paint]))?;
+    car.values.color = "Red".into();
+    assert_eq!(changed(result)?, BTreeMap::from([(id, car)]));
     Ok(())
 }
 

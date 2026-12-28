@@ -48,6 +48,10 @@ owners in the car file. JMRI keeps one type, length, weight, horsepower, and
 B-unit setting for each model. If a new locomotive would change one of these for
 the locomotives already in the file, `add_locomotives` returns an error.
 
+`accepts_road_number`, `accepts_weight`, and `accepts_text` check a value before
+you save it. The rules for road numbers are in
+["Road numbers that JMRI's windows refuse"](../../docs/reference/jmri-inventory-files.md#road-numbers-that-jmris-windows-refuse).
+
 JMRI's `roster.xml` writes each line break in a comment as `<?p?>`. If you set
 a comment in that file, make that change to the value before you pass it to
 `set_attribute`.

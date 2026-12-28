@@ -587,7 +587,9 @@ number, the window refuses it. The person then cannot save any other change to
 that car or locomotive in the window.
 
 - No version accepts any of the characters `. < > : " / \ | ? *`.
-- JMRI 5.2 refuses a number that is longer than 10 characters.
+- JMRI 5.2 refuses a number that is longer than 10 characters. If a car already
+  has a longer number, such as `123456-0042`, a person who uses JMRI 5.2 cannot
+  save any change to that car in the window.
 - JMRI 5.16 and 5.18 accept some longer numbers. At most 10 characters come
   before the first hyphen. After that hyphen comes a whole number up to
   2147483647, or something in parentheses. A second hyphen may come next, with
