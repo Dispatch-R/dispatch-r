@@ -250,9 +250,11 @@ this file" there covers this file too.
   be stored (on its side, or upright on its wheels as a crane or a car with a
   loose load needs); and operation (home-road, foreign, or interchange status,
   minimum curve radius, how many cars it can haul, service class, and the
-  consist it runs in with its position and direction in that consist). They
-  can add fields of their own, and link a record to outside catalogs and
-  pages.
+  consist it runs in with its position and direction in that consist). They can
+  add fields of their own, and link a record to outside catalogs and pages. A
+  person types what an item sold for in any currency. Dispatch-R also shows it
+  in the currency the layout uses. The exchange rate follows the rules in
+  INV-31.
 - **INV-27.** "Do I already own this?" answers fast on a phone at a show or a
   shop, and works offline. The check looks a thing up by road and number or by
   maker and catalog number, and also warns about duplicates when recording. A
