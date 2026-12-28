@@ -7,8 +7,9 @@ use dispatchrr_core::PermanentId;
 use rusqlite::Transaction;
 use serde_json::Value;
 
-use super::{LayoutDatabase, requests::read_id};
-use crate::OpenError;
+use super::LayoutDatabase;
+use super::requests::{read_id, save_request};
+use crate::{OpenError, SavedRequest};
 
 /// A fact that two installs changed in different ways. If a value is `None`,
 /// that install removed the fact.
@@ -25,21 +26,17 @@ pub struct Clash {
 }
 
 impl LayoutDatabase {
-    /// Adds every request that is only in `copy`. If both databases changed the
-    /// same fact, the fact gets the value from `copy`. The caller first makes a
-    /// backup of both databases, because this function changes `copy` too.
-    ///
-    /// TODO: add a new save mark. After a join, the newest save mark can come
-    /// from the other install. If a person then puts the other install's old
-    /// folder back, `compare` finds that mark in the folder and does not ask.
+    /// Adds every request that is only in `copy`. If both databases had
+    /// changes, the join also saves `after_join`. See this crate's README for
+    /// the rules of a join.
     ///
     /// # Errors
     ///
     /// Returns the errors of [`LayoutDatabase::open_copy`]. If joining fails,
     /// this database stays as it was.
-    pub fn join(&mut self, copy: &Path) -> Result<(), OpenError> {
+    pub fn join(&mut self, copy: &Path, after_join: &SavedRequest) -> Result<(), OpenError> {
         self.with_copy(copy, |connection| {
-            connection.unchecked_transaction().and_then(join_copy)
+            join_copy(connection.unchecked_transaction()?, after_join)
         })
     }
 
@@ -78,7 +75,7 @@ impl LayoutDatabase {
 // A request is missing from a database if its ID is not in the table `request`.
 // Both installs may have given the same number to different requests. Each
 // added request gets a new number above the highest number in this database.
-fn join_copy(transaction: Transaction<'_>) -> rusqlite::Result<()> {
+fn join_copy(transaction: Transaction<'_>, after_join: &SavedRequest) -> rusqlite::Result<()> {
     transaction.execute_batch(
         "CREATE TABLE temp.only_here AS
              SELECT id FROM main.request WHERE id NOT IN (SELECT id FROM copy.request);
@@ -112,9 +109,20 @@ fn join_copy(transaction: Transaction<'_>) -> rusqlite::Result<()> {
              ON CONFLICT DO UPDATE SET value = excluded.value, request = excluded.request;
 
          UPDATE main.layout
-             SET copy_number = max(copy_number, (SELECT copy_number FROM copy.layout));
-         DROP TABLE temp.only_here;
-         DROP TABLE temp.only_in_copy;",
+             SET copy_number = max(copy_number, (SELECT copy_number FROM copy.layout));",
     )?;
+
+    let both_changed: bool = transaction.query_row(
+        "SELECT EXISTS (SELECT 1 FROM temp.only_here)
+             AND EXISTS (SELECT 1 FROM temp.only_in_copy)",
+        [],
+        |row| row.get(0),
+    )?;
+
+    if both_changed {
+        save_request(&transaction, after_join)?;
+    }
+
+    transaction.execute_batch("DROP TABLE temp.only_here; DROP TABLE temp.only_in_copy;")?;
     transaction.commit()
 }

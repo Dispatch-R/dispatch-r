@@ -59,6 +59,13 @@ copy stays, and `LayoutDatabase::clashes` lists both values. If a person picks a
 value, the caller saves a request that sets the fact. The fact is then off the
 list.
 
+After a join, the newest save mark comes from the other install. A person can
+later put back a version of the layout's folder from before the join. That
+version can have the same mark, and `compare` would not find out that the folder
+is older. For this reason, the caller also gives `join` a request that has a new
+save mark and no changes. If both databases had changes, `join` saves this
+request and the changes from the other install in one transaction.
+
 TODO: Use this crate in the server. The server needs this crate to save a
 change.
 

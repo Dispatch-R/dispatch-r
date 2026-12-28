@@ -4,12 +4,12 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::PathBuf;
 
-use dispatchrr_layout_data::{Clash, LayoutDatabase, OpenError, SavedRequest};
+use dispatchrr_layout_data::{Clash, LayoutDatabase, OpenError, SaveMark, SavedRequest};
 use serde_json::{Value, json};
 use tempfile::{TempDir, tempdir};
 
 use crate::made_up_request::{
-    CAR, FIRST, LAYOUT, SECOND, TestResult, database, move_car, place_of_car,
+    CAR, FIRST, LAYOUT, SECOND, TestResult, after_join, database, move_car, place_of_car,
 };
 
 const THIRD: &str = "3mbq2x5kz7c2c";
@@ -20,7 +20,7 @@ struct TwoInstalls {
     folder: TempDir,
     here: LayoutDatabase,
     there: LayoutDatabase,
-    copies: u32,
+    copies: u8,
 }
 
 impl TwoInstalls {
@@ -52,7 +52,7 @@ impl TwoInstalls {
     fn join(&mut self) -> TestResult {
         let copy = self.next_file();
         self.there.copy_into(&copy, 0)?;
-        self.here.join(&copy)?;
+        self.here.join(&copy, &after_join(self.copies)?)?;
         Ok(())
     }
 
@@ -60,7 +60,7 @@ impl TwoInstalls {
     fn join_the_other_way(&mut self) -> TestResult {
         let copy = self.next_file();
         self.here.copy_into(&copy, 0)?;
-        self.there.join(&copy)?;
+        self.there.join(&copy, &after_join(self.copies)?)?;
         Ok(())
     }
 
@@ -221,7 +221,7 @@ fn a_join_that_fails_changes_nothing() -> TestResult {
     for _ in 0..2 {
         let copy = installs.next_file();
         installs.there.copy_into(&copy, 0)?;
-        let answer = installs.here.join(&copy);
+        let answer = installs.here.join(&copy, &after_join(1)?);
         let Err(OpenError::Database(error)) = answer else {
             return Err("the join did not fail".into());
         };
@@ -230,6 +230,34 @@ fn a_join_that_fails_changes_nothing() -> TestResult {
 
     assert_eq!(place_of_car(&installs.here)?, Some(json!("shop")));
     assert_eq!(waiting_requests(&installs.here)?, [FIRST, SECOND]);
+    Ok(())
+}
+
+// The extra request reuses the save mark of the first request. SQLite then
+// refuses the extra request, which is the last step of the join.
+#[test]
+fn a_join_without_a_new_save_mark_changes_nothing() -> TestResult {
+    let mut installs = TwoInstalls::new()?;
+    installs.here.save(&move_car(SECOND, "shop", 2)?)?;
+    installs.there.save(&move_car(THIRD, "mine", 3)?)?;
+    let copy = installs.next_file();
+    installs.there.copy_into(&copy, 0)?;
+    let mut extra = after_join(1)?;
+    extra.save_mark = SaveMark([1; 16]);
+
+    let answer = installs.here.join(&copy, &extra);
+
+    assert!(matches!(answer, Err(OpenError::Database(_))), "{answer:?}");
+    assert_eq!(place_of_car(&installs.here)?, Some(json!("shop")));
+    assert_eq!(installs.here.save_mark()?, Some(SaveMark([2; 16])));
+    Ok(())
+}
+
+#[test]
+fn a_join_of_two_changed_databases_has_a_new_save_mark() -> TestResult {
+    let installs = TwoInstalls::with_a_clash()?;
+    let mark = after_join(installs.copies)?.save_mark;
+    assert_eq!(installs.here.save_mark()?, Some(mark));
     Ok(())
 }
 
@@ -263,7 +291,7 @@ fn the_next_copy_gets_a_higher_number_than_the_joined_copy() -> TestResult {
     let copy = installs.folder.path().join("copy.sqlite3");
     let number = installs.there.copy_into(&copy, 40)?;
 
-    installs.here.join(&copy)?;
+    installs.here.join(&copy, &after_join(1)?)?;
 
     let next = installs.folder.path().join("next.sqlite3");
     assert_eq!(installs.here.copy_into(&next, 0)?, number + 1);
@@ -276,7 +304,7 @@ fn a_copy_of_another_layout_is_not_joined() -> TestResult {
     let mut here = database(&folder)?;
     let other = folder.path().join("other.sqlite3");
     LayoutDatabase::create(&other, CAR.parse()?)?.close()?;
-    let answer = here.join(&other);
+    let answer = here.join(&other, &after_join(1)?);
     assert!(
         matches!(answer, Err(OpenError::OtherLayout(_))),
         "{answer:?}"

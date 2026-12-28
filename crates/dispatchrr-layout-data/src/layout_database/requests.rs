@@ -39,7 +39,6 @@ impl LayoutDatabase {
         }
 
         save_request(&transaction, request)?;
-        save_facts(&transaction, request)?;
         transaction.commit()?;
         Ok(())
     }
@@ -197,7 +196,10 @@ fn save_facts(transaction: &Transaction<'_>, request: &SavedRequest) -> rusqlite
     Ok(())
 }
 
-fn save_request(transaction: &Transaction<'_>, request: &SavedRequest) -> rusqlite::Result<()> {
+pub(super) fn save_request(
+    transaction: &Transaction<'_>,
+    request: &SavedRequest,
+) -> rusqlite::Result<()> {
     let id = request.stamp.id.to_string();
     transaction.execute(
         "INSERT INTO request (id, number, fingerprint, sender, saved_at, save_mark)
@@ -227,7 +229,7 @@ fn save_request(transaction: &Transaction<'_>, request: &SavedRequest) -> rusqli
         ])?;
     }
 
-    Ok(())
+    save_facts(transaction, request)
 }
 
 fn read_change(row: &Row<'_>) -> rusqlite::Result<SavedChange> {
