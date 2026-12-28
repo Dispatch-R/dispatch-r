@@ -12,8 +12,9 @@
 //! [`database_restore`] replaces a damaged database with the newest good copy.
 //! [`known_layouts`] finds the database that belongs to a layout's folder.
 //! [`open_layout`] opens the layout's database and compares it with the copy in
-//! the layout's folder. [`backups`] names the folders of the backups and
-//! chooses which old versions to delete.
+//! the layout's folder. [`layout_saver`] has a thread that opens that database
+//! and copies its changes into the layout's folder. [`backups`] names the
+//! folders of the backups and chooses which old versions to delete.
 //!
 //! [`prepared_answer`] sends the browser an answer that a module prepared.
 //! [`web_page`] finds the file that a browser asks for. [`web_server`] sends
@@ -40,6 +41,7 @@ pub mod known_layouts;
 pub mod last_good_copy;
 pub mod layout_access;
 pub mod layout_files;
+pub mod layout_saver;
 mod mark_file;
 pub mod network_share;
 pub mod open_layout;
