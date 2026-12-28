@@ -231,6 +231,25 @@ For each skipped test, find out whether the reason to skip it is good. If you
 find no such test, or no good reason, report that as a finding that matters. The
 script can miss a test that got weaker, so look for such tests yourself.
 
+**Types that may repeat another type.** A script made this list: [the new types
+that `scripts/check-repeated-names.py --new-types` prints. If it prints nothing,
+leave out this paragraph and the paragraph that begins with "Compare each
+type".]
+
+Compare each type on the list with the types that the project already has. The
+list has the types that this change adds, and the types whose set of field or
+variant names changes. The indented lines under a type show up to five other
+types that share at least two names with it. Open each of those types. If two
+types use different names for the same facts, the script cannot tell. For each
+type on the list, also read the other types in its crate and in the crates that
+its crate depends on. Then search the names of the types in the other
+`dispatchrr-` crates for a type with the same purpose. If an existing type
+already holds the same facts as a type on the list, report the type on the list
+as a finding that matters. If several existing types together hold most of the
+facts, report that too. In your finding, name each existing type and its file.
+Types can share names by chance. Do not report a type only because it is on the
+list.
+
 **Read these first. They are the yardstick:**
 
 - `docs/REQUIREMENTS.md` and the files it links to under `docs/requirements/`,

@@ -36,7 +36,7 @@ lacks() { if grep -qF -e "$1" "$out/$2"; then fail "$2 has \"$1\""; fi; }
 
 # Fails if the brief still holds a blank from docs/process/review.md.
 no_blank() {
-    for blank in "[the commit" "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages" "[the changed assertions"; do
+    for blank in "[the commit" "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages" "[the changed assertions" "[the new types"; do
         lacks "$blank" brief.md
     done
 }
@@ -49,6 +49,7 @@ git config dispatchr.agent false
 mkdir -p docs/process scripts
 cp "$root/docs/process/review.md" docs/process
 cp "$root/scripts/write-review-brief.py" "$root/scripts/changed-assertions.py" scripts
+cp "$root/scripts/check-repeated-names.py" scripts
 cp "$root/scripts/run-for-agents.sh" "$root/scripts/run-checks.sh" scripts
 echo one >notes.md
 git add . && git commit -q -m base
@@ -77,6 +78,8 @@ has "names a report" brief.md
 lacks "$by_agent" brief.md
 lacks "treat the work as an AI agent's" brief.md
 lacks "Question every entry" brief.md
+lacks "Types that may repeat" brief.md
+lacks "Compare each type on the list" brief.md
 lacks "Passages about the subject of the work" brief.md
 has "Search the project's Markdown files yourself" brief.md
 has "$opening" brief.md
@@ -206,6 +209,22 @@ brief change --type "a test" --comment-read "$out/passed" --base "$before" --ind
 has "- \`tests/test_stop.py\`: \`assert speed\`" brief.md
 git rm -rqf --cached tests train.py
 rm -r tests train.py
+
+# The brief lists a new type. Below it, the brief lists the types that share
+# names with the new type.
+mkdir -p crates/cars/src
+printf '[package]\nname = "cars"\n' >crates/cars/Cargo.toml
+echo "pub enum RecordType { Place, Car, Locomotive }" >crates/cars/src/lib.rs
+git add crates
+before=$(git write-tree)
+echo "pub enum ItemType { Car, Locomotive, DccOnly }" >>crates/cars/src/lib.rs
+git add crates
+brief change --type "code" --comment-read "$out/passed" --base "$before"
+no_blank
+has "Compare each type on the list" brief.md
+has "- \`crates/cars/src/lib.rs:2\`: the enum \`cars::ItemType\`" brief.md
+has "  - \`crates/cars/src/lib.rs:1\`: the enum \`cars::RecordType\` shares Car, Locomotive" brief.md
+git rm -rqf crates
 
 # If changed-assertions.py fails, write-review-brief.py shows the error and writes
 # no brief.

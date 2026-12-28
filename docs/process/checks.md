@@ -193,7 +193,10 @@ on its own from the repository root:
 - Repeated names: `pre-commit run check-repeated-names --all-files` fails if two
   types share too many field or variant names. The comment at the top of
   `scripts/check-repeated-names.py` gives the limits. If the check reports two
-  types, see the comment at the top of `scripts/separate-types.toml`.
+  types, see the comment at the top of `scripts/separate-types.toml`. With
+  `--new-types`, the script lists the types that are new in a change or have a
+  new set of names. Below each one, the script lists types that share names with
+  it. The review brief has that list.
 - Code structure: ast-grep refuses a Rust test whose
   only assertions are `is_ok()`, `is_some()`, or `!is_empty()`, and a Rust file
   that does not open with a `//!` comment. ast-grep refuses an `assert!` in library
@@ -563,7 +566,7 @@ on its own from the repository root:
   the reasons.
 - On a pull request, the automatic checks add a note listing test assertions
   that were changed or removed next to a code change. The note also lists each
-  new skipped test. The review brief has the same two lists.
+  new skipped test. The review brief has these two lists too.
 
 The checks that run on every change finish in about 5 minutes. A check that has
 caught nothing in about 50 changes is reviewed and dropped unless it guards

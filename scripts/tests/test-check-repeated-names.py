@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests scripts/check-repeated-names.py: pre-commit run repeated-names-tests --all-files"""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,9 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent.parent / "check-repeated-names.py"
 CAR = "pub struct Car {\n    pub road_name: String,\n    owner: String,\n    color: String,\n    built: String,\n}\n"
 CAR_VALUE = "enum CarValue {\n    RoadName(String),\n    Built(String),\n    Owner { name: String },\n    Color,\n}\n"
+# During a commit, git sets variables that name the repository of the commit. If
+# the tests kept them, the git commands of the tests would change that repository.
+NO_GIT_VARIABLES = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
 
 
 class RepeatedNames(unittest.TestCase):
@@ -137,6 +141,84 @@ class RepeatedNames(unittest.TestCase):
         )
         self.assertEqual(self.findings(), [expected])
         self.assertEqual(self.advice, "")
+
+    def git(self, *args):
+        command = ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args]
+        answer = subprocess.run(
+            command, cwd=self.root, env=NO_GIT_VARIABLES, capture_output=True, text=True, check=True
+        )
+        return answer.stdout.strip()
+
+    def stage(self):
+        self.git("add", "--all")
+        return self.git("write-tree")
+
+    def new_types(self, before, after):
+        command = [sys.executable, str(SCRIPT), "--new-types", before, after]
+        return subprocess.run(command, cwd=self.root, env=NO_GIT_VARIABLES, capture_output=True, text=True, check=False)
+
+    def test_new_and_edited_types_are_listed_beside_the_most_similar_types(self):
+        self.git("init", "-q")
+        no_crates = self.stage()
+        self.add_crate("records", CAR + "struct Train { owner: A }\nstruct Paint { color: A, built: A }\n")
+        before = self.stage()
+        source = self.root / "crates/records/src/lib.rs"
+        edited = "struct Train { owner: A, color: A, built: A }\nenum Unlike { Car }\n"
+        source.write_text(
+            "// A moved type.\n" + CAR + edited + "struct Paint { color: A, built: A }\n", encoding="utf-8"
+        )
+        after = self.stage()
+        source.unlink()
+
+        expected = [
+            "- `crates/records/src/lib.rs:8`: the struct `records::Train`",
+            "  - `crates/records/src/lib.rs:2`: the struct `records::Car` shares owner, color, built",
+            "  - `crates/records/src/lib.rs:10`: the struct `records::Paint` shares color, built",
+            "- `crates/records/src/lib.rs:9`: the enum `records::Unlike`",
+        ]
+        self.assertEqual(self.new_types(before, after).stdout.splitlines(), expected)
+        self.assertEqual(self.new_types(after, after).stdout, "")
+        self.assertEqual(len(self.new_types(no_crates, before).stdout.splitlines()), 5)
+        self.assertEqual(self.new_types(after, no_crates).stdout, "")
+
+    def test_a_copy_of_a_type_is_listed_but_a_new_order_of_fields_is_not(self):
+        self.git("init", "-q")
+        car = "struct Car { owner: A, color: A }\n"
+        self.add_crate("records", car)
+        before = self.stage()
+        source = self.root / "crates/records/src"
+        (source / "lib.rs").write_text("struct Car { color: A, owner: A }\n", encoding="utf-8")
+        self.assertEqual(self.new_types(before, self.stage()).stdout, "")
+
+        (source / "yard.rs").write_text(car, encoding="utf-8")
+        expected = [
+            "- `crates/records/src/yard.rs:1`: the struct `records::Car`",
+            "  - `crates/records/src/lib.rs:1`: the struct `records::Car` shares owner, color",
+        ]
+        self.assertEqual(self.new_types(before, self.stage()).stdout.splitlines(), expected)
+
+    def test_a_cargo_file_inside_a_crate_is_not_another_crate(self):
+        self.add_crate("dispatchrr-cars", CAR)
+        self.add_crate("dispatchrr-cars/samples/crates/copy", CAR)
+        self.assertEqual(self.findings(), [])
+
+    def test_the_five_types_that_share_the_most_names_are_listed(self):
+        self.git("init", "-q")
+        before = self.stage()
+        pairs = "".join(f"struct Pair{number} {{ owner: A, color: A }}\n" for number in range(5))
+        source = pairs + "struct Triple { owner: A, color: A, built: A }\nstruct One { built: A }\n"
+        self.add_crate("records", source + "struct Train { owner: A, color: A, built: A, length: A }\n")
+        answer = self.new_types(before, self.stage()).stdout
+
+        similar = answer.partition("struct `records::Train`\n")[2].splitlines()
+        names = [line.split("`")[3] for line in similar]
+        self.assertEqual(names, ["records::Triple", *(f"records::Pair{number}" for number in range(4))])
+
+    def test_a_tree_that_does_not_exist_is_an_error(self):
+        self.git("init", "-q")
+        answer = self.new_types("no-such-tree", "no-such-tree")
+        self.assertEqual(answer.returncode, 1)
+        self.assertIn("no-such-tree", answer.stderr)
 
 
 if __name__ == "__main__":
