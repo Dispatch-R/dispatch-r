@@ -6,11 +6,12 @@
 
 use dioxus::prelude::*;
 use dispatchrr_core::TextFile;
-use dispatchrr_inventory_screens::{LayoutItems, RequestTimes, SHOP};
+use dispatchrr_inventory_screens::{LayoutItems, SHOP};
 use dispatchrr_web_shell::Home;
 use dispatchrr_web_shell::browser::{download, show_page};
 use dispatchrr_web_shell::frame::Job;
 use dispatchrr_web_shell::looks::Look;
+use dispatchrr_web_shell::requests::RequestTimes;
 use dispatchrr_web_shell::words::{self, date_and_time};
 
 const JOBS: &[Job] = &[SHOP];

@@ -1,7 +1,6 @@
 //! Downloads the layout's cars and locomotives. If a person needs to know
 //! something about the download, this module picks the message.
 
-use std::pin::pin;
 use std::time::Duration;
 
 use dioxus::CapturedError;
@@ -9,9 +8,9 @@ use dioxus::core::anyhow;
 use dioxus::prelude::*;
 use dispatchrr_inventory::{ItemList, ItemSearch, LayoutPart, UnreadablePart};
 use dispatchrr_web_shell::browser::{Answer, Download, warn};
+use dispatchrr_web_shell::requests::{RequestTimes, within};
 use dispatchrr_web_shell::words::DateAndTime;
 use futures_timer::Delay;
-use futures_util::future::{Either, select};
 
 use crate::type_text::type_names;
 
@@ -25,24 +24,6 @@ const DRAWING_TIME: Duration = Duration::from_millis(100);
 // the first time.
 const OK: u16 = 200;
 const STILL_READING: u16 = 503;
-
-/// Sets how often the page asks the server for the list.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RequestTimes {
-    /// The page waits this long before it asks the server again.
-    pub pause: Duration,
-    /// If an answer takes longer than this, it counts as no answer.
-    pub longest_answer: Duration,
-}
-
-impl Default for RequestTimes {
-    fn default() -> Self {
-        Self {
-            pause: Duration::from_secs(10),
-            longest_answer: Duration::from_secs(30),
-        }
-    }
-}
 
 /// Holds the cars and locomotives that the page got from the server. If the
 /// page's root component shares it as a [Dioxus](https://dioxuslabs.com/)
@@ -212,14 +193,7 @@ impl LayoutItems {
 
     /// Asks the server for the list once.
     pub(crate) async fn ask(mut self) {
-        let answer = pin!(self.read_answer());
-        let time_is_up = Delay::new(self.times.longest_answer);
-
-        let result = match select(answer, time_is_up).await {
-            Either::Left((result, _)) => result,
-            Either::Right(_) => Err(anyhow!("the server took too long to answer").into()),
-        };
-
+        let result = within(self.times.longest_answer, self.read_answer()).await;
         self.status.set(result.unwrap_or_else(|problem| {
             warn(&problem);
             Status::NoAnswer
