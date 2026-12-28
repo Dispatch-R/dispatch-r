@@ -231,6 +231,28 @@
     );
   },
 
+  // `control` is a link to an element of this page. If that element shows that it
+  // has the focus and a person can see the whole element, the function returns
+  // true.
+  // For example, a message above a form can link to a field with a mistake. If
+  // the field is already on the screen, a click on the link moves only the
+  // keyboard focus.
+  focusFollowedLink(control) {
+    const link = document.querySelector('a[href^="#"][data-control="' + control + '"]');
+    const target = document.activeElement;
+    const isTarget = link && target.id && link.getAttribute('href') === '#' + target.id;
+    return Boolean(isTarget) && target.matches(':focus-visible') && this.isInFullView(target);
+  },
+
+  // Returns true if the whole element is on the screen and nothing covers its
+  // middle.
+  isInFullView(e) {
+    const part = this.visiblePart(e);
+    if (!part || !this.visible(e) || this.coveredBy(e)) return false;
+    const whole = e.getBoundingClientRect();
+    return part.bottom - part.top > whole.height - 1 && part.right - part.left > whole.width - 1;
+  },
+
   scrollToBottom() {
     window.scrollTo(0, document.documentElement.scrollHeight);
     for (const e of document.querySelectorAll('*')) {
