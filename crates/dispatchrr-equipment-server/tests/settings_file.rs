@@ -55,6 +55,26 @@ fn a_layout_can_have_no_label_codes() {
 }
 
 #[test]
+fn copy_numbers_use_parentheses_if_label_codes_have_one_digit() {
+    let settings = |codes, place_codes| {
+        let text = format!(
+            "label_codes = {codes}\ncopy_numbers = 'plain'\n[places.1]\nlabel_codes = {place_codes}"
+        );
+        read_settings(&text).unwrap()
+    };
+
+    for (codes, place_codes, expected) in [
+        ("{ after_road_number = 1 }", "'none'", CopyForm::Parentheses),
+        ("'none'", "{ after_road_number = 1 }", CopyForm::Parentheses),
+        ("{ after_road_number = 2 }", "'none'", CopyForm::Plain),
+        ("{ in_comment = 1 }", "'none'", CopyForm::Plain),
+    ] {
+        let copy_form = settings(codes, place_codes).copy_form;
+        assert_eq!(copy_form, expected, "{codes}, {place_codes}");
+    }
+}
+
+#[test]
 fn a_mistake_gives_its_line_and_the_problem() {
     let cases = [
         ("label_code = 'none'", 3, "unknown field `label_code`"),
