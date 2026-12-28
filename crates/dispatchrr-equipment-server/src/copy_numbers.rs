@@ -60,7 +60,9 @@ pub(crate) fn with_copy_number(
         return car;
     }
 
-    let copies = (2_u32..).map(|copy| {
+    // Each other item uses at most one copy number of this road number. At
+    // least one of the numbers that the search tries is free.
+    let copies = (2_u32..).take(items.len() + 1).map(|copy| {
         let mut car = car.clone();
         car.values.road_number = match copy_form {
             CopyForm::Plain => format!("{number}-{copy}"),
