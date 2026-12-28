@@ -1,0 +1,52 @@
+# Settings for the plugin and for hooks/pile.py. Copy this file to
+# hooks/settings.toml and write your own values there. Git ignores that file.
+
+# Name a folder that every session of your project can read and write. The
+# plugin keeps the notes in "pile", a folder inside the folder that you name.
+files = "/srv/shared"
+
+# If the file /proc/mounts on a computer does not have this text, the plugin
+# does nothing on that computer. Choose a text that only the computers of your
+# project have. If you leave the text empty, the plugin works on every computer
+# that has the folder above.
+mark = ""
+
+# Name the folder that holds the clones of your repository. Each clone has its
+# own folder in it.
+clones = "/srv/clones"
+
+# Name your repository on GitHub (https://github.com/). A note can end when a
+# pull request of this repository merges.
+repository = "OWNER/NAME"
+
+[owner]
+# If a note uses this name, "owner", "the user", or "the maintainer", it has to
+# quote the owner.
+name = "Alex"
+# Name the file that has the owner's messages. The path starts in the folder
+# that `files` names. README.md describes the file.
+words = "docs/owner-words.md"
+
+[threads]
+# Before a new thread starts, the plugin looks for a decision about the model and
+# the effort. This command saves the decision. If you leave the command empty,
+# every thread may start.
+decide = ""
+# Name the folder that has the saved decisions. The path starts in the folder
+# that `files` names. README.md describes the files.
+decisions = "decisions"
+
+[reviewers]
+# If this is true, a reviewer may start only with the line that
+# scripts/write-review-brief.py prints. The checks also have to pass first.
+check = false
+
+# If a piece of work can start when the main chat ends a turn, the plugin
+# reminds Claude to start the work. If one of these two values is empty, the
+# reminder is off.
+[reminder]
+# Name the file that lists the work that can start. The path starts in the
+# folder that `files` names. hooks/remind.py describes the file.
+file = "work/can-start.json"
+# Write the command that Claude can run to see this work.
+command = "python3 /srv/shared/what-can-start.py"

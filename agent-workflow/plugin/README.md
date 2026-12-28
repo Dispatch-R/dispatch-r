@@ -1,0 +1,216 @@
+# The plugin for our agents
+
+Other names for this: shared memory for agents, agent hooks, context sharing.
+
+An agent that learns something useful can [leave a note for other
+agents](../retros.md#leave-a-note-for-other-agents). This plugin shows the note
+to another agent when that agent does similar work. Before a new agent starts,
+the plugin can check that somebody has done the steps that come first, such as
+choosing a model. The plugin can also remind an agent of work that is ready to
+start. The plugin works in [Claude
+Code](https://claude.com/product/claude-code). In every other tool, you can read
+and write notes with `hooks/pile.py`.
+
+On this page, a thread is one session of an agent, and the coordinator is the
+agent that starts the threads.
+
+## Set it up
+
+You need [Python](https://www.python.org/) 3.11 or later,
+[Git](https://git-scm.com/), and a folder that every thread can read and write.
+On Windows, the plugin cannot show notes, because Windows does not have the
+program library `fcntl`. The plugin uses `fcntl` to lock a file. If a note
+should end when a pull request merges, you also need [GitHub's command-line
+tool](https://cli.github.com/).
+
+1. Copy `settings.example.toml` to `hooks/settings.toml`. Then replace the values
+   in your copy. The file explains each setting. Git ignores your copy.
+2. If your scripts have other names than ours, change `STEP_COMMANDS` in
+   `hooks/pile.py`, and `CHECKS` and `REVIEWER_MESSAGE` in `hooks/check_call.py`.
+3. To try the notes without the plugin, run
+   `python3 agent-workflow/plugin/hooks/pile.py --help`. The help explains how to
+   write a note. It also lists the triggers that a note can have.
+4. To build the plugin, run
+   `python3 agent-workflow/plugin/build.py --settings agent-workflow/plugin/hooks/settings.toml --out dispatch-r-rules.zip`.
+5. Upload the file to your Claude account. On claude.ai, open Customize, and then
+   Plugins.
+
+Never publish the zip file, because it has your settings.
+
+## When a thread gets notes
+
+After each action of a thread, the plugin looks for notes that fit the action.
+Claude Code gives the notes to Claude together with the result of the action.
+
+- **How many notes a thread gets:** A thread gets at most 3 notes when it
+  starts. After one action, it gets at most 2 notes. The other notes wait for
+  the next action. A thread gets at most 8 notes for a step or a title. It gets
+  at most 12 notes for a command, a file, or a decision record. Notes about an
+  error message have no limit. If a note does not come for a step because of the
+  limit, it can still come later for a command, a file, a decision record, or an
+  error message. If Claude Code shortens a long conversation, the count starts
+  again.
+- **Which notes a thread does not get:** A thread does not get a note that has
+  ended, a note that the same thread wrote, or a note that the last action
+  printed. If somebody wrote a note by hand and the note breaks a rule, the
+  plugin does not show the note.
+- **Who gets no notes:** A reviewer gets no notes, because it reads only its
+  brief. If a thread starts a helper of the type `builder` to write code, the
+  helper gets notes. Other helpers get no notes.
+- **What the plugin writes down:** The folder `pile/delivered` lists each note
+  that a thread got. The folder also lists each note that a limit left out.
+- **If the plugin breaks:** The thread keeps working without notes. The plugin
+  asks Claude to report the problem to the coordinator. If the settings file is
+  damaged, or if the computer has an older Python than 3.11, the plugin cannot
+  start. Claude then gets no report.
+
+If a note names the project's owner, the note has to quote the owner and give
+the time of the quoted message. `pile.py` looks for the quotation in the file of
+the owner's messages. `pile.py` cannot find out whether the note describes
+correctly what the owner meant.
+
+## Checks before a thread or a reviewer starts
+
+The plugin can also refuse to start a thread or a reviewer. Both checks are off
+until you turn them on in the settings. The plugin can check the start of a
+thread only in a project on claude.ai.
+
+| Setting | The plugin refuses the start if one of these is true |
+|---|---|
+| `[threads]` | Nobody saved a decision about the thread in the last hour. The new thread would not use the model and the effort in the decision. The decision names an existing thread for the work. The thread takes over existing work, and its instructions do not name the note that describes the work. |
+| `[reviewers]` | The message to the reviewer is not the line that `scripts/write-review-brief.py` prints. The change that the reviewer would read has not passed `scripts/run-checks.sh`. |
+
+Each refusal names the missing step and the command for it. If the plugin
+breaks, the thread or the reviewer still starts, and the plugin asks Claude to
+report the problem. An agent can get past both checks. For example, an agent can
+write a decision file by hand. The checks catch a forgotten step. They do not
+stop somebody who wants to skip a step.
+
+In these cases, a review starts even if nobody ran the checks:
+
+- The brief does not name a change in the repository. For example, the reviewer
+  reads a private plan.
+- The change starts from an old version of the main branch, and
+  `scripts/run-checks.sh` did not have the option `--has-passed` yet.
+
+Before a thread starts, the plugin reads the file `NAME.decisions.json` in the
+folder that has the decisions. To make `NAME`, the plugin writes the title of
+the thread in small letters. Then it replaces everything between two words with
+one hyphen. For example, "Add a car: part 2" becomes `add-a-car-part-2`. The
+plugin reads only the last entry of the file:
+
+```json
+[{"time": "2026-12-28T09:31:00Z", "thread": "new", "model": "claude-opus-5-6",
+  "effort": "low", "note": null}]
+```
+
+The entry has these values:
+
+- **`time`:** when somebody made the decision. The time needs a time zone.
+- **`thread`:** `new` for a new thread. If an existing thread should do the work,
+  write the ID of that thread.
+- **`model` and `effort`:** the values that the call for the new thread has to
+  use.
+- **`note`:** the note about the work that the thread takes over. Write its path
+  inside the shared folder. If the thread takes over no work, write `null`.
+
+TODO: Add a program that estimates the cost of a thread and saves the decision.
+Until then, you need your own program that saves the decisions. The refusals
+tell Claude to run that program with these arguments:
+
+| Arguments | What the program has to do |
+|---|---|
+| `decide TITLE --nothing-before` | Save the first decision about a thread that takes over no work. |
+| `decide TITLE --note NOTE --newer-than TIME` | Save the first decision about a thread that takes over work. `TIME` is the time of the last change to that work. |
+| `change TITLE --reason REASON` | Save a new decision. The other options are `--thread`, `--model`, `--effort`, `--nothing-before`, `--note`, and `--newer-than`. |
+| `decide --help` | Explain how to choose the model and the effort. |
+
+## The reminder to start the next work
+
+If you keep a list of the work that can start, the plugin can remind the main
+chat to start that work. The main chat is the chat in which the coordinator
+works. If work can start when Claude ends a turn there, the plugin gives Claude
+the number of pieces that can start. The plugin also gives Claude the command
+that shows the pieces. Claude then keeps working.
+
+- **What you need:** a program of your own that decides which work can start. It
+  writes a small JSON file into the shared folder. The text at the top of
+  `hooks/remind.py` describes that file. In the settings, the table `[reminder]`
+  names the file and the command that shows the work. If the setting for the
+  file or the setting for the command is empty, the reminder is off.
+- **How often Claude gets a reminder:** at most once in 10 minutes. If every
+  piece that can start was in a reminder in the last 3 hours, Claude gets no new
+  reminder. If the file is older than 12 hours, Claude gets no reminder either.
+- **If the file is damaged:** the plugin reports the problem in the main chat at
+  most once an hour. The plugin learns from the file which chat is the main
+  chat. If the plugin has never read an undamaged file, it reports nothing. If
+  Claude never gets a reminder, compare your file with the description in
+  `hooks/remind.py`.
+- **How to test the reminder:** run
+  `python3 agent-workflow/plugin/tests/real_stop.py`. The program runs two turns
+  in a real Claude Code and checks that Claude gets the reminder once. Each run
+  costs three short answers of the smallest Claude model.
+
+## The file of the owner's messages
+
+Each entry starts with a heading that has a date and a time. Each line of the
+owner's words starts with `>`.
+
+```markdown
+## 2026-12-05 10:15 UTC, the color of the boxcars
+
+> Please paint the red boxcars first.
+```
+
+## Test it
+
+Run this command:
+
+`sh agent-workflow/plugin/tests/run.sh`
+
+A project on claude.ai gives a new thread several messages, and Claude Code runs
+the plugin only for the last message. The plugin reads the other messages in the
+transcript, the file in which Claude Code keeps the conversation. Before you
+upload a new version of the plugin, run this command in a new thread of your
+project:
+
+`python3 agent-workflow/plugin/tests/real_start.py`
+
+The program copies the first messages of that thread and sends them to a new
+Claude Code. Then the program checks that the new Claude Code gets the notes for
+the start of a thread. Each run costs one short answer of the smallest Claude
+model.
+
+## What did not work
+
+- The first version of the plugin read only the last message. Because of that, a
+  real thread got no notes when it started. Our tests did not notice, because
+  they sent only one message. The program `real_start.py` finds this problem.
+- The plugin once ran a plain `git status`. That command locks the index of a
+  clone for a moment. If the thread ran `git add` at that moment, `git add`
+  could fail. The plugin now uses `git --no-optional-locks status`.
+- A thread that printed a note file got the same note again from the plugin.
+- The plugin kept its record of a thread only on the computer of the thread. If a
+  thread paused for a long time, claude.ai gave it a new computer, and the thread
+  got the same notes again. The plugin now also reads the list of notes in
+  `pile/delivered`.
+- The plugin asked Claude to report a missing title after such a pause, because
+  the transcript no longer had the first messages. The plugin now asks for this
+  report only in a new session.
+- At first, a thread got at most 12 notes in all. By 19:30 UTC on December 28,
+  2026, 26 threads had got 629 notes. Because of the limit, they had missed 384
+  other notes. About half of the missed notes were about a step. Notes about an
+  error message had taken many of the 12 places. We replayed the records with
+  the two limits of today. In the replay, the same threads missed 91 notes.
+  These numbers come from our private records. A reader cannot check them.
+
+## Other programs
+
+Claude Code, [Cursor](https://cursor.com/), and [GitHub
+Copilot](https://github.com/features/copilot) can show a rule when an agent
+opens a file that you chose. The plugin
+[hookify](https://github.com/anthropics/claude-code/tree/main/plugins/hookify)
+can also show a rule for a command. If one of these programs shows a rule, the
+rule stays until somebody deletes it. If a command prints an error, none of
+these rules can react to the error. Claude Code can run a program of your own
+after a command fails. For this reason, we wrote this plugin.

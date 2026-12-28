@@ -1,0 +1,114 @@
+{
+  "description": "Shows the notes of other threads, checks how a thread or a reviewer starts, and reminds the main chat of work that can start. Does nothing in any other project.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__hearthbot__start_thread|Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/check_call.py"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/show_notes.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/show_notes.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/show_notes.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/show_notes.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/remind.py"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

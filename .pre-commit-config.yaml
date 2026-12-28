@@ -275,6 +275,14 @@ repos:
         pass_filenames: false
         files: ^tools/layout-roundtrip/
 
+      - id: agent-plugin-tests
+        alias: program-tests
+        name: the tests of the plugin for our agents
+        entry: sh agent-workflow/plugin/tests/run.sh
+        language: unsupported
+        pass_filenames: false
+        files: ^agent-workflow/plugin/
+
       - id: check-private-terms
         name: no word from the owner's private list
         entry: python3 scripts/check-private-terms.py
@@ -794,7 +802,7 @@ repos:
       - <<: *slow-check
         id: vulture
         name: no unused Python code
-        entry: vulture tools/ scripts/ --min-confidence 80 --exclude node_modules
+        entry: vulture tools/ scripts/ agent-workflow/ --min-confidence 80 --exclude node_modules
 
       - <<: *slow-check
         id: actionlint
