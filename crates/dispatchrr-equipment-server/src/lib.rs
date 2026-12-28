@@ -6,8 +6,11 @@
 // Cargo.toml stops using the workspace lints.
 #![forbid(unsafe_code)]
 
+mod apply_changes;
+mod check_codes;
 mod inventory_items;
 mod settings_file;
 
+pub use apply_changes::{ChangesResult, ItemType, ListedItem, apply_changes};
 pub use inventory_items::InventoryRecords;
 pub use settings_file::{SettingsError, read_settings};

@@ -6,6 +6,16 @@ tracks belong to your repair shop. This crate also reads those settings. See
 [record 0005](../../docs/architecture/0005-inventory.md) for the design and an
 example of the settings file.
 
+`apply_changes` works out what a request to add or change a car does to the
+layout. The function returns the new values. If the layout already has those
+values, the function reports that. If a change cannot be made, the function
+returns the reason. The function saves nothing. See
+[record 0012](../../docs/architecture/0012-the-public-interface.md) for the
+rules.
+
+TODO: Use `apply_changes` in the server. The server needs this function to let a
+person add a car.
+
 [toml](https://crates.io/crates/toml) reads the settings file. We also looked at
 two other crates. [basic-toml](https://crates.io/crates/basic-toml) is no longer
 maintained. [toml_edit](https://crates.io/crates/toml_edit) is for programs that

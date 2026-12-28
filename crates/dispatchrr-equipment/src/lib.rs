@@ -11,11 +11,13 @@
 //! - suggest a role for a place, using the word lists in the crate's text files
 //! - link the equipment record of a car or locomotive to its DCC record
 //! - count the locomotives
+//! - define the requests that add a car or change the values of a car
 
 // The workspace sets this too. Repeating it here keeps the rule if this crate's
 // Cargo.toml stops using the workspace lints.
 #![forbid(unsafe_code)]
 
+mod car_changes;
 mod common_type;
 mod dcc_key_link;
 mod inventory_item;
@@ -32,6 +34,7 @@ mod storage;
 mod suggested_codes;
 mod suggested_roles;
 
+pub use car_changes::{CarChange, CarValues, ChangeProblem};
 pub use common_type::CommonType;
 pub use dcc_key_link::RecordLinks;
 pub use inventory_item::{InventoryItem, ItemKeys, ItemPlace, NamedPlace, RecordKeys, ShopState};
