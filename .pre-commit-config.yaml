@@ -185,6 +185,24 @@ repos:
         language: pygrep
         types_or: [rust, toml]
 
+      # Dispatch-R can work with other railroad programs besides JMRI
+      # (https://www.jmri.org/). Most `dispatchrr-` crates have to work with every
+      # railroad program. In those crates, write "the home program" instead of
+      # JMRI. A test can still name a layout folder `Club.jmri`. These crates may
+      # name JMRI:
+      # - dispatchrr-jmri-storage reads and writes JMRI's files.
+      # - dispatchrr-server picks the crate that reads the layout's files.
+      # - dispatchrr-layout-data mentions JMRI in its comments and README.
+      # TODO: write "the home program" in the comments and the README of
+      # dispatchrr-layout-data. Then take that crate out of `exclude`.
+      - id: jmri-in-neutral-crates
+        name: write "the home program" instead of JMRI in a crate that serves every railroad program
+        entry: (?i)(?<!\.)jmri
+        language: pygrep
+        types: [text]
+        files: ^crates/dispatchrr-
+        exclude: ^crates/dispatchrr-(jmri-storage|layout-data|server)/
+
       # A copied file brings its license header along. Many of JMRI's Java files
       # have no header, so their package line counts too.
       - id: copyleft-headers
