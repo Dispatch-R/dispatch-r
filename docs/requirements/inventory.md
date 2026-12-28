@@ -324,9 +324,8 @@ this file" there covers this file too.
   shelf, updates where the car is. No person has to type the new place. It only
   reads tags whoever owns the model has chosen to fit. Dispatch-R never asks
   anyone to fit one, or to change a model in any other way.
-- **INV-35.** An insurance report lists the collection with what each piece
-  cost and is worth, its condition, and photos, in a form a person can hand to
-  an insurer.
+- **INV-35.** An insurance report lists the collection with what each piece is
+  worth, its condition, and photos, in a form a person can hand to an insurer.
 - **INV-36.** A model and the box it came in are tracked apart. While a car is
   out (in the go bag, on the layout, in the shop), its empty box stays in
   storage, and the app keeps track of where. Full boxes and empty ones can be
