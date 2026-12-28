@@ -161,7 +161,7 @@ class Explorer:
         js(page, "rememberTexts()")
         self.click_watching_animations(page, pos, control)
         if not self.changed(page, before):
-            if self.full:
+            if self.full and not js(page, f"focusFollowedLink({json.dumps(control)})"):
                 self.report.add(self.place, "dead-control", f"clicking {control} changed nothing")
             return False, page
         wait_until_still(page)

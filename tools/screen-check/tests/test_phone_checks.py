@@ -439,6 +439,63 @@ class DeadControlChosen(unittest.TestCase):
         self.assertIn("clicking b", found[0])
 
 
+class DeadControlThatMovesTheFocus(unittest.TestCase):
+    """A message above a form can link to a field with a mistake. If that field is on the screen, a click only moves the focus to the field."""
+
+    BODY = '<a data-control="message" href="#%s" onclick="event.preventDefault(); %s">Fill in the road</a> <input id="road" aria-label="Road">'
+    FOCUS = "document.getElementById('road').focus()"
+
+    def test_a_link_that_moves_the_focus_to_its_field_did_something(self):
+        body = self.BODY % ("road", self.FOCUS)
+        for page in (body, body.replace("road", "straße")):
+            with self.subTest(page):
+                self.assertEqual(problems("dead-control", "", page), [])
+
+    def test_a_link_that_shows_the_person_nothing_is_flagged(self):
+        """The check has to report each of these links.
+
+        1. The focus stays on the link.
+        2. The focus goes to a different field.
+        3. The focus goes to a field below the bottom of the screen, and the page stays where it is.
+        4. The focus goes to a field under a panel.
+        5. The focus goes to a field in a box, and the field is scrolled out of sight there.
+        6. The focus goes to a field at the bottom edge of the screen, and only the top of the field shows.
+        7. The focus goes to a field at the right edge of a box, and only the left part of the field shows.
+        8. The focus goes to a field that is transparent.
+        9. The link names no field, and the field that gets the focus has no name.
+        10. The page has a button in place of the link.
+        11. The focus goes to a button, and the button looks the same as before.
+        """
+        below = '<div style="height: 3000px"></div>'
+        far = self.BODY.replace("<input", below + "<input")
+        still = self.FOCUS.replace("focus()", "focus({preventScroll: true})")
+        covered = self.BODY + '<div style="position: fixed; inset: 0; top: 140px; background: #000"></div>'
+        covered = covered.replace("<input", '<input style="position: absolute; top: 180px"')
+        low = self.BODY.replace(
+            "<input", below + '<input style="position: absolute; top: calc(100vh - 12px); height: 40px"'
+        )
+        wide = (
+            '<div style="width: 60px; overflow: hidden"><input id="road" aria-label="Road" style="width: 200px"></div>'
+        )
+        wide = self.BODY.replace('<input id="road" aria-label="Road">', wide)
+        nameless = self.BODY.replace('id="road" ', "") % ("", "document.querySelector('input').focus()")
+        push = self.BODY.replace("<a", "<button").replace("</a>", "</button>")
+        clear = self.BODY.replace("<input", '<input style="opacity: 0"')
+        box = '<div style="height: 60px; overflow: auto"><div style="height: 100px"></div><input id="road" aria-label="Road"></div>'
+        scrolled = self.BODY.replace('<input id="road" aria-label="Road">', box)
+        button = self.BODY.replace('<input id="road" aria-label="Road">', '<button id="road">Road</button>')
+        bodies = [page % ("road", self.FOCUS) for page in (covered, clear, push, button)]
+        for body in (
+            self.BODY % ("road", ""),
+            self.BODY % ("number", self.FOCUS),
+            nameless,
+            *[page % ("road", still) for page in (far, scrolled, low, wide)],
+            *bodies,
+        ):
+            with self.subTest(body):
+                self.assertIn("clicking message", "".join(problems("dead-control", "", body)))
+
+
 class DeadControlThatOnlyScrolls(unittest.TestCase):
     BODY = '<button data-control="down" onclick="document.getElementById(\'end\').scrollIntoView()">Down</button><div style="height:2000px"></div><div id="end">End</div>'
 
