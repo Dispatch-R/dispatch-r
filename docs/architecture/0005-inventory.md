@@ -233,6 +233,16 @@ proposal already filled in, costs the person a minute.
   for cars (INV-14). If a layout's codes could be mistaken for copy numbers,
   copies are numbered `-(1)`, `-(2)` instead. JMRI also leaves those off printed
   paperwork. Which form a layout uses is one of its settings.
+- If a person adds a car with a road and number that another item has, the other
+  item is copy 1. Dispatch-R gives the new car the lowest free copy number from
+  2 up, such as `3150-2`. The other item keeps its plain number until the person
+  agrees to change that number to `3150-1` (INV-14). If the other items already
+  are `3150-1` and `3150-2`, the new car gets `3150-3`. The same happens if a
+  person changes a car to a road and number in use.
+- If a person types a copy number that is in use, Dispatch-R refuses the change.
+  Dispatch-R also refuses to take a copy number off while another item has the
+  plain number. The message names the other item. If a layout puts codes after
+  the road number, a car without a code follows the same rules.
 - JMRI's road number field can hold a road number, a code, and a copy number.
   Dispatch-R records which part is which for each item.
 - No number already in JMRI is changed unless the person accepts the change
