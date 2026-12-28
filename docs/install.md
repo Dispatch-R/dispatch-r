@@ -130,7 +130,9 @@ the program prints that ID and keeps running.
 The program reads the settings files only when it starts. If you change one of
 them, stop the server and start it again.
 
-To stop the server, press Ctrl+C.
+To stop the server, press Ctrl+C. The server can need 30 seconds to stop. If a
+drive does not answer, it can need longer. To stop the server at once, press
+Ctrl+C again.
 
 ## Run Dispatch-R in a container
 
@@ -176,9 +178,10 @@ docker run --detach --name dispatchrr --restart always \
   it, the server does not start again after the computer restarts.
 
 `docker logs dispatchrr` shows the addresses that you can open in a browser.
-`docker stop dispatchrr` stops the server until the computer restarts. To stop
-the server for good, run `docker rm --force dispatchrr`. After you change
-`install.toml`, run `docker restart dispatchrr`.
+`docker stop dispatchrr` stops the server until the computer restarts. If the
+server needs more than 10 seconds, Docker ends it. To stop the server for
+good, run `docker rm --force dispatchrr`. After you change `install.toml`, run
+`docker restart dispatchrr`.
 
 To update Dispatch-R, run `git pull` in your copy of the repository. Then build
 the image again. After that, run `docker rm --force dispatchrr` and start the

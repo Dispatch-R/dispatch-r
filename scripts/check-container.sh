@@ -95,6 +95,9 @@ own_addresses = ["198.51.100.1", "203.0.113.1", "2001:db8::1"]
 local_networks = ["198.51.100.0/24"]
 layout_folder = "/layout"
 SETTINGS
+# The server writes in the data folder. The Dockerfile runs the server as the
+# user 65534, so that user has to own the folder.
+$run chown 65534:65534 "$data"
 chmod 755 "$data"
 chmod 644 "$data/install.toml"
 
@@ -106,7 +109,7 @@ echo 'jmri-implementation.user-files=profile:' >"$layout/profile/profile.propert
 chmod -R a+rX "$layout"
 
 $run "$tool" run --detach --name "$container" --publish "$publish" \
-    --volume "$data:/data:ro" --volume "$layout:/layout:ro" "$image"
+    --volume "$data:/data" --volume "$layout:/layout:ro" "$image"
 
 if [ -n "$run" ]; then
     exit 0

@@ -7,9 +7,6 @@
 //! the last copy that Dispatch-R wrote into the layout's folder. The note also
 //! has the time of the last contact with the folder. See section 8 of
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
-//!
-//! TODO: read the notes when the server starts. Until then, the server cannot
-//! find the database of a layout.
 
 use std::fs;
 use std::io::{self, ErrorKind};

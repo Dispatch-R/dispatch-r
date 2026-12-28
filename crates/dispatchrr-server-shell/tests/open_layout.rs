@@ -209,7 +209,7 @@ fn a_new_folder_that_is_missing_is_reported_as_missing() -> TestResult {
     let computer = Computer::new()?;
     fs::remove_dir(computer.path("Club.jmri"))?;
     let state = computer.open()?;
-    assert!(matches!(state, LayoutState::FolderMissing), "{state:?}");
+    assert!(matches!(state, LayoutState::NewFolderMissing), "{state:?}");
     Ok(())
 }
 
