@@ -1,7 +1,8 @@
-//! [JMRI](https://www.jmri.org/) has no field for the name of a car or
-//! locomotive. This module writes the name and the description into JMRI's
-//! comment, as in `"C.K. Holliday" needs work on tender`. It can also read them
-//! back. See section 1 of `docs/architecture/0005-inventory.md` for the rules.
+//! The home program is the railroad program that a layout's data is kept for.
+//! It may have no field for the name of a car or locomotive. This module writes
+//! the name and the description into the comment, as in `"C.K. Holliday" needs
+//! work on tender`. It can also read them back. See section 1 of
+//! `docs/architecture/0005-inventory.md` for the rules.
 //!
 //! Some layouts keep a label code at the start of the comment. Take the code
 //! off before you call a function in this module. Put the code back in front of
