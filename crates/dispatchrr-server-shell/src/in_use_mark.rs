@@ -11,12 +11,12 @@
 //! that module has the reason that a lock on a file is not enough.
 //!
 //! TODO: use the mark in the server. Without the mark, two installs can both
-//! change one layout. The server has to give each install a lasting ID, and it
-//! has to refresh the mark in a background thread.
+//! change one layout. The server has to refresh the mark in a background
+//! thread.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use std::{error, fmt};
+use std::{error, fmt, io};
 
 use serde::{Deserialize, Serialize};
 
@@ -45,17 +45,33 @@ struct Pauses {
     without_change: Duration,
 }
 
-/// One install of Dispatch-R.
+/// Names one running install of Dispatch-R.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Install {
-    /// The ID stays the same after a restart.
-    pub id: String,
+    /// Each start of Dispatch-R picks a new ID. A person can copy the data
+    /// folder to a second computer, and an ID in that folder would then belong
+    /// to two installs.
+    id: String,
     /// The name that a person sees on another install.
     pub name: String,
 }
 
+impl Install {
+    /// Returns an install that has a new random ID. Call this once at each
+    /// start of Dispatch-R.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the computer gives no random numbers.
+    pub fn new(name: String) -> io::Result<Self> {
+        let id = format!("{:016x}", getrandom::u64()?);
+        Ok(Self { id, name })
+    }
+}
+
+/// What an install writes in the file of the in-use mark.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Mark {
+pub struct Mark {
     install: Install,
     // Each refresh picks a new random number of 16 digits. Every mark of one
     // install has the same length. See `write_in_place` for the reason.
@@ -152,6 +168,36 @@ impl InUseMark {
         self.check()
     }
 
+    /// Takes the layout as [`take`](Self::take) does. Call [`read`](Self::read)
+    /// before a long task, and pass the answer as `last` afterward. This call
+    /// then finds out if another install took the layout meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InUseMarkError::Taken`] if the folder has a new mark of
+    /// another install. Otherwise this function returns the errors of
+    /// [`take`](Self::take).
+    pub fn take_if_unchanged(&self, last: Option<&Mark>) -> Result<(), InUseMarkError> {
+        let start = Instant::now();
+
+        // The other install can be writing its mark at this moment.
+        let found = loop {
+            match self.read()? {
+                None if start.elapsed() < self.pauses.until_visible => {
+                    wait(self.pauses.between_looks);
+                }
+                found => break found,
+            }
+        };
+
+        match found {
+            Some(mark) if Some(&mark) != last && !self.is_own(&mark) => {
+                Err(InUseMarkError::Taken(mark.install))
+            }
+            _ => self.take(),
+        }
+    }
+
     /// Checks that this install still has the layout. Call this before each
     /// save.
     ///
@@ -208,8 +254,13 @@ impl InUseMark {
         self.access.extras_folder().join(FILE_NAME)
     }
 
-    // A damaged mark counts as missing. Another install may be writing it.
-    fn read(&self) -> Result<Option<Mark>, InUseMarkError> {
+    /// Returns the mark that is in the folder now. A damaged mark counts as
+    /// missing, because another install may be writing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InUseMarkError::File`] if the mark cannot be read.
+    pub fn read(&self) -> Result<Option<Mark>, InUseMarkError> {
         let contents = self.access.read_latest(&self.file())?;
         Ok(contents.and_then(|contents| serde_json::from_slice(&contents).ok()))
     }
@@ -288,6 +339,14 @@ mod tests {
     }
 
     #[test]
+    fn each_start_has_a_new_id() -> TestResult {
+        let first = Install::new("Laptop".to_owned())?;
+        let second = Install::new("Laptop".to_owned())?;
+        assert_ne!(first.id, second.id);
+        Ok(())
+    }
+
+    #[test]
     fn a_second_install_finds_the_first_one_at_work() -> TestResult {
         let layout = tempdir()?;
         let first = install(layout.path(), "Shop computer");
@@ -330,11 +389,12 @@ mod tests {
     }
 
     #[test]
-    fn an_install_does_not_wait_for_its_own_old_mark() -> TestResult {
+    fn an_install_does_not_wait_for_its_own_mark() -> TestResult {
         let layout = tempdir()?;
-        install(layout.path(), "Laptop").take()?;
+        let mark = install(layout.path(), "Laptop");
+        mark.take()?;
         let start = Instant::now();
-        assert_eq!(name_of_other(&install(layout.path(), "Laptop"))?, None);
+        assert_eq!(name_of_other(&mark)?, None);
         assert!(start.elapsed() < PAUSES.until_visible);
         Ok(())
     }
@@ -396,6 +456,56 @@ mod tests {
             wait(PAUSES.between_looks);
         }
 
+        first.write()?;
+        let answer = taking.join().unwrap();
+        assert!(
+            matches!(answer, Err(InUseMarkError::Taken(_))),
+            "{answer:?}"
+        );
+        first.check()?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_layout_that_another_install_took_meanwhile_is_not_taken() -> TestResult {
+        let layout = tempdir()?;
+        let first = install(layout.path(), "Shop computer");
+        let second = install(layout.path(), "Laptop");
+        assert_eq!(second.read()?, None);
+        first.take()?;
+        let answer = second.take_if_unchanged(None);
+        assert!(
+            matches!(answer, Err(InUseMarkError::Taken(_))),
+            "{answer:?}"
+        );
+        first.check()?;
+
+        let old = second.read()?;
+        first.refresh()?;
+        let answer = second.take_if_unchanged(old.as_ref());
+        assert!(
+            matches!(answer, Err(InUseMarkError::Taken(_))),
+            "{answer:?}"
+        );
+
+        let old = second.read()?;
+        second.take_if_unchanged(old.as_ref())?;
+        second.take_if_unchanged(None)?;
+        Ok(())
+    }
+
+    // The second install finds an empty file, because the first install is
+    // writing its mark.
+    #[test]
+    fn a_mark_that_appears_late_stops_the_second_install() -> TestResult {
+        let layout = tempdir()?;
+        let first = install(layout.path(), "Shop computer");
+        let second = install(layout.path(), "Laptop");
+        first.take()?;
+        fs::write(first.file(), "")?;
+        let taking = thread::spawn(move || second.take_if_unchanged(None));
+        wait(PAUSES.between_looks);
+        assert_eq!(first.read()?, None);
         first.write()?;
         let answer = taking.join().unwrap();
         assert!(

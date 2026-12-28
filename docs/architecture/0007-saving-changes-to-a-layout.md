@@ -259,8 +259,11 @@ has no place for. Section 7 lists its contents.
 - A person can move the layout to the second install. The first install finds
   the new mark before its next save and becomes read-only.
 - Quitting and handing over remove the mark.
-- If two running programs have the same data folder, they are the same install,
-  and this mark does not keep them apart. Section 7 has the rule for that case.
+- **Each start of Dispatch-R picks a new ID for its in-use mark.** If Dispatch-R
+  crashes or the computer loses its power, the old mark stays in the folder. The
+  next start watches the old mark for 25 seconds and then uses the layout.
+- If two running programs have the same data folder, section 7 has the rule that
+  keeps them apart.
 
 ## 5. The change log and undo
 
