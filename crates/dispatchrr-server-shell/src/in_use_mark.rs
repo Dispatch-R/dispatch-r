@@ -9,10 +9,6 @@
 //! data folder. A second install only reads the in-use mark. It may not write
 //! in the layout's folder while the first install uses the layout. The top of
 //! that module has the reason that a lock on a file is not enough.
-//!
-//! TODO: use the mark in the server. Without the mark, two installs can both
-//! change one layout. The server has to refresh the mark in a background
-//! thread.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -109,6 +105,13 @@ impl InUseMark {
         }
     }
 
+    /// Makes the tests of other modules faster.
+    #[cfg(test)]
+    pub(crate) fn with_short_pauses(mut self) -> Self {
+        self.pauses = tests::PAUSES;
+        self
+    }
+
     /// Finds out if another install uses the layout. If another install left a
     /// mark, this call watches the mark for up to 25 seconds. If there is no
     /// mark, this call waits three seconds.
@@ -168,9 +171,9 @@ impl InUseMark {
         self.check()
     }
 
-    /// Takes the layout as [`take`](Self::take) does. Call [`read`](Self::read)
-    /// before a long task, and pass the answer as `last` afterward. This call
-    /// then finds out if another install took the layout meanwhile.
+    /// Takes the layout if no other install took it since the caller got `last`
+    /// from [`read`](Self::read). Call `read` before you call
+    /// [`other_install`](Self::other_install).
     ///
     /// # Errors
     ///
@@ -319,7 +322,7 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn Error>>;
 
-    const PAUSES: Pauses = Pauses {
+    pub(super) const PAUSES: Pauses = Pauses {
         between_looks: Duration::from_millis(20),
         until_visible: Duration::from_millis(500),
         without_change: Duration::from_secs(10),

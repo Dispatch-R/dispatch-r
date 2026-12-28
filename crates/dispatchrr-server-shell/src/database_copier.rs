@@ -24,13 +24,6 @@
 //! this project needs its own code. A person would also need Litestream to
 //! restore a copy that Litestream made.
 //!
-//! TODO: start the copier in the server. The server does not open the database
-//! yet. The folder of the layout can hold a copy from another install. The
-//! server first has to join that copy with its own database. If the copier
-//! started earlier, a database without those changes would replace the copy.
-//! The check also needs the running mark, and `RunningMark::keep_checking`
-//! takes the mark away from its caller.
-//!
 //! TODO: show on the screen that a copy failed. The copier only writes the
 //! reason in the log, and few people read the log.
 
@@ -42,7 +35,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use std::{io, mem};
 
-use dispatchrr_core::PermanentIdMaker;
+use dispatchrr_core::{PermanentId, PermanentIdMaker};
 use dispatchrr_layout_data::{LayoutDatabase, SaveMark};
 use time::UtcDateTime;
 
@@ -227,8 +220,7 @@ impl DatabaseCopier {
     fn make_copy(&mut self) -> Result<Option<Problem>, Problem> {
         let newest = newest_copy_number(&self.access)?;
         let now = UtcDateTime::now();
-        let micros = (now - UtcDateTime::UNIX_EPOCH).whole_microseconds();
-        let save = self.ids.make(micros.try_into()?)?;
+        let save = new_id(&mut self.ids, now)?;
         let backups = backup_folder(&self.access, now, save)?;
 
         // If the server panics during a save, SQLite takes back the whole save.
@@ -259,6 +251,11 @@ impl DatabaseCopier {
         self.known.set_last_contact(now)?;
         mark.map_or(Ok(()), |mark| self.known.set_mark_of_last_copy(mark))
     }
+}
+
+pub(crate) fn new_id(ids: &mut PermanentIdMaker, now: UtcDateTime) -> Result<PermanentId, Problem> {
+    let micros = (now - UtcDateTime::UNIX_EPOCH).whole_microseconds();
+    Ok(ids.make(micros.try_into()?)?)
 }
 
 // Returns true if someone calls `finish` before the pause ends.

@@ -36,8 +36,12 @@ pub fn backup_folder(
     time: UtcDateTime,
     save: PermanentId,
 ) -> Result<PathBuf, Format> {
+    Ok(all_backups(access).join(backup_name(time, save)?))
+}
+
+pub(crate) fn backup_name(time: UtcDateTime, save: PermanentId) -> Result<String, Format> {
     let time = time.format(TIME_FORMAT)?;
-    Ok(all_backups(access).join(format!("{time}.{save}")))
+    Ok(format!("{time}.{save}"))
 }
 
 /// Lists the backup folders with the time of each save. Leaves out every folder

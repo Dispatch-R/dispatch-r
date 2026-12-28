@@ -1,0 +1,870 @@
+//! Opens the layout's database and copies the changes into the layout's folder,
+//! until the program asks this module to stop. If nobody has set the folder up
+//! for Dispatch-R, this module writes nothing in it. The rules are in sections
+//! 4, 7, and 8 of `docs/architecture/0007-saving-changes-to-a-layout.md`.
+//!
+//! The work has its own thread, because a network drive can take a long time to
+//! answer. The thread works in this order:
+//!
+//! 1. Look for another install that uses the layout.
+//! 2. Open the database and compare it with the copy in the folder.
+//! 3. Take the in-use mark.
+//! 4. Start the copier.
+//!
+//! If a step fails, the thread waits five minutes and starts again at step 1.
+//! If another install takes the layout or if the folder goes away, the thread
+//! stops the copier and does the same.
+//!
+//! TODO: start the saver in the server. The saver needs the running mark, and
+//! today `RunningMark::keep_checking` does not share it.
+//!
+//! TODO: set up a folder when a person asks for it. Until then, no real folder
+//! has a database, and Dispatch-R only reads the folder.
+//!
+//! TODO: give the open database to the code that answers requests. Keep it open
+//! while the folder is out of reach and while another install has the layout.
+//!
+//! TODO: show on the screen why the layout is not open for changes.
+
+use std::io;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use dispatchrr_core::PermanentIdMaker;
+use time::UtcDateTime;
+
+use crate::backups::backup_name;
+use crate::database_copier::{DatabaseCopier, Pauses, Problem, RunningCopier, new_id};
+use crate::database_copy::newest_copy_number;
+use crate::database_restore::{RestoredCopy, beside};
+use crate::in_use_mark::{InUseMark, InUseMarkError, Install, TIME_BETWEEN_REFRESHES};
+use crate::layout_access::{LayoutAccess, make_folders};
+use crate::open_layout::{LayoutState, OpenLayout, open_layout};
+use crate::running_mark::{RunningMark, RunningMarkError};
+
+const BETWEEN_TRIES: Duration = Duration::from_secs(300);
+const NOT_SET_UP: &str = "nobody has set up its folder. Dispatch-R only reads the folder";
+
+#[derive(Debug, Clone, Copy)]
+struct Times {
+    between_tries: Duration,
+    between_refreshes: Duration,
+    copier: Pauses,
+}
+
+/// Keeps the changes to one layout safe.
+#[derive(Debug)]
+pub struct LayoutSaver {
+    data_folder: PathBuf,
+    access: LayoutAccess,
+    running_mark: Arc<RunningMark>,
+    in_use_mark: InUseMark,
+    ids: PermanentIdMaker,
+    times: Times,
+}
+
+/// The thread that [`LayoutSaver::start`] started. Before Dispatch-R quits,
+/// call [`finish`](Self::finish).
+#[derive(Debug)]
+pub struct RunningSaver {
+    stop: Sender<()>,
+    thread: JoinHandle<Result<(), Problem>>,
+}
+
+impl RunningSaver {
+    /// Copies the last changes into the layout's folder and removes the in-use
+    /// mark. If the thread is opening the layout, or if a network drive does
+    /// not answer, this function waits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the last changes could not be copied. They are still
+    /// in the database on this computer. If the layout was closed earlier, the
+    /// log has the reason, and this function returns no error.
+    pub fn finish(self) -> Result<(), Problem> {
+        drop(self.stop);
+        let answer = self.thread.join();
+        answer.unwrap_or_else(|_| Err("the thread that saves the layout stopped".into()))
+    }
+}
+
+impl LayoutSaver {
+    /// Prepares to save changes to the layout in `access`. `running_mark` shows
+    /// that this program may use the data folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the computer gives no random numbers.
+    pub fn new(
+        data_folder: PathBuf,
+        access: LayoutAccess,
+        running_mark: Arc<RunningMark>,
+    ) -> io::Result<Self> {
+        let computer = gethostname::gethostname();
+        let install = Install::new(computer.to_string_lossy().into_owned())?;
+        Ok(Self {
+            data_folder,
+            in_use_mark: InUseMark::new(access.clone(), install),
+            access,
+            running_mark,
+            ids: new_id_maker()?,
+            times: Times {
+                between_tries: BETWEEN_TRIES,
+                between_refreshes: TIME_BETWEEN_REFRESHES,
+                copier: Pauses::default(),
+            },
+        })
+    }
+
+    /// Starts the thread that opens the layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the thread cannot be started.
+    pub fn start(self) -> io::Result<RunningSaver> {
+        let (stop, is_stopped) = channel();
+        let thread = thread::Builder::new().name("layout saver".to_owned());
+        let thread = thread.spawn(move || self.save_until_stopped(&is_stopped))?;
+        Ok(RunningSaver { stop, thread })
+    }
+
+    fn save_until_stopped(mut self, stop: &Receiver<()>) -> Result<(), Problem> {
+        let mut last_line = String::new();
+
+        loop {
+            let saved = self.open().map(|copier| self.keep_saving(copier, stop));
+
+            match saved {
+                Ok(Some(answer)) => return answer,
+                Ok(None) => last_line.clear(),
+                Err(reason) => {
+                    let line = format!("the layout is not open for changes: {reason}");
+                    log_if_new(line, &mut last_line);
+                }
+            }
+
+            if ends_within(stop, self.times.between_tries) {
+                return Ok(());
+            }
+        }
+    }
+
+    // Returns `None` if this program loses the layout before it quits.
+    fn keep_saving(
+        &self,
+        copier: RunningCopier,
+        stop: &Receiver<()>,
+    ) -> Option<Result<(), Problem>> {
+        tracing::info!("the layout is open for changes");
+
+        let Some(reason) = self.refresh_until(stop) else {
+            return Some(self.quit(copier));
+        };
+
+        tracing::warn!("the layout is no longer open for changes: {reason}");
+        log_problem(self.finish_copier(copier));
+        None
+    }
+
+    fn open(&mut self) -> Result<RunningCopier, Problem> {
+        let last_mark = self.in_use_mark.read()?;
+
+        if let Some(other) = self.in_use_mark.other_install()? {
+            return Err(InUseMarkError::Taken(other).into());
+        }
+
+        // `open_layout` can change the database, so this program must still own
+        // the data folder.
+        self.running_mark.check()?;
+        let newest_copy = newest_copy_number(&self.access)?;
+        let layout = self.open_database()?;
+        self.in_use_mark.take_if_unchanged(last_mark.as_ref())?;
+
+        let started = self.start_copier(layout, newest_copy);
+
+        if started.is_err() {
+            log_problem(self.in_use_mark.remove().map_err(Problem::from));
+        }
+
+        started
+    }
+
+    fn open_database(&mut self) -> Result<OpenLayout, Problem> {
+        let now = UtcDateTime::now();
+        let id = new_id(&mut self.ids, now)?;
+        let all_backups = self.data_folder.join("backups");
+        let backup_folder = all_backups.join(backup_name(now, id)?);
+        make_folders(&[all_backups])?;
+
+        let reason = match open_layout(&self.data_folder, &self.access, &backup_folder)? {
+            LayoutState::Open(layout) => {
+                log_restored(layout.restored);
+
+                if layout.is_compared {
+                    return Ok(*layout);
+                }
+
+                "its folder may hold another layout, or its drive may not be connected"
+            }
+            LayoutState::NotSetUp => NOT_SET_UP,
+            LayoutState::Unanswered => {
+                "its folder may hold another layout, or an older version of this layout"
+            }
+            LayoutState::NoGoodCopy => {
+                "its database is damaged or missing, and its folder has no good copy"
+            }
+            LayoutState::FolderMissing => {
+                "its database is damaged or missing, and its folder is missing too. Connect its drive, or start the file server"
+            }
+            LayoutState::NewerProgram => "a newer Dispatch-R saved it. Install the newer version",
+        };
+
+        Err(reason.into())
+    }
+
+    fn copier(&self, layout: OpenLayout) -> io::Result<DatabaseCopier> {
+        Ok(DatabaseCopier {
+            temporary_file: beside(&layout.known.database_file(), ".copy"),
+            database: Arc::new(Mutex::new(layout.database)),
+            access: self.access.clone(),
+            known: layout.known,
+            ids: new_id_maker()?,
+            pauses: self.times.copier,
+        })
+    }
+
+    fn start_copier(&self, layout: OpenLayout, newest_copy: u32) -> Result<RunningCopier, Problem> {
+        // Another install can write a copy after `open_layout` looked at the
+        // folder. A copy from this install would then hide the changes of the
+        // other install.
+        if newest_copy_number(&self.access)? != newest_copy {
+            return Err("another install wrote a new copy while the layout was opened".into());
+        }
+
+        let running_mark = Arc::clone(&self.running_mark);
+        let in_use_mark = self.in_use_mark.clone();
+        // TODO: write nothing in the folder, not even the in-use mark, if the
+        // layout is handed over or checked out, or before Dispatch-R has a full
+        // copy of the folder. A person needs that copy to undo everything.
+        Ok(self.copier(layout)?.start(move || {
+            running_mark.check()?;
+            Ok(in_use_mark.check()?)
+        })?)
+    }
+
+    // Returns the reason if this program loses the layout. Returns `None` once
+    // the channel `stop` is closed.
+    fn refresh_until(&self, stop: &Receiver<()>) -> Option<Problem> {
+        let mut last_line = String::new();
+
+        while !ends_within(stop, self.times.between_refreshes) {
+            let mut line = String::new();
+
+            match self.running_mark.check() {
+                Ok(()) => {}
+                Err(RunningMarkError::File(error)) => line = error.to_string(),
+                Err(lost) => return Some(lost.into()),
+            }
+
+            match self.in_use_mark.refresh() {
+                Ok(()) => {}
+                Err(InUseMarkError::File(error)) => line = error.to_string(),
+                Err(lost) => return Some(lost.into()),
+            }
+
+            log_if_new(line, &mut last_line);
+        }
+
+        None
+    }
+
+    // The last copy can take longer than 25 seconds on a slow drive. If the
+    // mark did not change during that time, another install would take the
+    // layout.
+    fn finish_copier(&self, copier: RunningCopier) -> Result<(), Problem> {
+        let (finished, is_finished) = channel();
+
+        thread::scope(|scope| {
+            let thread = thread::Builder::new().name("last refresh".to_owned());
+            let thread = thread.spawn_scoped(scope, move || self.refresh_until(&is_finished))?;
+            let answer = copier.finish();
+            drop::<Sender<()>>(finished);
+            let lost = thread
+                .join()
+                .unwrap_or_else(|_| Some("the last refresh stopped".into()));
+            log_problem(lost.map_or(Ok(()), Err));
+            answer
+        })
+    }
+
+    fn quit(&self, copier: RunningCopier) -> Result<(), Problem> {
+        let answer = self.finish_copier(copier);
+        log_problem(self.in_use_mark.remove().map_err(Problem::from));
+        answer
+    }
+}
+
+// If the drive is out of reach for an hour, the log gets only one line. An
+// empty line means that nothing is wrong, and is not logged.
+fn log_if_new(line: String, last: &mut String) {
+    if line == *last {
+        return;
+    }
+
+    if line.contains(NOT_SET_UP) {
+        tracing::info!("{line}");
+    } else if !line.is_empty() {
+        tracing::warn!("{line}");
+    }
+
+    *last = line;
+}
+
+fn log_problem(answer: Result<(), Problem>) {
+    if let Err(problem) = answer {
+        tracing::warn!("{problem}");
+    }
+}
+
+fn log_restored(restored: Option<RestoredCopy>) {
+    if let Some(saved_at) = restored.and_then(|copy| copy.saved_at) {
+        tracing::warn!(
+            "Dispatch-R restored the layout from a copy. The changes after {saved_at} are lost"
+        );
+    }
+}
+
+fn new_id_maker() -> io::Result<PermanentIdMaker> {
+    let mut random = [0; 2];
+    getrandom::fill(&mut random)?;
+    Ok(PermanentIdMaker::new(u16::from_le_bytes(random)))
+}
+
+// Returns true if the channel closes before the pause ends.
+fn ends_within(stop: &Receiver<()>, pause: Duration) -> bool {
+    stop.recv_timeout(pause) == Err(RecvTimeoutError::Disconnected)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use dispatchrr_core::RequestStamp;
+    use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedRequest};
+    use serde_json::json;
+    use tempfile::{TempDir, tempdir};
+    use time::macros::utc_datetime;
+
+    use super::{
+        LayoutSaver, NOT_SET_UP, RunningSaver, Times, log_if_new, log_problem, log_restored,
+    };
+    use crate::database_copier::{Pauses, Problem};
+    use crate::database_restore::RestoredCopy;
+    use crate::in_use_mark::{InUseMark, Install};
+    use crate::known_layouts::KnownLayout;
+    use crate::layout_access::LayoutAccess;
+    use crate::mark_file::wait;
+    use crate::running_mark::RunningMark;
+
+    type TestResult = Result<(), Problem>;
+
+    const LAYOUT: &str = "3lzy4tq2wsk2b";
+    const OTHER_LAYOUT: &str = "3lzy4tq2wsk2z";
+    const REQUEST: &str = "3mbq2x5kz7c2a";
+    const LONGEST_WAIT: Duration = Duration::from_secs(30);
+    const TIMES: Times = Times {
+        between_tries: Duration::from_millis(100),
+        between_refreshes: Duration::from_millis(100),
+        copier: Pauses {
+            after_change: Duration::from_millis(100),
+            after_failure: Duration::from_millis(100),
+            between_contacts: LONGEST_WAIT,
+        },
+    };
+    const SEVERAL_TRIES: Duration = Duration::from_secs(3);
+    const COPY: &str = "Club.jmri/dispatch-r/layout-1.sqlite3";
+    const NEXT_COPY: &str = "Club.jmri/dispatch-r/layout-2.sqlite3";
+    const MARK: &str = "Club.jmri/dispatch-r/in-use.json";
+
+    // `Club.jmri` is the layout's folder, and `data` is Dispatch-R's data
+    // folder. The file `roster.xml` belongs to the home program.
+    struct Computer {
+        folder: TempDir,
+        mark: Arc<RunningMark>,
+    }
+
+    impl Computer {
+        fn new() -> Result<Self, Problem> {
+            let folder = tempdir()?;
+            fs::create_dir(folder.path().join("data"))?;
+            fs::create_dir(folder.path().join("Club.jmri"))?;
+            fs::write(folder.path().join("Club.jmri/roster.xml"), "<roster/>")?;
+            let mark = Arc::new(RunningMark::claim(&folder.path().join("data"))?);
+            Ok(Self { folder, mark })
+        }
+
+        // The database has one change, and the folder has no copy yet.
+        fn with_layout() -> Result<Self, Problem> {
+            let computer = Self::new()?;
+            let file = computer.known()?.database_file();
+            make_database(&file, LAYOUT)?.close()?;
+            Ok(computer)
+        }
+
+        // The folder has copy 1, and the note has the mark of that copy.
+        fn with_copy() -> Result<Self, Problem> {
+            let computer = Self::with_layout()?;
+            computer.write_copy(LAYOUT)?;
+            let mut known = computer.known()?;
+            known.set_mark_of_last_copy(SaveMark([1; 16]))?;
+            known.set_last_contact(utc_datetime!(2026-12-24 18:00))?;
+            Ok(computer)
+        }
+
+        fn write_copy(&self, layout_id: &str) -> TestResult {
+            let file = self.path("other.sqlite3");
+            let mut database = make_database(&file, layout_id)?;
+            fs::create_dir_all(self.path("Club.jmri/dispatch-r"))?;
+            database.copy_into(&self.path(COPY), 0)?;
+            Ok(())
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            self.folder.path().join(name)
+        }
+
+        fn known(&self) -> Result<KnownLayout, Problem> {
+            let location = self.path("Club.jmri");
+            Ok(KnownLayout::open_at(
+                &self.path("data"),
+                LAYOUT.parse()?,
+                &location,
+            )?)
+        }
+
+        fn access(&self) -> LayoutAccess {
+            LayoutAccess::new(self.path("Club.jmri"), vec![])
+        }
+
+        fn saver(&self) -> Result<LayoutSaver, Problem> {
+            let mark = Arc::clone(&self.mark);
+            let mut saver = LayoutSaver::new(self.path("data"), self.access(), mark)?;
+            saver.times = TIMES;
+            saver.in_use_mark = saver.in_use_mark.with_short_pauses();
+            Ok(saver)
+        }
+
+        fn start(&self) -> Result<RunningSaver, Problem> {
+            Ok(self.saver()?.start()?)
+        }
+
+        // Another program took the data folder while this computer was asleep.
+        fn lose_data_folder(&self) -> TestResult {
+            let file = self.path("data/running.json");
+            let mark = fs::read_to_string(&file)?;
+            let owner = mark.get(10..26).ok_or("the mark is too short")?;
+            fs::write(&file, mark.replace(owner, "1111111111111111"))?;
+            Ok(())
+        }
+
+        // SQLite locks the database until the saver closes it.
+        fn wait_until_closed(&self) -> TestResult {
+            let file = self.known()?.database_file();
+            let id = LAYOUT.parse()?;
+            wait_until("the database is closed", || {
+                LayoutDatabase::open(&file, id).is_ok()
+            })
+        }
+
+        fn wait_for(&self, name: &str) -> TestResult {
+            wait_until(name, || self.path(name).exists())
+        }
+
+        fn other_install(&self) -> InUseMark {
+            let install = Install::new("Laptop".to_owned()).unwrap();
+            InUseMark::new(self.access(), install).with_short_pauses()
+        }
+
+        // Tries to open the layout once, and returns the reason that it stays
+        // closed. Fails if a file in the layout's folder changes.
+        fn refusal(&self) -> Result<String, Problem> {
+            let before = contents(&self.path("Club.jmri"))?;
+
+            let reason = match self.saver()?.open() {
+                Err(reason) => reason.to_string(),
+                Ok(_) => return Err("the layout is open".into()),
+            };
+
+            assert_eq!(contents(&self.path("Club.jmri"))?, before);
+            Ok(reason)
+        }
+    }
+
+    fn wait_until(name: &str, is_done: impl Fn() -> bool) -> TestResult {
+        let start = Instant::now();
+
+        while !is_done() {
+            if start.elapsed() > LONGEST_WAIT {
+                return Err(format!("waited too long: {name}").into());
+            }
+
+            wait(Duration::from_millis(20));
+        }
+
+        Ok(())
+    }
+
+    fn make_database(file: &Path, layout_id: &str) -> Result<LayoutDatabase, Problem> {
+        let mut database = LayoutDatabase::create(file, layout_id.parse()?)?;
+        database.save(&SavedRequest {
+            stamp: RequestStamp::of(&json!({ "id": REQUEST }))?,
+            sender: RequestSender::Person(REQUEST.parse()?),
+            saved_at: utc_datetime!(2026-12-24 18:00),
+            save_mark: SaveMark([1; 16]),
+            changes: vec![],
+            facts: BTreeMap::new(),
+        })?;
+        Ok(database)
+    }
+
+    // Lists every file in the folder with its contents. The list also names
+    // every folder. If a new folder is empty, the lists still differ.
+    fn contents(folder: &Path) -> Result<BTreeMap<PathBuf, Vec<u8>>, Problem> {
+        let mut found = BTreeMap::from([(folder.to_owned(), vec![])]);
+
+        for entry in fs::read_dir(folder)? {
+            let path = entry?.path();
+
+            if path.is_dir() {
+                found.extend(contents(&path)?);
+            } else {
+                let bytes = fs::read(&path)?;
+                found.insert(path, bytes);
+            }
+        }
+
+        Ok(found)
+    }
+
+    #[test]
+    fn a_layout_that_is_set_up_gets_a_copy_and_a_mark() -> TestResult {
+        let computer = Computer::with_layout()?;
+        let saver = computer.start()?;
+        computer.wait_for(MARK)?;
+        saver.finish()?;
+        assert!(computer.path(COPY).exists() && !computer.path(MARK).exists());
+        assert_eq!(
+            computer.known()?.mark_of_last_copy(),
+            Some(SaveMark([1; 16]))
+        );
+        assert_eq!(
+            fs::read(computer.path("Club.jmri/roster.xml"))?,
+            b"<roster/>"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_that_nobody_set_up_stays_the_same() -> TestResult {
+        let computer = Computer::new()?;
+        let before = contents(&computer.path("Club.jmri"))?;
+        assert!(computer.refusal()?.contains("nobody has set up"));
+
+        let saver = computer.start()?;
+        wait(SEVERAL_TRIES);
+        saver.finish()?;
+        assert_eq!(contents(&computer.path("Club.jmri"))?, before);
+        Ok(())
+    }
+
+    #[test]
+    fn a_program_that_lost_the_data_folder_opens_nothing() -> TestResult {
+        let computer = Computer::with_copy()?;
+        computer.lose_data_folder()?;
+        let database = fs::read(computer.known()?.database_file())?;
+        assert!(computer.refusal()?.contains("another running Dispatch-R"));
+        assert_eq!(fs::read(computer.known()?.database_file())?, database);
+        Ok(())
+    }
+
+    #[test]
+    fn a_layout_that_another_install_uses_stays_closed() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let other = computer.other_install();
+        other.take()?;
+        let mut saver = computer.saver()?;
+        let opening = std::thread::spawn(move || saver.open().map(drop));
+
+        while !opening.is_finished() {
+            other.refresh()?;
+            wait(Duration::from_millis(100));
+        }
+
+        let reason = opening.join().unwrap().unwrap_err();
+        assert_eq!(reason.to_string(), "Laptop uses this layout now");
+        other.check()?;
+        assert!(!computer.path(NEXT_COPY).exists());
+        Ok(())
+    }
+
+    // The other install writes copy 2 after this install compared copy 1. The
+    // test waits for the in-use mark, because the comparison is done by then.
+    #[test]
+    fn a_copy_that_appears_while_the_layout_opens_is_not_hidden() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let mut saver = computer.saver()?;
+        let opening = std::thread::spawn(move || saver.open().map(drop));
+        computer.wait_for(MARK)?;
+        fs::copy(computer.path(COPY), computer.path(NEXT_COPY))?;
+        let reason = opening.join().unwrap().unwrap_err();
+        assert!(reason.to_string().contains("wrote a new copy"), "{reason}");
+        assert!(!computer.path(MARK).exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_running_program_gives_the_layout_to_another_install() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let mut saver = computer.saver()?;
+        saver.times.between_tries = LONGEST_WAIT;
+        let saver = saver.start()?;
+        computer.wait_for(NEXT_COPY)?;
+        let other = computer.other_install();
+        other.take()?;
+        let before = contents(&computer.path("Club.jmri"))?;
+        computer.wait_until_closed()?;
+        saver.finish()?;
+        assert_eq!(contents(&computer.path("Club.jmri"))?, before);
+        other.check()?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_running_program_that_lost_the_data_folder_closes_the_layout() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let saver = computer.start()?;
+        computer.wait_for(NEXT_COPY)?;
+        computer.lose_data_folder()?;
+        computer.wait_until_closed()?;
+        saver.finish()
+    }
+
+    // The database has a change that is not in the last copy. The next copy
+    // fails, because a folder already has its name.
+    #[test]
+    fn a_last_copy_that_fails_is_reported() -> TestResult {
+        let computer = Computer::with_layout()?;
+        let mut saver = computer.saver()?;
+        saver.times.copier.after_change = LONGEST_WAIT;
+        let saver = saver.start()?;
+        computer.wait_for(MARK)?;
+        fs::create_dir_all(computer.path("Club.jmri/dispatch-r/layout-1.sqlite3.new"))?;
+        assert!(saver.finish().is_err());
+        assert!(!computer.path(MARK).exists());
+        Ok(())
+    }
+
+    // The check before the last copy takes one second. A slow drive can cause
+    // the same delay.
+    #[test]
+    fn the_mark_changes_during_the_last_copy() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let mut saver = computer.saver()?;
+        saver.in_use_mark.take()?;
+        let before = fs::read(computer.path(MARK))?;
+        let layout = saver.open_database()?;
+        let copier = saver.copier(layout)?;
+        let copier = copier.start(|| {
+            wait(Duration::from_secs(1));
+            Ok(())
+        })?;
+        saver.finish_copier(copier)?;
+        assert_ne!(fs::read(computer.path(MARK))?, before);
+        Ok(())
+    }
+
+    // Another install takes the layout while the last copy waits for the drive.
+    #[test]
+    fn a_layout_that_is_lost_during_the_last_copy_is_logged() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let mut saver = computer.saver()?;
+        saver.in_use_mark.take()?;
+        let layout = saver.open_database()?;
+        let copier = saver.copier(layout)?;
+        let copier = copier.start(|| {
+            wait(Duration::from_secs(1));
+            Ok(())
+        })?;
+        let mark = r#"{"install":{"id":"1","name":"Laptop"},"refresh":"1"}"#;
+        fs::write(computer.path(MARK), mark)?;
+
+        let lines = logged(|| log_problem(saver.finish_copier(copier)))?;
+        assert!(lines.concat().contains("Laptop"), "{lines:?}");
+        Ok(())
+    }
+
+    // Returns the lines that `work` writes to the log.
+    fn logged(work: impl FnOnce()) -> Result<Vec<String>, Problem> {
+        let folder = tempdir()?;
+        let file = folder.path().join("log.txt");
+        let log = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(Arc::new(fs::File::create(&file)?))
+            .finish();
+        tracing::subscriber::with_default(log, work);
+        Ok(fs::read_to_string(&file)?
+            .lines()
+            .map(str::to_owned)
+            .collect())
+    }
+
+    #[test]
+    fn a_line_is_logged_only_if_it_is_new() -> TestResult {
+        let lines = logged(|| {
+            let mut last = String::new();
+
+            for line in ["no drive", "no drive", NOT_SET_UP, NOT_SET_UP, "no drive"] {
+                log_if_new(line.to_owned(), &mut last);
+            }
+
+            log_if_new(String::new(), &mut last);
+            log_if_new("no drive".to_owned(), &mut last);
+        })?;
+        let levels: Vec<_> = lines
+            .iter()
+            .filter_map(|line| line.split_whitespace().nth(1))
+            .collect();
+        assert_eq!(levels, ["WARN", "INFO", "WARN", "WARN"]);
+        Ok(())
+    }
+
+    #[test]
+    fn the_log_shows_a_failed_copy_and_a_restored_database() -> TestResult {
+        let lines = logged(|| {
+            log_problem(Ok(()));
+            log_problem(Err("the disk is full".into()));
+            log_restored(None);
+            log_restored(Some(RestoredCopy {
+                saved_at: Some(utc_datetime!(2026-12-24 18:00)),
+                is_from_backups: false,
+            }));
+        })?;
+        let [failed, restored] = lines.as_slice() else {
+            return Err(format!("{lines:?}").into());
+        };
+        assert!(failed.contains("the disk is full"));
+        assert!(restored.contains("The changes after 2026-12-24 18:00"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_that_needs_an_answer_stays_the_same() -> TestResult {
+        let computer = Computer::with_layout()?;
+        computer.write_copy(OTHER_LAYOUT)?;
+        let reason = computer.refusal()?;
+        assert!(reason.contains("an older version"), "{reason}");
+
+        let computer = Computer::with_copy()?;
+        fs::remove_dir_all(computer.path("data").join("layouts"))?;
+        let reason = computer.refusal()?;
+        assert!(reason.contains("an older version"), "{reason}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_damaged_database_is_replaced_only_by_a_good_copy() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let file = computer.known()?.database_file();
+        fs::write(&file, "not a database")?;
+        let saver = computer.start()?;
+        computer.wait_for(NEXT_COPY)?;
+        saver.finish()?;
+        let backups = contents(&computer.path("data").join("backups"))?;
+        assert!(backups.values().any(|bytes| bytes == b"not a database"));
+
+        fs::write(&file, "not a database")?;
+        fs::remove_dir_all(computer.path("Club.jmri/dispatch-r"))?;
+        let reason = computer.refusal()?;
+        assert!(reason.contains("its folder is missing too"), "{reason}");
+
+        fs::create_dir(computer.path("Club.jmri/dispatch-r"))?;
+        fs::write(computer.path(COPY), "not a database")?;
+        let reason = computer.refusal()?;
+        assert!(reason.contains("no good copy"), "{reason}");
+        Ok(())
+    }
+
+    // Dispatch-R keeps the version of its tables at byte 60. See
+    // https://sqlite.org/fileformat2.html#user_version_number.
+    #[test]
+    fn a_copy_from_a_newer_program_stays_the_same() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let mut copy = fs::read(computer.path(COPY))?;
+        copy[60..64].copy_from_slice(&1000_u32.to_be_bytes());
+        fs::write(computer.path(COPY), copy)?;
+        assert!(computer.refusal()?.contains("newer Dispatch-R"));
+        Ok(())
+    }
+
+    // The file server is down when Dispatch-R starts. The path of the share
+    // then leads to an empty folder. Later the server comes back.
+    #[test]
+    fn a_share_that_connects_later_gets_its_copy() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let club = computer.path("Club.jmri");
+        fs::rename(&club, computer.path("server"))?;
+        fs::create_dir(&club)?;
+        let reason = computer.refusal()?;
+        assert!(reason.contains("may not be connected"), "{reason}");
+
+        let saver = computer.start()?;
+        wait(SEVERAL_TRIES);
+        assert_eq!(fs::read_dir(&club)?.count(), 0);
+        fs::remove_dir(&club)?;
+        fs::rename(computer.path("server"), &club)?;
+        computer.wait_for(NEXT_COPY)?;
+        saver.finish()
+    }
+
+    // While Dispatch-R runs, the folder goes away and another folder takes its
+    // place. Later the layout's folder comes back.
+    #[test]
+    fn another_folder_at_the_same_path_receives_no_writes() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let club = computer.path("Club.jmri");
+        let saver = computer.start()?;
+        computer.wait_for(NEXT_COPY)?;
+        fs::rename(&club, computer.path("moved"))?;
+        fs::create_dir(&club)?;
+        fs::write(club.join("roster.xml"), "<other-roster/>")?;
+        let before = contents(&club)?;
+        wait(SEVERAL_TRIES);
+        assert_eq!(contents(&club)?, before);
+
+        fs::remove_dir_all(&club)?;
+        fs::rename(computer.path("moved"), &club)?;
+        computer.wait_for("Club.jmri/dispatch-r/layout-3.sqlite3")?;
+        saver.finish()?;
+        assert!(!computer.path(MARK).exists());
+        Ok(())
+    }
+
+    // The file server lost its power and came back without copy 2.
+    #[test]
+    fn a_share_that_lost_the_last_copy_gets_a_new_one() -> TestResult {
+        let computer = Computer::with_copy()?;
+        let saver = computer.start()?;
+        computer.wait_for(NEXT_COPY)?;
+        fs::remove_file(computer.path(NEXT_COPY))?;
+        fs::remove_file(computer.path(MARK))?;
+        computer.wait_for("Club.jmri/dispatch-r/layout-3.sqlite3")?;
+        saver.finish()
+    }
+}

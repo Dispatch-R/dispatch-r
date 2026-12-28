@@ -2,9 +2,6 @@
 //! folder. If a person has to answer a question first, the result is a
 //! [`LayoutState`] other than `Open`. See sections 7 and 8 of
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
-//!
-//! TODO: call [`open_layout`] when the server starts. Until then, the server
-//! cannot save a change to a layout.
 
 use std::collections::BTreeMap;
 use std::io;
