@@ -50,6 +50,20 @@ pub fn move_car(id: &str, place: &str, mark: u8) -> Result<SavedRequest, Box<dyn
     })
 }
 
+/// The request that `join` saves if both databases have changes. Each join in a
+/// test needs its own number.
+pub fn after_join(number: u8) -> Result<SavedRequest, Box<dyn Error>> {
+    let id = format!("3mbq2x5kz7d2{}", char::from(b'a' + number));
+    Ok(SavedRequest {
+        stamp: stamp(&id, "")?,
+        sender: RequestSender::Join,
+        saved_at: utc_datetime!(2026-12-24 19:00),
+        save_mark: SaveMark([100 + number; 16]),
+        changes: vec![],
+        facts: BTreeMap::new(),
+    })
+}
+
 pub fn place_of_car(database: &LayoutDatabase) -> Result<Option<Value>, Box<dyn Error>> {
     Ok(database.facts(CAR.parse()?)?.remove("place"))
 }

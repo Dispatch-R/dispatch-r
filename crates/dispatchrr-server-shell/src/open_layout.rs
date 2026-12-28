@@ -8,11 +8,15 @@
 //! [`KnownLayout::set_last_contact`]. Without that time, Dispatch-R asks a
 //! person about each older copy that a file server brings back.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use dispatchrr_core::PermanentId;
-use dispatchrr_layout_data::{CopyState, LayoutDatabase, OpenError};
+use dispatchrr_core::{PermanentId, PermanentIdMaker, RequestStamp};
+use dispatchrr_layout_data::{
+    CopyState, LayoutDatabase, OpenError, RequestSender, SaveMark, SavedRequest,
+};
+use serde_json::json;
 use time::UtcDateTime;
 
 use crate::database_copier::Problem;
@@ -257,7 +261,7 @@ fn compare_and_join(
             make_folders(&[backup_folder.to_owned()])?;
             database.copy_into(&backup_folder.join("before-join.sqlite3"), 0)?;
             write_new_file(&backup_folder.join("copy-before-join.sqlite3"), contents)?;
-            database.join(copy)?;
+            database.join(copy, &request_after_join()?)?;
             Ok(None)
         }
         Ok(CopyState::MarkMissing) | Err(OpenError::OtherLayout(_)) => {
@@ -270,6 +274,23 @@ fn compare_and_join(
         Err(OpenError::NewerProgram) => Ok(Some(LayoutState::NewerProgram)),
         Err(error) => Err(error.into()),
     }
+}
+
+fn request_after_join() -> Result<SavedRequest, Problem> {
+    let now = UtcDateTime::now();
+    let micros = (now - UtcDateTime::UNIX_EPOCH).whole_microseconds();
+    let [first, second, ..] = getrandom::u64()?.to_le_bytes();
+    let id = PermanentIdMaker::new(u16::from_le_bytes([first, second])).make(micros.try_into()?)?;
+    let mut mark = [0; 16];
+    getrandom::fill(&mut mark)?;
+    Ok(SavedRequest {
+        stamp: RequestStamp::of(&json!({ "id": id }))?,
+        sender: RequestSender::Join,
+        saved_at: now,
+        save_mark: SaveMark(mark),
+        changes: vec![],
+        facts: BTreeMap::new(),
+    })
 }
 
 // A new database has no save mark until somebody makes the first change.

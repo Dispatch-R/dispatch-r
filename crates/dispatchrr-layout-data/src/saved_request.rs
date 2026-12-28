@@ -51,6 +51,9 @@ pub struct SavedRequest {
 pub enum RequestSender {
     /// The ID of a person who has a record in the layout.
     Person(PermanentId),
+    /// Dispatch-R saved this request after it joined the changes of two
+    /// installs. The request has no changes of its own.
+    Join,
 }
 
 /// One of the changes in a request. See section 2 of

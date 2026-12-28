@@ -11,7 +11,7 @@ use tempfile::{TempDir, tempdir};
 use time::Duration;
 use time::macros::utc_datetime;
 
-use crate::made_up_request::{FIRST, LAYOUT, SECOND, TestResult, database, move_car};
+use crate::made_up_request::{FIRST, LAYOUT, SECOND, TestResult, after_join, database, move_car};
 
 const THIRD: &str = "3mbq2x5kz7c2c";
 const FOURTH: &str = "3mbq2x5kz7c2d";
@@ -140,7 +140,7 @@ fn the_same_copy_can_be_compared_and_then_joined() -> TestResult {
     let mut install = Install::new()?;
     let copy = install.copy_with_another_save(SECOND, 2)?;
     assert_eq!(install.compare(&copy, 1)?, CopyState::OnlyCopyChanged);
-    install.database.join(&copy)?;
+    install.database.join(&copy, &after_join(1)?)?;
     assert_eq!(install.compare(&copy, 1)?, CopyState::NothingNew);
     Ok(())
 }

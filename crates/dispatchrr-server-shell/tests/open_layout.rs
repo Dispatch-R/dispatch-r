@@ -271,6 +271,36 @@ fn changes_from_another_install_are_joined_after_a_backup() -> TestResult {
     Ok(())
 }
 
+// Dispatch-R joined copy 2 and then wrote copy 3. Three hours later, a person
+// put back the folder that held copy 2.
+#[test]
+fn a_folder_from_before_a_join_needs_an_answer() -> TestResult {
+    let computer = Computer::with_layout()?;
+    computer.save_here(SECOND, 2, 5)?;
+    computer.save_on_other_install(THIRD, 3)?;
+    let mut layout = computer.opened()?;
+    let mark = layout.database.save_mark()?.ok_or("no save mark")?;
+    layout.known.set_mark_of_last_copy(mark)?;
+    layout
+        .known
+        .set_last_contact(utc_datetime!(2026-12-24 21:00))?;
+    drop(layout);
+    let state = computer.open()?;
+    assert!(matches!(state, LayoutState::Unanswered), "{state:?}");
+    Ok(())
+}
+
+// If each join saved a request, two installs would join each other's request at
+// every start.
+#[test]
+fn changes_from_only_one_install_need_no_save_after_the_join() -> TestResult {
+    let computer = Computer::with_layout()?;
+    computer.save_on_other_install(SECOND, 2)?;
+    let layout = computer.opened()?;
+    assert_eq!(layout.database.save_mark()?, Some(SaveMark([2; 16])));
+    Ok(())
+}
+
 // Dispatch-R wrote its last copy an hour after copy 1. Then a person put the
 // folder with copy 1 back.
 #[test]
