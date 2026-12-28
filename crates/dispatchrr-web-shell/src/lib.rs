@@ -11,6 +11,7 @@ mod home;
 mod icons;
 pub mod looks;
 mod popup;
+pub mod requests;
 pub mod settings;
 pub mod views;
 pub mod words;

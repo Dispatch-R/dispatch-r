@@ -19,7 +19,7 @@ use dispatchrr_core::TextFile;
 pub use equipment_list::EquipmentList;
 pub use find::Find;
 pub use find_page::FindPage;
-pub use layout_items::{LayoutItems, RequestTimes};
+pub use layout_items::LayoutItems;
 pub use shop::SHOP;
 
 /// Sets where each part of the screens goes on the page. Each look adds its own
