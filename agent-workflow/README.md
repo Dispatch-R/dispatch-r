@@ -15,6 +15,7 @@ that you need is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 | Your question | Page |
 |---|---|
 | How do we learn from each pull request? | [Retros](retros.md) |
+| How does an agent tell other agents what it learned? | [Notes for other agents](retros.md#leave-a-note-for-other-agents) |
 | Which experiments helped? | [Trials](trials.md) |
 | Which model and which effort level fit a task? | [Choose a model](choose-a-model.md) |
 | Which ideas come from other projects? | [Borrowed ideas](borrowed-ideas.md) |
