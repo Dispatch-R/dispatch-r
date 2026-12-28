@@ -3,11 +3,12 @@
 
 use dioxus::prelude::*;
 use dispatchrr_core::FluentArgs;
+use dispatchrr_inventory::LayoutPart;
 use dispatchrr_web_shell::browser::show_from_top;
 use dispatchrr_web_shell::words::{message, message_with};
 
 use crate::Find;
-use crate::layout_items::{DamagedFile, FileContents, LayoutItems, Notice};
+use crate::layout_items::{DamagedFile, LayoutItems, Notice};
 
 /// Draws the Find screen with the list from the server. While the page is open,
 /// it asks the server for a newer list again and again. The caller has to share
@@ -113,11 +114,13 @@ fn describe_file(file: &DamagedFile) -> Result<String> {
     let mut args = FluentArgs::new();
     args.set("file", file.name.as_str());
 
-    let text = match (file.contents, file.shows_older_records) {
-        (_, false) => message_with("inventory-cannot-read-file", &args),
-        (FileContents::Places, true) => message_with("inventory-old-places", &args),
-        (FileContents::Cars, true) => message_with("inventory-old-cars", &args),
-        (FileContents::Locomotives, true) => message_with("inventory-old-locomotives", &args),
+    let text = match (file.part, file.shows_older_records) {
+        (LayoutPart::Folder, _) | (_, false) => message_with("inventory-cannot-read-file", &args),
+        (LayoutPart::Places, true) => message_with("inventory-old-places", &args),
+        (LayoutPart::Cars, true) => message_with("inventory-old-cars", &args),
+        (LayoutPart::Locomotives | LayoutPart::DccRecords, true) => {
+            message_with("inventory-old-locomotives", &args)
+        }
     };
 
     Ok(text?)

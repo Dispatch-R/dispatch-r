@@ -11,7 +11,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use dispatchrr_equipment::{EquipmentFolders, LayoutFiles, ReadError, ReadResult};
-use jmri_records::{JmriFolders, PathSettingError, ProfileError, ProfileFolders, RecordFileError};
+use jmri_records::{
+    ComputerFolders, JmriFolders, PathSettingError, ProfileError, ProfileFolders, RecordFileError,
+};
 
 pub(crate) const LOCATIONS_FILE: &str = "OperationsLocationRoster.xml";
 pub(crate) const CARS_FILE: &str = "OperationsCarRoster.xml";
@@ -27,12 +29,8 @@ pub struct JmriStorage {
     /// `profile/<ID>/`. Give an ID here to use that computer's settings along
     /// with the shared ones.
     pub computer: Option<String>,
-    /// JMRI's settings folder.
-    pub settings: Option<PathBuf>,
-    /// The user's home folder.
-    pub home: Option<PathBuf>,
-    /// The folder JMRI is installed in.
-    pub program: Option<PathBuf>,
+    /// The folders on this computer that a path in the settings can start from.
+    pub computer_folders: ComputerFolders,
 }
 
 /// The paths of a layout's files. Any of the files may be missing.
@@ -129,9 +127,7 @@ impl JmriStorage {
         let mut folders = JmriFolders {
             profile: profile.to_owned(),
             user_files: None,
-            settings: self.settings.clone(),
-            home: self.home.clone(),
-            program: self.program.clone(),
+            computer_folders: self.computer_folders.clone(),
         };
 
         let user_files = profile_folders

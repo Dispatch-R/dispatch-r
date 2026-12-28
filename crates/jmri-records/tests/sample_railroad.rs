@@ -3,8 +3,8 @@
 //! `make_railroad.py` in that folder. The expected values come from the script.
 
 use jmri_records::{
-    Car, Location, Locomotive, Place, RollingStock, RosterAddress, RosterEntry, Track, TrackType,
-    TrainStatus, read_cars, read_locations, read_locomotives, read_roster,
+    Car, Location, Locomotive, ModelFacts, Place, RollingStock, RosterAddress, RosterEntry, Track,
+    TrackType, TrainStatus, read_cars, read_locations, read_locomotives, read_roster,
 };
 
 const LOCATIONS: &[u8] =
@@ -148,9 +148,11 @@ fn diesel(common: RollingStock, model: &str, horsepower: &str, weight_tons: &str
         common,
         train: TrainStatus::default(),
         model: model.to_owned(),
-        horsepower: Some(horsepower.to_owned()),
-        weight_tons: Some(weight_tons.to_owned()),
-        b_unit: false,
+        model_facts: ModelFacts {
+            horsepower: Some(horsepower.to_owned()),
+            weight_tons: Some(weight_tons.to_owned()),
+            b_unit: Some(false),
+        },
         consist: String::new(),
         leads_consist: false,
     }
@@ -164,9 +166,7 @@ fn every_locomotive_is_read_as_it_was_entered() {
         common: rolling_stock("C&E", "5", "", 40, "Green", None),
         train: TrainStatus::default(),
         model: String::new(),
-        horsepower: None,
-        weight_tons: None,
-        b_unit: false,
+        model_facts: ModelFacts::default(),
         consist: String::new(),
         leads_consist: false,
     };
@@ -185,16 +185,14 @@ fn every_locomotive_is_read_as_it_was_entered() {
             "120",
         )
     };
-    let booster = Locomotive {
-        b_unit: true,
-        consist: "Pair".to_owned(),
-        ..diesel(
-            rolling_stock("PHW", "10B", "Diesel", 50, "Green", yard),
-            "RS-1B",
-            "1000",
-            "115",
-        )
-    };
+    let mut booster = diesel(
+        rolling_stock("PHW", "10B", "Diesel", 50, "Green", yard),
+        "RS-1B",
+        "1000",
+        "115",
+    );
+    booster.model_facts.b_unit = Some(true);
+    booster.consist = "Pair".to_owned();
 
     let mut same_model = diesel(
         rolling_stock("PHW", "11", "Diesel", 50, "Green", None),

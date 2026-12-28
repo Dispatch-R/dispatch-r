@@ -10,8 +10,8 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use jmri_records::{
-    CarChange, CarDetails, CarEditError, NewCar, NewLocomotive, Place, RollingStock, add_cars,
-    add_locomotives, change_cars, delete_cars, read_cars,
+    CarChange, CarDetails, CarEditError, ModelFacts, NewCar, NewLocomotive, Place, RollingStock,
+    add_cars, add_locomotives, change_cars, delete_cars, read_cars,
 };
 
 /// The sample layout is in HO scale.
@@ -81,8 +81,10 @@ fn new_locomotives() -> [NewLocomotive<'static>; 4] {
             ..known.common.clone()
         },
         model: "SD45",
-        weight_tons: Some(195),
-        ..known.clone()
+        model_facts: ModelFacts {
+            weight_tons: Some(195),
+            ..ModelFacts::default()
+        },
     };
     let new_model = NewLocomotive {
         common: RollingStock {
@@ -101,9 +103,11 @@ fn new_locomotives() -> [NewLocomotive<'static>; 4] {
             ..known.common.clone()
         },
         model: "Test Model",
-        horsepower: Some(4620),
-        weight_tons: Some(238),
-        b_unit: Some(false),
+        model_facts: ModelFacts {
+            horsepower: Some(4620),
+            weight_tons: Some(238),
+            b_unit: Some(false),
+        },
     };
     let no_model = NewLocomotive {
         common: RollingStock {

@@ -58,18 +58,10 @@ struct HeldList {
 pub(crate) struct DamagedFile {
     /// The name of the file, such as `cars.txt`.
     pub(crate) name: String,
-    pub(crate) contents: FileContents,
+    pub(crate) part: LayoutPart,
     /// If this is true, the screen shows older records from the file. If it is
     /// false, the records are missing.
     pub(crate) shows_older_records: bool,
-}
-
-/// A damaged file holds records of one of these types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FileContents {
-    Places,
-    Cars,
-    Locomotives,
 }
 
 // Holds the result of the last request.
@@ -299,16 +291,9 @@ impl OldList {
 // If the server could not read a file twice in a row, it names the file.
 fn damaged_files(unreadable: Vec<UnreadablePart>) -> Vec<DamagedFile> {
     let named = unreadable.into_iter().filter_map(|unreadable| {
-        let contents = match unreadable.part {
-            LayoutPart::Folder => return None,
-            LayoutPart::Places => FileContents::Places,
-            LayoutPart::Cars => FileContents::Cars,
-            LayoutPart::Locomotives | LayoutPart::DccRecords => FileContents::Locomotives,
-        };
-
         Some(DamagedFile {
             name: unreadable.file?,
-            contents,
+            part: unreadable.part,
             shows_older_records: unreadable.has_older_copy,
         })
     });

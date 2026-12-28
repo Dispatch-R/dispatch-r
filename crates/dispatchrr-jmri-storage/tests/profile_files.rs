@@ -10,6 +10,7 @@ use std::sync::Arc;
 use common::{LAYOUT, MemoryFiles};
 use dispatchrr_equipment::{EquipmentFolders, EquipmentStorage, ReadError, RecordType};
 use dispatchrr_jmri_storage::{JmriStorage, JmriStorageError};
+use jmri_records::ComputerFolders;
 
 const SHARED: &str = "profile/profile.properties";
 const COMPUTER: &str = "profile/computer-1/profile.properties";
@@ -20,9 +21,11 @@ const NO_SETTINGS: &str = "# A comment\n";
 fn storage() -> JmriStorage {
     JmriStorage {
         computer: Some("computer-1".to_owned()),
-        settings: Some(in_layout("settings")),
-        home: Some(in_layout("home")),
-        program: Some(in_layout("program")),
+        computer_folders: ComputerFolders {
+            settings: Some(in_layout("settings")),
+            home: Some(in_layout("home")),
+            program: Some(in_layout("program")),
+        },
     }
 }
 

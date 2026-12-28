@@ -4,7 +4,8 @@
 use std::path::PathBuf;
 
 use jmri_records::{
-    JmriFolders, PathSetting, PathSettingError, Prefix, ProfileError, ProfileFolders,
+    ComputerFolders, JmriFolders, PathSetting, PathSettingError, Prefix, ProfileError,
+    ProfileFolders,
 };
 
 fn read(shared: &str, computer: Option<&str>) -> Result<ProfileFolders, ProfileError> {
@@ -29,9 +30,11 @@ fn all_folders() -> JmriFolders {
     JmriFolders {
         profile: PathBuf::from(absolute("Club.jmri")),
         user_files: Some(PathBuf::from(absolute("files"))),
-        settings: Some(PathBuf::from(absolute("settings"))),
-        home: Some(PathBuf::from(absolute("sam"))),
-        program: Some(PathBuf::from(absolute("JMRI"))),
+        computer_folders: ComputerFolders {
+            settings: Some(PathBuf::from(absolute("settings"))),
+            home: Some(PathBuf::from(absolute("sam"))),
+            program: Some(PathBuf::from(absolute("JMRI"))),
+        },
     }
 }
 
@@ -39,9 +42,7 @@ fn only_the_profile_folder() -> JmriFolders {
     JmriFolders {
         profile: PathBuf::from(absolute("Club.jmri")),
         user_files: None,
-        settings: None,
-        home: None,
-        program: None,
+        computer_folders: ComputerFolders::default(),
     }
 }
 
