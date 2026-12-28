@@ -50,6 +50,14 @@ cargo build --workspace
 cargo test --workspace
 ```
 
+If you use [VS Code](https://code.visualstudio.com/), open the root folder of the
+repository. VS Code then offers to install the extensions that we recommend.
+To run the checks, choose "Run Task" in the Terminal menu, and then choose "Run
+the checks". This task runs `scripts/run-checks.sh`. Before the first run,
+install the tools that [checks.md](docs/process/checks.md) names. On Windows, the
+task needs [Git Bash](https://gitforwindows.org/). Close VS Code, open Git Bash in
+the folder of the repository, and run `code .` to start VS Code from there.
+
 ## AI/LLM policy
 
 The project allows LLMs to be used, in a responsible way.
