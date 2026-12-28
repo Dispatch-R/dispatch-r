@@ -12,7 +12,7 @@ unset PRE_COMMIT_TO_REF
 
 root=$(pwd)
 repo=$(mktemp -d)
-trap 'rm -rf "$repo" "$repo-copy"' EXIT
+trap 'rm -rf "$repo" "$repo-copy" "$repo-settings"' EXIT
 failures=0
 
 cd "$repo" || exit 2
@@ -44,10 +44,10 @@ fail() {
     failures=$((failures + 1))
 }
 
-# `expect STATUS TEXT CASE [ARGUMENT]` runs the script. The test fails unless
-# the script exits with STATUS and prints TEXT.
+# `expect STATUS TEXT CASE [ARGUMENT] [ARGUMENT]` runs the script. The test fails
+# unless the script exits with STATUS and prints TEXT.
 expect() {
-    said=$(sh "$root/scripts/run-checks.sh" ${4:+"$4"} 2>&1)
+    said=$(sh "$root/scripts/run-checks.sh" ${4:+"$4"} ${5:+"$5"} 2>&1)
     status=$?
     if [ "$status" -ne "$1" ] || ! printf '%s\n' "$said" | grep -q "$2"; then
         fail "$3. The test expected status $1 and the text \"$2\". The script exited with status $status and printed: $said"
@@ -122,6 +122,61 @@ expect 0 'did not run: check-branch-size' "SKIP names only check-branch-size"
 saved "SKIP names only check-branch-size"
 export SKIP=
 
+# The made-up hook `measure` prints the commit that the size check starts from.
+cp .pre-commit-config.yaml "$repo-settings"
+cat >>.pre-commit-config.yaml <<'END'
+      - id: measure
+        name: measure
+        language: unsupported
+        entry: sh -c 'echo "from ${CHANGE_BASE:-main}"'
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [manual]
+END
+commit() { git -c user.name=test -c user.email=test@example.invalid commit -q "$@"; }
+commit -m "The main branch"
+git update-ref refs/remotes/origin/main HEAD
+mkdir -p crates/caboose/src
+seq 401 | sed 's|^|// Car |' >crates/caboose/src/lib.rs
+git add crates
+commit -m "The first pull request"
+first=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/first HEAD
+expect 0 "^from $first$" "a change with no commit yet" --base first
+commit --allow-empty -m "The second pull request"
+expect 0 "^from $first$" "a branch that builds on another branch" --base first
+expect 0 '^from main$' "a branch that builds on the main branch"
+export CHANGE_BASE=roster
+expect 0 '^from main$' "CHANGE_BASE was set before the script started"
+unset CHANGE_BASE
+expect 2 'left the branch "caboose"' "a branch that origin does not have" --base caboose
+git update-ref "refs/remotes/origin/$(git branch --show-current)" HEAD
+expect 2 'You are on the branch' "the branch that the person works on" --base "$(git branch --show-current)"
+git update-ref refs/remotes/origin/upper "$(git -c user.name=test -c user.email=test@example.invalid commit-tree -p HEAD -m "The third pull request" "HEAD^{tree}")"
+expect 2 'has all your commits and more' "a branch that builds on this one" --base upper
+expect 2 'left the branch ""' "no branch after the option" --base
+
+# The next lines run the real hook check-branch-size.
+cp "$root/scripts/check-change-size.py" scripts
+measure_size() { pre-commit run check-branch-size --config "$root/.pre-commit-config.yaml" --all-files --hook-stage manual; }
+! measure_size >/dev/null || fail "the size check did not count the lines of the first pull request"
+CHANGE_BASE=$first
+export CHANGE_BASE
+said=$(measure_size) || fail "the size check counted the lines of the first pull request. It printed: $said"
+unset CHANGE_BASE
+
+# The next lines run the command of the real hook check-untested-lines with a
+# script that prints its arguments.
+echo 'import sys; print("arguments:", *sys.argv[1:])' >scripts/check-untested-lines.py
+command=$(sed -n 's/^ *entry: \(.*check-untested-lines\.py .*\)$/\1/p' "$root/.pre-commit-config.yaml")
+[ "$(eval "$command")" = "arguments:" ] || fail "without a base, check-untested-lines got an argument"
+[ "$(CHANGE_BASE=$first && export CHANGE_BASE && eval "$command")" = "arguments: $first" ] ||
+    fail "check-untested-lines did not get the base"
+rm -r crates scripts/check-change-size.py scripts/check-untested-lines.py
+mv "$repo-settings" .pre-commit-config.yaml
+git add .
+
 touch broken.txt stalled.txt
 expect 1 '^  engine$' "a slow check and a slow test fail"
 expect 1 '^  compiler$' "a slow check and a slow test fail"
@@ -167,8 +222,7 @@ check_push() {
     [ "$status" -eq "$1" ] || fail "$2. The test expected status $1. The script exited with status $status and printed: $said"
 }
 
-commit() { git -c user.name=test -c user.email=test@example.invalid commit -q -m "$1"; }
-commit "Two cars"
+commit -m "Two cars"
 check_push 1 "a push after a short run"
 PRE_COMMIT_TO_REF=0000 check_push 1 "a commit that does not exist"
 expect 0 'engine.*Passed' "a full run after a short run" --full
@@ -189,7 +243,7 @@ ran_in_full "a command from an older run"
 echo '# Three cars' >>load.sh
 expect 0 'engine.*Passed' "a changed comment that is not staged"
 git add .
-commit "Three cars"
+commit -m "Three cars"
 check_push 0 "a push of files that the script never checked"
 
 # All worktrees of a repository share the saved results.

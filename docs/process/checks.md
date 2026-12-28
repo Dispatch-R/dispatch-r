@@ -91,8 +91,19 @@ The command leaves out these checks of a pull request:
   [Rust](https://www.rust-lang.org/)
 
 The command also measures the size of your branch, starting from the main
-branch. If your branch starts from another pull request, or if the owner
-approved a large change, run the command with `SKIP=check-branch-size` in front.
+branch. If the owner approved a large change, run the command with
+`SKIP=check-branch-size` in front.
+
+If your branch starts from the branch of another pull request, add `--base` and
+the name of that branch to the command. The command then measures only the lines
+that you changed on top of that branch. It also looks for Python lines with no
+test only among those lines. The other branch has to be on `origin`. Fetch the
+branch, and then run the command:
+
+```sh
+git fetch origin BRANCH
+sh scripts/run-checks.sh --base BRANCH
+```
 
 If you change a screen, also run the
 [screen check](../../tools/screen-check/README.md). It needs

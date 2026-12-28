@@ -680,7 +680,7 @@ repos:
         id: check-untested-lines
         alias: program-tests
         name: a test for each changed line of a Python script
-        entry: python scripts/check-untested-lines.py
+        entry: sh -c 'python scripts/check-untested-lines.py ${CHANGE_BASE:+"$CHANGE_BASE"}'
         language: python
         additional_dependencies:
           - *poodle
@@ -730,12 +730,14 @@ repos:
         name: the tests of check-comment-density.py
         entry: python3 scripts/tests/test-check-comment-density.py
 
-      # This hook measures how big the pull request will be. It counts the
-      # commits of this branch and the staged changes.
+      # This hook measures the size of your change. It counts the commits of this
+      # branch and the staged changes. If you give scripts/run-checks.sh the option
+      # --base, the script sets CHANGE_BASE. The value is the commit where your
+      # branch left the other branch.
       - <<: *slow-check
         id: check-branch-size
-        name: the changes of the whole branch are under the size limit
-        entry: sh -c 'base=$(git merge-base origin/main HEAD) && python3 scripts/check-change-size.py --cached "$base"'
+        name: your change is under the size limit
+        entry: sh -c 'base=${CHANGE_BASE:-$(git merge-base origin/main HEAD)} && python3 scripts/check-change-size.py --cached "$base"'
 
       - <<: *slow-check
         id: jscpd
