@@ -59,6 +59,14 @@ pub struct ModelDetails {
     pub common_type: Option<CommonType>,
     /// The color, such as Red.
     pub color: String,
+    /// The length in scale feet or scale meters. The home program chooses the
+    /// unit. 0 means unknown.
+    pub length: u32,
+    /// The weight of the model in ounces, such as `2.5`. The text is always
+    /// empty for a locomotive.
+    pub weight: String,
+    /// The date when the real car or locomotive was built, usually a year.
+    pub built: String,
     /// True if the layout's program marks the location as unknown. The last
     /// recorded place is then in `place`. If an item on the Find screen is in
     /// the shop, the last recorded place is in `shop`.

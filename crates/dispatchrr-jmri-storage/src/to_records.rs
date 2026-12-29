@@ -57,6 +57,7 @@ pub fn car_records(cars: &[Car], locations: Option<&[Location]>) -> Vec<Equipmen
         common: &car.common,
         common_type: car_type(&car.common.type_name),
         model: "",
+        weight: &car.weight,
     });
     equipment(cars, locations)
 }
@@ -72,15 +73,18 @@ pub fn locomotive_records(
         common: &locomotive.common,
         common_type: locomotive_type(&locomotive.common.type_name),
         model: &locomotive.model,
+        weight: "",
     });
     equipment(locomotives, locations)
 }
 
-// Holds a car or a locomotive. The text in `model` is empty for a car.
+// Holds a car or a locomotive. The text in `model` is empty for a car, and the
+// text in `weight` is empty for a locomotive.
 struct JmriEquipment<'a> {
     common: &'a RollingStock,
     common_type: Option<CommonType>,
     model: &'a str,
+    weight: &'a str,
 }
 
 fn equipment<'a>(
@@ -122,6 +126,9 @@ fn equipment_record(
             location_unknown: item.location_unknown,
             out_of_service: item.out_of_service,
             color: item.color.clone(),
+            length: item.length.unwrap_or_default(),
+            weight: equipment.weight.to_owned(),
+            built: item.built.clone(),
         },
     }
 }

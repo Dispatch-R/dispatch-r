@@ -2,14 +2,18 @@
 //! from sections 2 to 4 of record 0012, section 4 of record 0005, and INV-6 to
 //! INV-14 in `docs/requirements/inventory.md`.
 
+#[path = "common/changes.rs"]
+mod changes;
+
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::num::NonZeroU8;
 
+use changes::{add, change};
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
-    CarChange, CarLimits, CarValues, ChangeProblem, CopyForm, LabelCodes, LayoutSettings,
-    PlaceSettings, RecordType,
+    CarChange, CarLimits, CarValues, ChangeProblem, CommonType, CopyForm, LabelCodes,
+    LayoutSettings, PlaceSettings, RecordType,
 };
 use dispatchrr_equipment_server::{ChangesResult, ListedItem, apply_changes};
 use serde_json::{Value, json};
@@ -25,6 +29,7 @@ const NEW: &str = "3m2vhd6pcfs2e";
 const NEWER: &str = "3m2vhd6pcfs2f";
 
 // Stands in for a program that has limits for the values of a car.
+#[derive(Debug)]
 struct MadeUpLimits;
 
 impl CarLimits for MadeUpLimits {
@@ -32,6 +37,10 @@ impl CarLimits for MadeUpLimits {
         let too_long = (full_road_number.len() > 12).then_some("road_number");
         let bad_weight = (car.weight == "heavy").then_some("weight");
         too_long.into_iter().chain(bad_weight).collect()
+    }
+
+    fn common_type(&self, _: &str) -> Option<CommonType> {
+        None
     }
 }
 
@@ -120,14 +129,6 @@ fn send(items: &Items, codes: LabelCodes, changes: Value) -> Result<ChangesResul
         &MadeUpLimits,
         &changes,
     ))
-}
-
-fn add(id: &str, now: &Value) -> Value {
-    json!({ "type": "equipment/add_car", "record": id, "now": now })
-}
-
-fn change(id: &str, was: &Value, now: &Value) -> Value {
-    json!({ "type": "equipment/change_item", "record": id, "was": was, "now": now })
 }
 
 fn refused(problem: ChangeProblem) -> ChangesResult {

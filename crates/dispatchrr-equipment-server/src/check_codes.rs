@@ -80,11 +80,7 @@ fn check_label_code(car: &ListedItem, settings: &LayoutSettings) -> Result<(), C
 
     // Dispatch-R tries every setting on the layout when it lists the cars. In a
     // road number such as `12-0043`, one of them could find the wrong code.
-    let comment = match car.label_codes {
-        LabelCodes::InComment(_) => format!("{code} {}", car.values.comment),
-        _ => car.values.comment.clone(),
-    };
-
+    let comment = car.full_comment();
     let entry = ItemEntry {
         place: None,
         road_number: &car.full_road_number(),

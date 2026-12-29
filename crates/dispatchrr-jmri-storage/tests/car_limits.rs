@@ -2,7 +2,7 @@
 //! numbers that JMRI's windows refuse" in
 //! `docs/reference/jmri-inventory-files.md` for the limits.
 
-use dispatchrr_equipment::{CarLimits, CarValues};
+use dispatchrr_equipment::{CarLimits, CarValues, CommonType};
 use dispatchrr_jmri_storage::JmriStorage;
 
 fn refused(car: &CarValues, full_road_number: &str) -> Vec<&'static str> {
@@ -83,4 +83,11 @@ fn no_text_can_have_a_character_that_xml_forbids() {
             "weight",
         ]
     );
+}
+
+#[test]
+fn a_type_that_jmri_knows_has_a_common_type() {
+    let storage = JmriStorage::default();
+    assert_eq!(storage.common_type("Boxcar"), Some(CommonType::Boxcar));
+    assert_eq!(storage.common_type("My own type"), None);
 }
