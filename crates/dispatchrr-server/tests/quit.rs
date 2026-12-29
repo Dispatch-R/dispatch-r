@@ -6,43 +6,20 @@
 mod common;
 #[path = "../../dispatchrr-server-shell/tests/common/folder_contents.rs"]
 mod folder_contents;
+#[path = "common/layout_database.rs"]
+mod layout_database;
 #[path = "common/server.rs"]
 mod server;
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
 
 use common::copy_layout;
-use dispatchrr_core::RequestStamp;
-use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedRequest};
-use dispatchrr_server_shell::known_layouts::KnownLayout;
+use dispatchrr_layout_data::{LayoutDatabase, SaveMark};
 use folder_contents::contents;
-use serde_json::json;
+use layout_database::{LAYOUT_ID, set_up_layout};
 use server::{LONGEST_WAIT, Server, TestResult, start, write_install_settings};
-use time::macros::utc_datetime;
 use tokio::process::Command;
 use tokio::time::timeout;
-
-const LAYOUT_ID: &str = "3lzy4tq2wsk2b";
-
-// Makes a database with one change for the layout. Dispatch-R will do the same
-// when a person sets the folder up.
-fn set_up_layout(data_folder: &Path) -> TestResult {
-    let id = LAYOUT_ID.parse()?;
-    let known = KnownLayout::open_at(data_folder, id, &data_folder.join("layout"))?;
-    let mut database = LayoutDatabase::create(&known.database_file(), id)?;
-    database.save(&SavedRequest {
-        stamp: RequestStamp::of(&json!({ "id": LAYOUT_ID }))?,
-        sender: RequestSender::Person(id),
-        saved_at: utc_datetime!(2026-12-24 18:00),
-        save_mark: SaveMark([1; 16]),
-        changes: vec![],
-        facts: BTreeMap::new(),
-    })?;
-    database.close()?;
-    Ok(())
-}
 
 // Reads the log up to the line with `words`. Nobody has asked the server to
 // quit yet.
@@ -95,7 +72,7 @@ async fn a_layout_that_is_set_up_has_a_copy_after_the_server_stops() -> TestResu
     let layout = folder.path().join("layout");
     copy_layout("sample.jmri", &layout)?;
     let before = contents(&layout)?;
-    set_up_layout(folder.path())?;
+    set_up_layout(folder.path(), vec![])?;
 
     let mut server = start(folder.path())?;
     wait_while_running(&mut server, "the layout is open for changes").await?;
@@ -123,7 +100,7 @@ async fn a_last_copy_that_fails_ends_the_server_with_an_error() -> TestResult {
     let layout = folder.path().join("layout");
     copy_layout("sample.jmri", &layout)?;
     fs::create_dir_all(layout.join("dispatch-r/layout-1.sqlite3.new"))?;
-    set_up_layout(folder.path())?;
+    set_up_layout(folder.path(), vec![])?;
 
     let mut server = start(folder.path())?;
     wait_while_running(&mut server, "the layout is open for changes").await?;

@@ -19,6 +19,7 @@ use std::{env, fs, io};
 use dispatchrr_equipment::LayoutSettings;
 use dispatchrr_equipment_server::read_settings;
 use dispatchrr_jmri_storage::JmriStorage;
+use dispatchrr_server::inventory::Inventory;
 use dispatchrr_server::layout_refresh::start_refreshing;
 use dispatchrr_server::open_layout::OpenLayout;
 use dispatchrr_server::quit::{asked_to_quit, finish_saving};
@@ -26,7 +27,7 @@ use dispatchrr_server_shell::backup_report::BackupReport;
 use dispatchrr_server_shell::data_folder::{DataFolderPlace, data_folder_warning};
 use dispatchrr_server_shell::install_settings::read_install_settings;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
-use dispatchrr_server_shell::layout_saver::LayoutSaver;
+use dispatchrr_server_shell::layout_saver::{LayoutSaver, new_id_maker};
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use dispatchrr_server_shell::running_mark::{RunningMark, RunningMarkError};
 use dispatchrr_server_shell::shared_database::SharedDatabase;
@@ -90,14 +91,15 @@ async fn run() -> Result<(), Box<dyn Error>> {
     // `home:`. If a layout uses either one, the server needs these values.
     let layout = OpenLayout::new(Box::new(JmriStorage::default()), access.clone());
     let (items, items_router) = prepared_answer("/api/v0/equipment/items");
-    start_refreshing(layout, layout_settings, items)?;
+    let limits = Box::new(JmriStorage::default());
+    let database = SharedDatabase::default();
+    let ids = new_id_maker()?;
+    let inventory = Inventory::new(layout_settings, limits, database.clone(), items, ids);
+    start_refreshing(layout, inventory)?;
     let (backups, backups_router) = prepared_answer("/api/v0/layout/backup");
     let report = BackupReport::new(backups);
     let pages = web_page::<Page>().merge(items_router).merge(backups_router);
 
-    // TODO: Give a clone of this database to the code that answers requests.
-    // Until then, nothing but the copier can use the database.
-    let database = SharedDatabase::default();
     let saver = running_mark
         .map(|mark| LayoutSaver::new(data_folder, access, mark, database, report)?.start())
         .transpose()?;

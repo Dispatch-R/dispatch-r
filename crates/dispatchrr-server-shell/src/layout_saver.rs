@@ -395,7 +395,7 @@ fn log_restored(restored: Option<&RestoredCopy>) {
 /// # Errors
 ///
 /// Returns an error if the computer gives no random numbers.
-fn new_id_maker() -> io::Result<PermanentIdMaker> {
+pub fn new_id_maker() -> io::Result<PermanentIdMaker> {
     let mut random = [0; 2];
     getrandom::fill(&mut random)?;
     Ok(PermanentIdMaker::new(u16::from_le_bytes(random)))
