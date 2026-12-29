@@ -402,25 +402,39 @@ has no place for. Section 7 lists its contents.
   its row when it opens the database, when it opens a copy, and before and after
   it makes a copy. If a checksum does not fit its row, the file is damaged. If a
   new copy is damaged, Dispatch-R keeps the older copy in the layout's folder.
-  If the database is damaged, Dispatch-R writes no new copy. TODO: Repair the
-  database. Until then, warn on every screen that new changes are not copied. At
-  the next start, Dispatch-R restores the older copy. The changes made after
-  that copy are then lost. The checksums find damage. They do not show that
-  someone changed a file on purpose, because anyone can calculate a new
-  checksum. Other programs can show the tables. They cannot add or change a row,
-  because they do not have the function that calculates the checksum.
-- **If the database is damaged, Dispatch-R restores the newest good copy by
-  itself.** Dispatch-R does not work with a damaged database. It moves the
-  damaged database, and the files that SQLite keeps beside it, to a backup
-  folder in its data folder. Dispatch-R then starts with the newest good copy
-  from the layout's folder. If that copy is damaged too, Dispatch-R takes the
-  newest good copy from the backups (section 6). The changes after that copy are
-  lost. The first screen that connects shows the time of the copy. If the copy
-  came from the backups, the screen also asks the dispatcher to issue again
-  every track warrant that is newer than the copy. Dispatch-R writes a copy into
-  the layout's folder a few seconds after a change. While the layout's folder is
-  out of reach or the layout is handed over, Dispatch-R writes no copy. The
-  changes made during that time are then lost too.
+  If the database is damaged, Dispatch-R writes no new copy. At the next start,
+  Dispatch-R repairs the database. TODO: Repair the database while Dispatch-R
+  runs. Until then, warn on every screen that new changes are not copied. The
+  checksums find damage. They do not show that someone changed a file on
+  purpose, because anyone can calculate a new checksum. Other programs can show
+  the tables. They cannot add or change a row, because they do not have the
+  function that calculates the checksum.
+- **If the database is damaged, Dispatch-R repairs it by itself.** The repair
+  happens at the start. Dispatch-R moves the damaged database, and the files
+  that SQLite keeps beside it, to a backup folder in its data folder. Dispatch-R
+  then starts with the newest good copy from the layout's folder. If that copy
+  is damaged too, Dispatch-R takes the newest good copy from the backups
+  (section 6). The damaged database can have rows that are newer than the copy.
+  If the checksum of such a row fits, Dispatch-R adds the row to the copy. A
+  damaged value is lost, and the first screen that connects lists it. If the
+  damage is in the row of a newer request, all changes of that request are lost
+  and listed. If the ID of an older row is damaged, the list can also have a
+  value that is not lost. If the structure of the file is damaged, a row is
+  missing, or the disk cannot read the file, Dispatch-R uses only the copy. All
+  changes after that copy are then lost. In that case, the first screen shows
+  the time of the copy. If the repair can work later, for example because the
+  disk is full now, the layout is not open for changes yet. The damaged database
+  then stays in its place. Dispatch-R tries again every five minutes, and nobody
+  has to restart it. The screen shows the reason, such as a full disk. If a
+  track warrant is in the list of lost values, the screen asks the dispatcher to
+  issue the warrant again. If Dispatch-R used only a copy from the backups, the
+  screen asks the dispatcher to issue again every track warrant that is newer
+  than the copy. Dispatch-R writes a copy into the layout's folder a few seconds
+  after a change. While the layout's folder is out of reach or the layout is
+  handed over, Dispatch-R writes no copy. If a power failure leaves an older
+  version of a part of the file on the disk, every checksum in that part fits.
+  Dispatch-R finds a missing request or a missing change in that case. It cannot
+  find an older value of a fact.
 - **If SQLite's log is damaged, Dispatch-R looks for the newest changes in the
   copy.** SQLite writes new changes to a log beside the database first. If
   Dispatch-R stops without closing the database, the log stays. At the next
@@ -675,14 +689,19 @@ What JMRI's files hold is described in
 - A second program on the same computer cannot open a database that is in use.
 - A test pauses a program, and a second program takes the data folder. When the
   paused program runs again, it saves nothing more.
-- A test damages the database. Dispatch-R starts with the newest copy and shows
-  its time. The damaged database is still there. If the newest copy is damaged
-  too, Dispatch-R starts with an older copy from the backups. The next change is
-  then saved, although nobody has answered a question.
+- A test damages the structure of the database. Dispatch-R starts with the
+  newest copy and shows its time. The damaged database is still there. If the
+  newest copy is damaged too, Dispatch-R starts with an older copy from the
+  backups. The next change is then saved, although nobody has answered a
+  question.
 - Tests change one bit of a copy, and damage a copy at random places. Dispatch-R
   refuses the copy, or reads the right values. Another test damages SQLite's
   log. Dispatch-R refuses the database, or only the newest changes are missing.
-  No value is wrong.
+  No value is wrong. More tests change one bit of a database that is newer than
+  its copy. If one value is damaged, Dispatch-R keeps every other value and
+  lists the lost one. If the structure is damaged, Dispatch-R uses only the
+  copy. Another test stops the repair while the files move. The next start
+  repeats the repair and keeps the newer changes.
 - A test damages the database and every copy. Dispatch-R warns about what is
   lost. If the person agrees, the layout opens with a new database.
 - A test issues a track warrant while the layout's folder cannot be written.

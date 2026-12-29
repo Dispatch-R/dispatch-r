@@ -95,8 +95,8 @@ TODO: Use this crate in the server. The server needs this crate to save a
 change.
 
 TODO: Repair the database if `copy_into` returns the error `Damaged` while
-Dispatch-R runs. Without a repair, Dispatch-R writes no new copy. If the next
-start then restores the older copy, every change since that copy is lost.
+Dispatch-R runs. Until then, Dispatch-R writes no new copy before the next
+start.
 
 TODO: Save the file list of each save. If the power fails during a save,
 Dispatch-R needs the list to finish the save. See section 2 of record 0007 for

@@ -198,7 +198,7 @@ impl LayoutSaver {
 
         let reason = match open_layout(&self.data_folder, &self.access, &backup_folder)? {
             LayoutState::Open(layout) => {
-                log_restored(layout.restored);
+                log_restored(layout.restored.as_ref());
 
                 if layout.is_compared {
                     return Ok(*layout);
@@ -329,8 +329,18 @@ fn log_problem(answer: Result<(), Problem>) {
     }
 }
 
-fn log_restored(restored: Option<RestoredCopy>) {
-    if let Some(saved_at) = restored.and_then(|copy| copy.saved_at) {
+fn log_restored(restored: Option<&RestoredCopy>) {
+    let Some(copy) = restored else {
+        return;
+    };
+
+    if let Some(lost) = &copy.lost {
+        tracing::warn!("Dispatch-R repaired the damaged database of the layout");
+
+        for value in lost {
+            tracing::warn!("The value {:?} of {:?} is lost", value.name, value.record);
+        }
+    } else if let Some(saved_at) = copy.saved_at {
         tracing::warn!(
             "Dispatch-R restored the layout from a copy. The changes after {saved_at} are lost"
         );
@@ -362,7 +372,9 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use dispatchrr_core::RequestStamp;
-    use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedRequest};
+    use dispatchrr_layout_data::{
+        LayoutDatabase, LostValue, RequestSender, SaveMark, SavedRequest,
+    };
     use serde_json::json;
     use tempfile::{TempDir, tempdir};
     use time::macros::utc_datetime;
@@ -762,16 +774,27 @@ mod tests {
             log_problem(Ok(()));
             log_problem(Err("the disk is full".into()));
             log_restored(None);
-            log_restored(Some(RestoredCopy {
+            let mut copy = RestoredCopy {
                 saved_at: Some(utc_datetime!(2026-12-24 18:00)),
+                save_mark: None,
                 is_from_backups: false,
-            }));
+                lost: None,
+            };
+            log_restored(Some(&copy));
+            copy.lost = Some(vec![LostValue {
+                saved_at: None,
+                record: "3m2vhd6pcfs2e".to_owned(),
+                name: "place".to_owned(),
+            }]);
+            log_restored(Some(&copy));
         })?;
-        let [failed, restored] = lines.as_slice() else {
+        let [failed, restored, repaired, lost] = lines.as_slice() else {
             return Err(format!("{lines:?}").into());
         };
         assert!(failed.contains("the disk is full"));
         assert!(restored.contains("The changes after 2026-12-24 18:00"));
+        assert!(repaired.contains("repaired"));
+        assert!(lost.contains(r#"The value "place" of "3m2vhd6pcfs2e" is lost"#));
         Ok(())
     }
 
