@@ -54,6 +54,9 @@ pub enum RequestSender {
     /// Dispatch-R saved this request after it joined the changes of two
     /// installs. The request has no changes of its own.
     Join,
+    /// Dispatch-R saved which cars and locomotives are new or gone in the home
+    /// program's files. The request saves these facts. It changes no values.
+    NewItems,
 }
 
 /// One of the changes in a request. See section 2 of

@@ -29,6 +29,7 @@ use dispatchrr_server_shell::layout_access::LayoutAccess;
 use dispatchrr_server_shell::layout_saver::LayoutSaver;
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use dispatchrr_server_shell::running_mark::{RunningMark, RunningMarkError};
+use dispatchrr_server_shell::shared_database::SharedDatabase;
 use dispatchrr_server_shell::web_page::web_page;
 use dispatchrr_server_shell::web_server::serve;
 use rust_embed::RustEmbed;
@@ -94,8 +95,11 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let report = BackupReport::new(backups);
     let pages = web_page::<Page>().merge(items_router).merge(backups_router);
 
+    // TODO: Give a clone of this database to the code that answers requests.
+    // Until then, nothing but the copier can use the database.
+    let database = SharedDatabase::default();
     let saver = running_mark
-        .map(|mark| LayoutSaver::new(data_folder, access, mark, report)?.start())
+        .map(|mark| LayoutSaver::new(data_folder, access, mark, database, report)?.start())
         .transpose()?;
 
     let served = tokio::select! {

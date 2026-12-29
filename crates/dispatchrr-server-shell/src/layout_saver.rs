@@ -9,7 +9,7 @@
 //! 1. Look for another install that uses the layout.
 //! 2. Open the database and compare it with the copy in the folder.
 //! 3. Take the in-use mark.
-//! 4. Start the copier.
+//! 4. Start the copier, and share the database with the rest of the server.
 //!
 //! If a step fails, the thread waits five minutes and starts again at step 1.
 //! If another install takes the layout or if the folder goes away, the thread
@@ -18,8 +18,8 @@
 //! TODO: set up a folder when a person asks for it. Until then, no real folder
 //! has a database, and Dispatch-R only reads the folder.
 //!
-//! TODO: give the open database to the code that answers requests. Keep it open
-//! while the folder is out of reach and while another install has the layout.
+//! TODO: keep the database open while the folder is out of reach and while
+//! another install has the layout.
 //!
 //! TODO: show on the screen why the layout is not open for changes.
 
@@ -43,6 +43,7 @@ use crate::in_use_mark::{InUseMark, InUseMarkError, Install, TIME_BETWEEN_REFRES
 use crate::layout_access::{LayoutAccess, make_folders};
 use crate::open_layout::{LayoutState, OpenLayout, find_known, open_layout};
 use crate::running_mark::{RunningMark, RunningMarkError};
+use crate::shared_database::{OpenDatabase, SharedDatabase};
 
 const BETWEEN_TRIES: Duration = Duration::from_secs(300);
 const NOT_SET_UP: &str = "nobody has set up its folder. Dispatch-R only reads the folder";
@@ -62,6 +63,7 @@ pub struct LayoutSaver {
     access: LayoutAccess,
     running_mark: Arc<RunningMark>,
     in_use_mark: InUseMark,
+    database: SharedDatabase,
     ids: PermanentIdMaker,
     times: Times,
     report: BackupReport,
@@ -94,8 +96,8 @@ impl RunningSaver {
 
 impl LayoutSaver {
     /// Prepares to save changes to the layout in `access`. `running_mark` shows
-    /// that this program may use the data folder. If a copy fails, the web page
-    /// finds the reason in `report`.
+    /// that this program may use the data folder. `database` holds the open
+    /// database. If a copy fails, the web page finds the reason in `report`.
     ///
     /// # Errors
     ///
@@ -104,6 +106,7 @@ impl LayoutSaver {
         data_folder: PathBuf,
         access: LayoutAccess,
         running_mark: Arc<RunningMark>,
+        database: SharedDatabase,
         report: BackupReport,
     ) -> io::Result<Self> {
         let computer = gethostname::gethostname();
@@ -113,6 +116,7 @@ impl LayoutSaver {
             in_use_mark: InUseMark::new(access.clone(), install),
             access,
             running_mark,
+            database,
             ids: new_id_maker()?,
             times: Times {
                 between_tries: BETWEEN_TRIES,
@@ -139,7 +143,7 @@ impl LayoutSaver {
         let mut last_line = String::new();
 
         loop {
-            let saved = self.open().map(|copier| self.keep_saving(copier, stop));
+            let saved = self.open().map(|database| self.keep_saving(database, stop));
 
             match saved {
                 Ok(Some(answer)) => return answer,
@@ -177,21 +181,27 @@ impl LayoutSaver {
     // Returns `None` if this program loses the layout before it quits.
     fn keep_saving(
         &self,
-        copier: RunningCopier,
+        database: OpenDatabase,
         stop: &Receiver<()>,
     ) -> Option<Result<(), Problem>> {
+        self.database.open(database);
         tracing::info!("the layout is open for changes");
+        let lost = self.refresh_until(stop);
+        // The database is now closed for new changes. The last copy of the
+        // database then has every change.
+        let copier = self.database.close();
+        let copier = copier.ok_or_else(|| Problem::from("the database was already closed"));
 
-        let Some(reason) = self.refresh_until(stop) else {
-            return Some(self.quit(copier));
+        let Some(reason) = lost else {
+            return Some(copier.and_then(|copier| self.quit(copier)));
         };
 
         tracing::warn!("the layout is no longer open for changes: {reason}");
-        log_problem(self.finish_copier(copier));
+        log_problem(copier.and_then(|copier| self.finish_copier(copier)));
         None
     }
 
-    fn open(&mut self) -> Result<RunningCopier, Problem> {
+    fn open(&mut self) -> Result<OpenDatabase, Problem> {
         let last_mark = self.in_use_mark.read()?;
 
         if let Some(other) = self.in_use_mark.other_install()? {
@@ -263,7 +273,7 @@ impl LayoutSaver {
         })
     }
 
-    fn start_copier(&self, layout: OpenLayout, newest_copy: u32) -> Result<RunningCopier, Problem> {
+    fn start_copier(&self, layout: OpenLayout, newest_copy: u32) -> Result<OpenDatabase, Problem> {
         // Another install can write a copy after `open_layout` looked at the
         // folder. A copy from this install would then hide the changes of the
         // other install.
@@ -276,10 +286,15 @@ impl LayoutSaver {
         // TODO: write nothing in the folder, not even the in-use mark, if the
         // layout is handed over or checked out, or before Dispatch-R has a full
         // copy of the folder. A person needs that copy to undo everything.
-        Ok(self.copier(layout)?.start(move || {
+        let layout_id = layout.known.id();
+        let copier = self.copier(layout)?;
+        let database = Arc::clone(&copier.database);
+        let copier = copier.start(move || {
             running_mark.check()?;
             Ok(in_use_mark.check()?)
-        })?)
+        })?;
+        let running_mark = Arc::clone(&self.running_mark);
+        Ok(OpenDatabase::new(layout_id, database, copier, running_mark))
     }
 
     // Returns the reason if this program loses the layout. Returns `None` once
@@ -374,6 +389,12 @@ fn log_restored(restored: Option<&RestoredCopy>) {
     }
 }
 
+/// Returns a maker of permanent IDs. A random number keeps its IDs apart from
+/// the IDs of other programs.
+///
+/// # Errors
+///
+/// Returns an error if the computer gives no random numbers.
 fn new_id_maker() -> io::Result<PermanentIdMaker> {
     let mut random = [0; 2];
     getrandom::fill(&mut random)?;
@@ -427,6 +448,7 @@ mod tests {
     use crate::mark_file::wait;
     use crate::prepared_answer::prepared_answer;
     use crate::running_mark::{RunningMark, RunningMarkError};
+    use crate::shared_database::SharedDatabase;
 
     type TestResult = Result<(), Problem>;
 
@@ -519,8 +541,10 @@ mod tests {
 
         fn saver(&self) -> Result<LayoutSaver, Problem> {
             let mark = Arc::clone(&self.mark);
+            let shared = SharedDatabase::default();
+            let report = self.report.clone();
             let mut saver =
-                LayoutSaver::new(self.path("data"), self.access(), mark, self.report.clone())?;
+                LayoutSaver::new(self.path("data"), self.access(), mark, shared, report)?;
             saver.times = TIMES;
             saver.in_use_mark = saver.in_use_mark.with_short_pauses();
             Ok(saver)
@@ -628,6 +652,49 @@ mod tests {
         assert_eq!(
             fs::read(computer.path("Club.jmri/roster.xml"))?,
             b"<roster/>"
+        );
+        Ok(())
+    }
+
+    // The copier copies the database only if its newest save has no copy yet.
+    // The last copy is made after the database is closed for new changes.
+    #[test]
+    fn a_fact_that_is_saved_while_the_layout_is_open_reaches_the_copy() -> TestResult {
+        let computer = Computer::with_layout()?;
+        let saver = computer.saver()?;
+        let shared = saver.database.clone();
+        assert!(shared.with(|_| ()).is_none());
+
+        let saver = saver.start()?;
+        computer.wait_for(COPY)?;
+        let car = REQUEST.parse()?;
+        let facts = BTreeMap::from([("key".to_owned(), json!("PHW1"))]);
+        let answer = shared.with(|database| {
+            assert_eq!(database.layout_id().to_string(), LAYOUT);
+            database.save_facts(RequestSender::NewItems, BTreeMap::from([(car, facts)]))
+        });
+        answer.ok_or("the layout is closed")??;
+        // The save asks for this copy before the thread stops.
+        computer.wait_for(NEXT_COPY)?;
+        finish(saver)?;
+        assert!(shared.with(|_| ()).is_none());
+
+        let copy = LayoutDatabase::open_copy(&computer.path(NEXT_COPY), LAYOUT.parse()?)?;
+        let keys = copy.facts_named("key")?;
+        assert_eq!(keys, BTreeMap::from([(car, json!("PHW1"))]));
+        Ok(())
+    }
+
+    #[test]
+    fn a_program_that_lost_the_data_folder_saves_no_facts() -> TestResult {
+        let computer = Computer::with_layout()?;
+        let database = computer.saver()?.open()?;
+        computer.lose_data_folder()?;
+        let facts = BTreeMap::from([(REQUEST.parse()?, BTreeMap::new())]);
+        assert!(database.save_facts(RequestSender::NewItems, facts).is_err());
+        assert_eq!(
+            database.read(LayoutDatabase::save_mark)?,
+            Some(SaveMark([1; 16]))
         );
         Ok(())
     }
