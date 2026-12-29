@@ -1077,6 +1077,10 @@ mod tests {
         remove_folder(&computer.path("Club.jmri"))?;
         let failure = computer.wait_for_failure(|_| true)?;
         assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+        // The copier can report the missing folder while the layout is still
+        // open. If the test stopped the saver at that moment, the last copy
+        // would fail.
+        computer.wait_until_closed()?;
         finish(saver)
     }
 
