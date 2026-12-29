@@ -1,19 +1,29 @@
-//! This example opens the Find screen with made-up cars and a locomotive.
+//! This example opens the Find screen with made-up cars and a locomotive. If you
+//! click a car, you can give it a label. A pretend server takes half a second to
+//! save the label. The server refuses a label that another item has. It also
+//! refuses a label that does not have four digits.
 //!
 //! ```sh
 //! dx serve --web --package dispatchrr-inventory-screens --example find
 //! ```
 
+use std::num::NonZeroU8;
+use std::time::Duration;
+
 use dioxus::prelude::*;
+use dispatchrr_core::{PermanentId, PermanentIdMaker};
 use dispatchrr_equipment::{
-    CommonDetails, CommonType, InventoryItem, ItemKeys, ItemPlace, ModelDetails, NamedPlace,
-    RecordKeys, RoadNumber, ShopState,
+    CarChange, ChangeProblem, CommonDetails, CommonType, InventoryItem, ItemKeys, ItemPlace,
+    ModelDetails, NamedPlace, RecordKeys, RoadNumber, ShopState,
 };
 use dispatchrr_inventory::ItemSearch;
-use dispatchrr_inventory_screens::{Find, STYLE_SHEET, TEXT_FILES};
+use dispatchrr_inventory_screens::{
+    CarToLabel, ChangeTask, Find, LabelMaker, STYLE_SHEET, TEXT_FILES,
+};
 use dispatchrr_web_shell::browser::show_page;
 use dispatchrr_web_shell::looks::Look;
 use dispatchrr_web_shell::words;
+use futures_timer::Delay;
 
 const LOOKS: &[Look] = &[dispatchrr_look_friendly::LOOK];
 
@@ -25,6 +35,9 @@ const TYPES: [(&str, CommonType); 5] = [
     ("Caboose", CommonType::Caboose),
     ("MOWBox", CommonType::MaintenanceOfWayBoxcar),
 ];
+
+const SAVE_TIME: Duration = Duration::from_millis(500);
+const DIGITS: usize = 4;
 
 fn main() {
     dioxus::launch(page);
@@ -43,10 +56,74 @@ fn page() -> Element {
 
 #[component]
 fn Example() -> Element {
-    let list = use_signal(|| ItemSearch::new(make_up_items(), &[]));
+    let mut items = use_signal(make_up_items);
+    let mut list = use_signal(|| ItemSearch::new(items(), &[]));
     let typed = use_signal(String::new);
+    let labels = LabelMaker {
+        look_up: use_callback(move |keys| {
+            Some(CarToLabel {
+                id: id_of(&keys)?,
+                next_code: Some(next_code(&items.read())),
+            })
+        }),
+        save: use_callback(move |change| -> ChangeTask {
+            Box::pin(async move {
+                Delay::new(SAVE_TIME).await;
+                change_label(&mut items.write(), &change)?;
+                list.set(ItemSearch::new(items(), &[]));
+                Ok(())
+            })
+        }),
+    };
 
-    rsx! { Find { list, typed, notice: Vec::new() } }
+    rsx! { Find { list, typed, notice: Vec::new(), labels } }
+}
+
+// Makes an ID from the number that is the key of each made-up car.
+fn id_of(keys: &ItemKeys) -> Option<PermanentId> {
+    let ItemKeys::Car(RecordKeys::Equipment(key)) = keys else {
+        return None;
+    };
+
+    PermanentIdMaker::new(0).make(key.parse().ok()?).ok()
+}
+
+fn next_code(items: &[InventoryItem]) -> String {
+    let codes = items.iter().filter_map(|item| item.label_code.as_ref());
+    let highest = codes.filter_map(|code| code.parse::<u32>().ok()).max();
+    format!("{:0DIGITS$}", highest.unwrap_or_default() + 1)
+}
+
+fn change_label(
+    items: &mut [InventoryItem],
+    change: &CarChange,
+) -> Result<(), Option<ChangeProblem>> {
+    let CarChange::Change { record, now, .. } = change else {
+        return Err(None);
+    };
+    let code = now.get("label_code").and_then(|code| code.as_str());
+    let code = code.ok_or(None)?;
+    let has_code = |item: &&InventoryItem| item.label_code.as_deref() == Some(code);
+
+    if let Some(item) = items
+        .iter()
+        .find(has_code)
+        .and_then(|item| id_of(&item.keys))
+    {
+        return Err(Some(ChangeProblem::CodeInUse { item }));
+    }
+
+    if code.len() != DIGITS || !code.bytes().all(|digit| digit.is_ascii_digit()) {
+        let digits = NonZeroU8::new(4).ok_or(None)?;
+        return Err(Some(ChangeProblem::BadLabelCode { digits }));
+    }
+
+    let is_car = |item: &&mut InventoryItem| id_of(&item.keys) == Some(*record);
+    let car = items.iter_mut().find(is_car);
+    let car = car.ok_or(Some(ChangeProblem::NoSuchItem))?;
+    car.label_code = Some(code.to_owned());
+    car.needs_label_code = false;
+    Ok(())
 }
 
 fn make_up_items() -> Vec<InventoryItem> {

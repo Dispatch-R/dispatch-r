@@ -127,3 +127,32 @@ inventory-next = Next ›
 inventory-pages = Pages
 inventory-previous-page = Previous page
 inventory-next-page = Next page
+
+# If a person clicks a car in the list, a form for the car's label opens above the
+# list. Screen readers announce one of these two texts after the car's road
+# number.
+inventory-give-label = Give it a label
+inventory-change-label = Change label
+
+# The form has one text field with this name. The number of the next free label is
+# already in the field.
+inventory-the-label = The label
+
+# After a save, people see these two messages. $car is the car's road and number,
+# such as ATSF 12045. $label is the number on its label, such as 0048. The number
+# also comes after the second message, in large type.
+inventory-label-saved = { $car } now has label { $label }.
+inventory-write-on-label = Write on the label:
+
+# If a label cannot be saved, the form shows one of the messages below.
+inventory-fill-in-label = Fill in the label.
+inventory-label-digits =
+    { $digits ->
+        [one] A label is { $digits } digit.
+       *[other] A label is { $digits } digits.
+    }
+inventory-label-in-use = Label { $label } is already in use.
+# The label goes after the road number, and there is a limit for both together.
+inventory-label-too-long = This label does not fit after the road number.
+# People see this for any other reason, such as a car that somebody else changed.
+inventory-label-refused = This label was not saved. Click “Cancel”, and then click the car again.

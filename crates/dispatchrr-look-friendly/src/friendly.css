@@ -257,7 +257,7 @@ main:focus-visible {
   background: var(--surface);
 }
 
-.equipment .plate {
+.plate {
   border: 1px solid var(--plate-edge);
   border-radius: 1.5rem;
   background: var(--plate);
@@ -269,7 +269,7 @@ main:focus-visible {
   font-weight: 600;
 }
 
-.equipment .label-code {
+.label-code {
   border: 1px solid var(--label-edge);
   border-radius: 6px;
   background: var(--label);
@@ -282,6 +282,30 @@ main:focus-visible {
 .equipment .remarks {
   color: var(--quiet-text);
   font-size: 0.875rem;
+}
+
+.row-button {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.equipment:has(.row-button:hover) {
+  border-color: var(--quiet-text);
+  background: var(--raised);
+}
+
+.label-form h2 {
+  font-size: 1.125rem;
+}
+
+.saved-label {
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-weight: 600;
 }
 
 /* The rows are gray while the list waits for the results of a new search. Some

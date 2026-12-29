@@ -1,4 +1,5 @@
-//! Draws the screens where a person finds a layout's cars and locomotives.
+//! Draws the screens where a person finds a layout's cars and locomotives. The
+//! screens also have the form that gives a car a label code.
 
 // The workspace sets this too. Repeating it here keeps the rule if this crate's
 // Cargo.toml stops using the workspace lints.
@@ -8,6 +9,7 @@ mod equipment_list;
 mod find;
 mod find_page;
 mod item_text;
+mod label_form;
 mod layout_items;
 mod page_buttons;
 mod search_form;
@@ -19,6 +21,7 @@ use dispatchrr_core::TextFile;
 pub use equipment_list::EquipmentList;
 pub use find::Find;
 pub use find_page::FindPage;
+pub use label_form::{CarToLabel, ChangeTask, LabelMaker};
 pub use layout_items::LayoutItems;
 pub use shop::SHOP;
 
