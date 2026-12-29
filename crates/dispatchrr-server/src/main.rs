@@ -85,6 +85,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     // TODO: Let a person approve a network share. See section 2 of
     // `docs/architecture/0006-reading-and-saving-a-layout.md`.
     let access = LayoutAccess::new(settings.layout_folder, vec![]);
+    let may_save = settings.home_network_may_change;
     // TODO: Add settings for the values of `JmriStorage`.
     // [JMRI](https://www.jmri.org) can save settings that apply to only one
     // computer. It can also save a path that starts with a prefix, such as
@@ -101,7 +102,9 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let pages = web_page::<Page>().merge(items_router).merge(backups_router);
 
     let saver = running_mark
-        .map(|mark| LayoutSaver::new(data_folder, access, mark, database, report)?.start())
+        .map(|mark| {
+            LayoutSaver::new(data_folder, access, may_save, mark, database, report)?.start()
+        })
         .transpose()?;
 
     let served = tokio::select! {

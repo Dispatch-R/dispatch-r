@@ -19,6 +19,13 @@ pub struct InstallSettings {
     pub plain_http: PlainHttp,
     /// The folder that has the layout's files.
     pub layout_folder: PathBuf,
+    /// True if every browser on the home network may change the layout.
+    /// Dispatch-R then saves its own files in the layout's folder. If the file
+    /// does not have this setting, Dispatch-R only reads the folder.
+    ///
+    /// TODO: accept changes from the browsers. Once Dispatch-R has a sign-in,
+    /// remove this setting.
+    pub home_network_may_change: bool,
 }
 
 #[derive(Deserialize)]
@@ -29,6 +36,8 @@ struct SettingsFile {
     #[serde(default)]
     local_networks: Vec<IpNet>,
     layout_folder: PathBuf,
+    #[serde(default)]
+    home_network_may_change: bool,
 }
 
 /// Reads the text of a settings file.
@@ -49,5 +58,6 @@ pub fn read_install_settings(text: &str) -> Result<InstallSettings, toml::de::Er
             local_networks: file.local_networks,
         },
         layout_folder: file.layout_folder,
+        home_network_may_change: file.home_network_may_change,
     })
 }

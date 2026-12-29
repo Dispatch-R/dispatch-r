@@ -1,22 +1,21 @@
 //! Opens the layout's database and copies the changes into the layout's folder,
-//! until the program asks this module to stop. If nobody has set the folder up
-//! for Dispatch-R, this module writes nothing in it. The rules are in sections
-//! 4, 7, and 8 of `docs/architecture/0007-saving-changes-to-a-layout.md`.
+//! until the program asks this module to stop. If the settings do not let
+//! Dispatch-R save in the folder, this module writes nothing in it. The rules
+//! are in sections 4, 7, and 8 of
+//! `docs/architecture/0007-saving-changes-to-a-layout.md`.
 //!
 //! The work has its own thread, because a network drive can take a long time to
 //! answer. The thread works in this order:
 //!
 //! 1. Look for another install that uses the layout.
-//! 2. Open the database and compare it with the copy in the folder.
+//! 2. Open the database and compare it with the copy in the folder. If the
+//!    layout is new to Dispatch-R, make a database for it.
 //! 3. Take the in-use mark.
 //! 4. Start the copier, and share the database with the rest of the server.
 //!
 //! If a step fails, the thread waits five minutes and starts again at step 1.
 //! If another install takes the layout or if the folder goes away, the thread
 //! stops the copier and does the same.
-//!
-//! TODO: set up a folder when a person asks for it. Until then, no real folder
-//! has a database, and Dispatch-R only reads the folder.
 //!
 //! TODO: keep the database open while the folder is out of reach and while
 //! another install has the layout.
@@ -41,12 +40,13 @@ use crate::database_copy::newest_copy_number;
 use crate::database_restore::{RestoredCopy, beside};
 use crate::in_use_mark::{InUseMark, InUseMarkError, Install, TIME_BETWEEN_REFRESHES};
 use crate::layout_access::{LayoutAccess, make_folders};
-use crate::open_layout::{LayoutState, OpenLayout, find_known, open_layout};
+use crate::open_layout::{LayoutState, OpenLayout, find_known, open_layout, set_up_layout};
 use crate::running_mark::{RunningMark, RunningMarkError};
 use crate::shared_database::{OpenDatabase, SharedDatabase};
 
 const BETWEEN_TRIES: Duration = Duration::from_secs(300);
-const NOT_SET_UP: &str = "nobody has set up its folder. Dispatch-R only reads the folder";
+const ONLY_READS: &str =
+    "install.toml has no line `home_network_may_change = true`. Dispatch-R only reads the folder";
 const NEW_COPY: &str = "another install wrote a new copy while the layout was opened";
 
 #[derive(Debug, Clone, Copy)]
@@ -61,6 +61,7 @@ struct Times {
 pub struct LayoutSaver {
     data_folder: PathBuf,
     access: LayoutAccess,
+    may_save: bool,
     running_mark: Arc<RunningMark>,
     in_use_mark: InUseMark,
     database: SharedDatabase,
@@ -95,9 +96,9 @@ impl RunningSaver {
 }
 
 impl LayoutSaver {
-    /// Prepares to save changes to the layout in `access`. `running_mark` shows
-    /// that this program may use the data folder. `database` holds the open
-    /// database. If a copy fails, the web page finds the reason in `report`.
+    /// Prepares to save changes to the layout in `access`. If `may_save` is
+    /// false, the thread saves nothing. If a copy of `database` fails, the web
+    /// page finds the reason in `report`.
     ///
     /// # Errors
     ///
@@ -105,6 +106,7 @@ impl LayoutSaver {
     pub fn new(
         data_folder: PathBuf,
         access: LayoutAccess,
+        may_save: bool,
         running_mark: Arc<RunningMark>,
         database: SharedDatabase,
         report: BackupReport,
@@ -115,6 +117,7 @@ impl LayoutSaver {
             data_folder,
             in_use_mark: InUseMark::new(access.clone(), install),
             access,
+            may_save,
             running_mark,
             database,
             ids: new_id_maker()?,
@@ -163,11 +166,12 @@ impl LayoutSaver {
 
     // Dispatch-R can copy the changes only while the layout is open. For this
     // reason, a layout that cannot be opened counts as a failed backup. If
-    // nobody has set the folder up, there is nothing to copy.
+    // Dispatch-R may not save in the folder, nobody expects a backup. A layout
+    // without a database has nothing to copy.
     fn report_closed_layout(&self, problem: &Problem) {
         // If another install has just written a copy, the next try finds out
         // who has the layout.
-        if problem.to_string() == NEW_COPY {
+        if [NEW_COPY, ONLY_READS].contains(&problem.to_string().as_str()) {
             return;
         }
 
@@ -202,6 +206,10 @@ impl LayoutSaver {
     }
 
     fn open(&mut self) -> Result<OpenDatabase, Problem> {
+        if !self.may_save {
+            return Err(ONLY_READS.into());
+        }
+
         let last_mark = self.in_use_mark.read()?;
 
         if let Some(other) = self.in_use_mark.other_install()? {
@@ -231,7 +239,16 @@ impl LayoutSaver {
         let backup_folder = all_backups.join(backup_name(now, id)?);
         make_folders(&[all_backups])?;
 
-        let reason = match open_layout(&self.data_folder, &self.access, &backup_folder)? {
+        let mut state = open_layout(&self.data_folder, &self.access, &backup_folder)?;
+
+        if matches!(state, LayoutState::NotSetUp) {
+            let layout_id = new_id(&mut self.ids, now)?;
+            set_up_layout(&self.data_folder, &self.access, layout_id)?;
+            tracing::info!("made a database for the layout");
+            state = open_layout(&self.data_folder, &self.access, &backup_folder)?;
+        }
+
+        let reason = match state {
             LayoutState::Open(layout) => {
                 log_restored(layout.restored.as_ref());
 
@@ -241,7 +258,7 @@ impl LayoutSaver {
 
                 "its folder may hold another layout, or its drive may not be connected"
             }
-            LayoutState::NotSetUp => NOT_SET_UP,
+            LayoutState::NotSetUp => "its new database is missing",
             LayoutState::Unanswered => {
                 "its folder may hold another layout, or an older version of this layout"
             }
@@ -356,7 +373,7 @@ fn log_if_new(line: String, last: &mut String) {
         return;
     }
 
-    if line.contains(NOT_SET_UP) {
+    if line.contains(ONLY_READS) {
         tracing::info!("{line}");
     } else if !line.is_empty() {
         tracing::warn!("{line}");
@@ -436,7 +453,7 @@ mod tests {
     use super::backup_state::backup_state;
     use super::folder_contents::contents;
     use super::{
-        LayoutSaver, NEW_COPY, NOT_SET_UP, RunningSaver, Times, log_if_new, log_problem,
+        LayoutSaver, NEW_COPY, ONLY_READS, RunningSaver, Times, log_if_new, log_problem,
         log_restored,
     };
     use crate::backup_report::BackupReport;
@@ -544,7 +561,7 @@ mod tests {
             let shared = SharedDatabase::default();
             let report = self.report.clone();
             let mut saver =
-                LayoutSaver::new(self.path("data"), self.access(), mark, shared, report)?;
+                LayoutSaver::new(self.path("data"), self.access(), true, mark, shared, report)?;
             saver.times = TIMES;
             saver.in_use_mark = saver.in_use_mark.with_short_pauses();
             Ok(saver)
@@ -700,15 +717,52 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_that_nobody_set_up_stays_the_same() -> TestResult {
-        let computer = Computer::new()?;
-        let before = contents(&computer.path("Club.jmri"))?;
-        assert!(computer.refusal()?.contains("nobody has set up"));
+    fn without_the_setting_no_file_changes() -> TestResult {
+        let computer = Computer::with_layout()?;
+        let before = contents(computer.folder.path())?;
+        let mut saver = computer.saver()?;
+        saver.may_save = false;
 
-        let saver = computer.start()?;
+        let saver = saver.start()?;
         wait(SEVERAL_TRIES);
         finish(saver)?;
-        assert_eq!(contents(&computer.path("Club.jmri"))?, before);
+        assert_eq!(contents(computer.folder.path())?, before);
+        assert_eq!(computer.failure()?, None);
+        Ok(())
+    }
+
+    // The second start has to find the database of the first start. Otherwise,
+    // the layout would get a new ID, and the first car would lose its fact.
+    #[test]
+    fn a_new_layout_keeps_its_database_after_a_restart() -> TestResult {
+        let computer = Computer::new()?;
+        let car = REQUEST.parse()?;
+        let facts = BTreeMap::from([("key".to_owned(), json!("PHW1"))]);
+
+        let mut saver = computer.saver()?;
+        let database = saver.open()?;
+        let first_id = database.layout_id();
+        database.save_facts(RequestSender::Join, BTreeMap::from([(car, facts)]))?;
+        saver.database.open(database);
+        let copier = saver.database.close().ok_or("the layout is closed")?;
+        saver.quit(copier)?;
+        assert!(computer.path(COPY).exists());
+
+        let database = computer.saver()?.open()?;
+        assert_eq!(database.layout_id(), first_id);
+        let keys = database.read(|database| database.facts_named("key"))?;
+        assert_eq!(keys, BTreeMap::from([(car, json!("PHW1"))]));
+        Ok(())
+    }
+
+    // An empty folder can be a drive that is not connected.
+    #[test]
+    fn an_empty_folder_gets_no_database() -> TestResult {
+        let computer = Computer::new()?;
+        fs::remove_file(computer.path("Club.jmri/roster.xml"))?;
+        assert!(computer.refusal()?.contains("its folder is empty"));
+        assert!(!computer.path("data").join("layouts").exists());
+        assert!(!computer.path("Club.jmri/dispatch-r").exists());
         Ok(())
     }
 
@@ -882,7 +936,7 @@ mod tests {
         let lines = logged(|| {
             let mut last = String::new();
 
-            for line in ["no drive", "no drive", NOT_SET_UP, NOT_SET_UP, "no drive"] {
+            for line in ["no drive", "no drive", ONLY_READS, ONLY_READS, "no drive"] {
                 log_if_new(line.to_owned(), &mut last);
             }
 
@@ -1111,7 +1165,7 @@ mod tests {
         let computer = Computer::new()?;
         remove_folder(&computer.path("Club.jmri"))?;
         let saver = computer.saver()?;
-        saver.report_closed_layout(&NOT_SET_UP.into());
+        saver.report_closed_layout(&ONLY_READS.into());
         assert_eq!(computer.failure()?, None);
         Ok(())
     }

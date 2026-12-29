@@ -1,8 +1,9 @@
-//! Makes the database of a made-up layout in a data folder. Dispatch-R cannot
-//! set up a layout's folder yet. The tests make the database here instead.
+//! Makes the database of a made-up layout in a data folder, so that a test can
+//! start with saved changes in it.
 
 use std::collections::BTreeMap;
 use std::error::Error;
+use std::fs;
 use std::path::Path;
 
 use dispatchrr_core::{PermanentId, RequestStamp};
@@ -12,6 +13,15 @@ use serde_json::{Value, json};
 use time::macros::utc_datetime;
 
 pub const LAYOUT_ID: &str = "3lzy4tq2wsk2b";
+
+/// Lets the server save changes. Call this function after
+/// `write_install_settings`.
+pub fn allow_changes(data_folder: &Path) -> Result<(), Box<dyn Error>> {
+    let file = data_folder.join("install.toml");
+    let settings = fs::read_to_string(&file).unwrap_or_default();
+    fs::write(file, format!("{settings}\nhome_network_may_change = true"))?;
+    Ok(())
+}
 
 /// Makes the database of the layout in the folder `layout`. The database has
 /// one saved request with `changes`.
@@ -25,6 +35,7 @@ pub fn set_up_layout_with_facts(
     changes: Vec<SavedChange>,
     facts: BTreeMap<PermanentId, BTreeMap<String, Value>>,
 ) -> Result<(), Box<dyn Error>> {
+    allow_changes(data_folder)?;
     let id = LAYOUT_ID.parse()?;
     let known = KnownLayout::open_at(data_folder, id, &data_folder.join("layout"))?;
     let mut database = LayoutDatabase::create(&known.database_file(), id)?;

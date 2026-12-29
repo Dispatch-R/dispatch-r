@@ -14,6 +14,7 @@ fn every_setting_is_read() -> Result<(), Box<dyn Error>> {
         own_addresses = ["trains.example", "localhost"]
         local_networks = ["2001:db8::/32"]
         layout_folder = 'D:\Trains\Pine Hollow'
+        home_network_may_change = true
         "#,
     )?;
     let expected = InstallSettings {
@@ -23,9 +24,18 @@ fn every_setting_is_read() -> Result<(), Box<dyn Error>> {
             local_networks: vec!["2001:db8::/32".parse()?],
         },
         layout_folder: r"D:\Trains\Pine Hollow".into(),
+        home_network_may_change: true,
     };
     assert_eq!(settings, expected);
 
+    Ok(())
+}
+
+// Many people still use the folder in another program.
+#[test]
+fn dispatch_r_only_reads_the_folder_without_the_setting() -> Result<(), Box<dyn Error>> {
+    let settings = "port = 8080\nown_addresses = []\nlayout_folder = 'pine-hollow'";
+    assert!(!read_install_settings(settings)?.home_network_may_change);
     Ok(())
 }
 

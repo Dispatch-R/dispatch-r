@@ -36,6 +36,7 @@ fn a_saved_change_is_in_the_database() -> Result<(), Box<dyn Error + Send + Sync
     let saver = LayoutSaver::new(
         data_folder.to_owned(),
         LayoutAccess::new(data_folder.join("layout"), vec![]),
+        true,
         Arc::new(RunningMark::claim(data_folder)?),
         database.clone(),
         BackupReport::new(prepared_answer("/backup").0),

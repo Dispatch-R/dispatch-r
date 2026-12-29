@@ -94,6 +94,7 @@ impl Server {
         let saver = LayoutSaver::new(
             data_folder.to_owned(),
             LayoutAccess::new(data_folder.join("layout"), vec![]),
+            true,
             Arc::new(RunningMark::claim(data_folder)?),
             database.clone(),
             BackupReport::new(prepared_answer("/backup").0),

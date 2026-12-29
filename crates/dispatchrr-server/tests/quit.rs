@@ -16,7 +16,7 @@ use std::fs;
 use common::copy_layout;
 use dispatchrr_layout_data::{LayoutDatabase, SaveMark};
 use folder_contents::contents;
-use layout_database::{LAYOUT_ID, set_up_layout};
+use layout_database::{LAYOUT_ID, allow_changes, set_up_layout};
 use server::{LONGEST_WAIT, Server, TestResult, start, write_install_settings};
 use tokio::process::Command;
 use tokio::time::timeout;
@@ -50,7 +50,7 @@ async fn wait_for_end(mut server: Server) -> TestResult {
 }
 
 #[tokio::test]
-async fn a_folder_that_nobody_set_up_stays_the_same_byte_for_byte() -> TestResult {
+async fn without_the_setting_the_folder_stays_the_same_byte_for_byte() -> TestResult {
     let folder = tempfile::tempdir()?;
     write_install_settings(folder.path())?;
     let layout = folder.path().join("layout");
@@ -58,10 +58,32 @@ async fn a_folder_that_nobody_set_up_stays_the_same_byte_for_byte() -> TestResul
     let before = contents(&layout)?;
 
     let mut server = start(folder.path())?;
-    wait_while_running(&mut server, "nobody has set up its folder").await?;
+    wait_while_running(&mut server, "Dispatch-R only reads the folder").await?;
     send("TERM", &mut server).await?;
     wait_for_end(server).await?;
     assert_eq!(contents(&layout)?, before);
+    Ok(())
+}
+
+// The first start has the setting but no database.
+#[tokio::test]
+async fn a_new_layout_opens_and_its_own_files_stay_the_same() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    write_install_settings(folder.path())?;
+    allow_changes(folder.path())?;
+    let layout = folder.path().join("layout");
+    copy_layout("sample.jmri", &layout)?;
+    let before = contents(&layout)?;
+
+    let mut server = start(folder.path())?;
+    wait_while_running(&mut server, "the layout is open for changes").await?;
+    assert!(layout.join("dispatch-r/in-use.json").exists());
+    send("TERM", &mut server).await?;
+    wait_for_end(server).await?;
+
+    let mut after = contents(&layout)?;
+    after.retain(|path, _| !path.starts_with(layout.join("dispatch-r")));
+    assert_eq!(after, before);
     Ok(())
 }
 
@@ -117,6 +139,7 @@ async fn a_last_copy_that_fails_ends_the_server_with_an_error() -> TestResult {
 async fn a_second_signal_ends_the_wait() -> TestResult {
     let folder = tempfile::tempdir()?;
     write_install_settings(folder.path())?;
+    allow_changes(folder.path())?;
     let layout = folder.path().join("layout");
     copy_layout("sample.jmri", &layout)?;
     fs::create_dir(layout.join("dispatch-r"))?;

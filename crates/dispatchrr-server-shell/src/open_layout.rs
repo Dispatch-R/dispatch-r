@@ -101,6 +101,32 @@ pub fn open_layout(
     }
 }
 
+/// Makes an empty database for the layout in `access`. Call this function only
+/// if [`open_layout`] returned [`LayoutState::NotSetUp`]. `layout_id` is a new
+/// ID. This function writes nothing in the layout's folder.
+///
+/// # Errors
+///
+/// Returns an error if the layout's folder is empty or cannot be read. A drive
+/// that is not connected can look like an empty folder. Also returns an error
+/// if the database cannot be made.
+pub fn set_up_layout(
+    data_folder: &Path,
+    access: &LayoutAccess,
+    layout_id: PermanentId,
+) -> Result<(), Problem> {
+    let location = access.layout_folder();
+    let contents = access.list(location)?.unwrap_or_default();
+
+    if contents.is_empty() {
+        return Err("its folder is empty. Its drive may not be connected".into());
+    }
+
+    let known = KnownLayout::open_at(data_folder, layout_id, location)?;
+    LayoutDatabase::create(&known.database_file(), layout_id)?.close()?;
+    Ok(())
+}
+
 // Dispatch-R writes the note before it makes the database. If Dispatch-R stops
 // between the two, the layout is not set up yet.
 pub(crate) fn find_known(data_folder: &Path, location: &Path) -> io::Result<Option<KnownLayout>> {

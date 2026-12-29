@@ -71,17 +71,31 @@ other folders. Dispatch-R reads those folders too. If JMRI saved different folde
 for each of your computers, Dispatch-R uses the folders in the shared settings.
 JMRI keeps the shared settings in `profile/profile.properties`.
 
-Dispatch-R never changes a file in these folders. If you still use the folders in
-JMRI, give Dispatch-R read-only access to them. You can mount the folders
-read-only. You can also use file permissions. If the folders are on a network
-share, you can make the share read-only. If Dispatch-R ever tries to change a
-file by mistake, the computer blocks the change.
+Dispatch-R never changes JMRI's files in these folders. If you still use the
+folders in JMRI, give Dispatch-R read-only access to them. You can mount the
+folders read-only. You can also use file permissions. If the folders are on a
+network share, you can make the share read-only. If Dispatch-R ever tries to
+change a file by mistake, the computer blocks the change.
 
 The layout's folder can be on another computer. Dispatch-R opens the network
 share that `layout_folder` is on. JMRI's settings can name a folder on a
 different share. A symbolic link in the layout's folder can lead to a different
 share too. If a folder is on a different share, Dispatch-R skips that folder and
 prints the reason.
+
+## Let Dispatch-R save its own data
+
+If you want Dispatch-R to keep its own data about your layout, add this line to
+`install.toml`:
+
+```toml
+home_network_may_change = true
+```
+
+Dispatch-R then makes a database in its data folder. It also makes a folder
+named `dispatch-r` in the layout's folder, for copies of the database. Use this
+line only with a copy of your layout's folder. If you use a container, leave out
+the `:ro` after `/layout`.
 
 ## Write the layout's settings
 
