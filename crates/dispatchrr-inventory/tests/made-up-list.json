@@ -15,6 +15,9 @@
         "model": "",
         "owner": "",
         "color": "Red",
+        "length": 40,
+        "weight": "2.5",
+        "built": "1957",
         "comment": "",
         "location_unknown": false,
         "out_of_service": false
@@ -61,6 +64,9 @@
         "model": "",
         "owner": "",
         "color": "Gray",
+        "length": 40,
+        "weight": "2.5",
+        "built": "1957",
         "comment": "",
         "location_unknown": false,
         "out_of_service": false
@@ -106,6 +112,9 @@
         "model": "",
         "owner": "",
         "color": "Gray",
+        "length": 40,
+        "weight": "2.5",
+        "built": "1957",
         "comment": "",
         "location_unknown": false,
         "out_of_service": false

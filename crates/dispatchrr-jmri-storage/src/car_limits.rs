@@ -1,10 +1,11 @@
 //! Finds the values of a car that [JMRI](https://www.jmri.org/) does not
-//! accept.
+//! accept, and the common type of a car.
 
-use dispatchrr_equipment::{CarLimits, CarValues};
+use dispatchrr_equipment::{CarLimits, CarValues, CommonType};
 use jmri_records::{accepts_road_number, accepts_text, accepts_weight};
 
 use crate::JmriStorage;
+use crate::type_names::car_type;
 
 impl CarLimits for JmriStorage {
     fn refused_fields(&self, car: &CarValues, full_road_number: &str) -> Vec<&'static str> {
@@ -45,5 +46,9 @@ impl CarLimits for JmriStorage {
         let bad_texts = texts.into_iter().filter(|(_, text)| !accepts_text(text));
         refused.extend(bad_texts.map(|(field, _)| field));
         refused
+    }
+
+    fn common_type(&self, type_name: &str) -> Option<CommonType> {
+        car_type(type_name)
     }
 }

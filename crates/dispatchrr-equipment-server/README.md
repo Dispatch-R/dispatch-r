@@ -17,6 +17,9 @@ saves the layout may not accept a value. The function saves nothing. See [record
 TODO: Use `apply_changes` in the server. The server needs this function to let a
 person add a car.
 
+`with_saved_changes` shows the saved changes on top of the values from the
+layout's files.
+
 [toml](https://crates.io/crates/toml) reads the settings file. We also looked at
 two other crates. [basic-toml](https://crates.io/crates/basic-toml) is no longer
 maintained. [toml_edit](https://crates.io/crates/toml_edit) is for programs that

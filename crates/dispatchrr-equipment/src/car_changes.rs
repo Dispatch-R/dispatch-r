@@ -11,8 +11,9 @@ use serde_json::{Map, Value};
 /// The values of a car that a person can enter. If a text is empty, nothing is
 /// recorded for that value.
 // TODO: Add the place of the car. A person needs the place to find the car.
-// TODO: Share the road name, owner, and comment with `CommonDetails`. A change
-// to one of these fields then needs only one edit.
+// TODO: Share the road name, owner, and comment with `CommonDetails`, and the
+// type, length, color, weight, and date with `ModelDetails`. A change to one of
+// these fields then needs only one edit.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CarValues {
@@ -24,7 +25,8 @@ pub struct CarValues {
     pub label_code: String,
     /// The type of car as the layout's program writes it, such as `HopCoal`.
     pub type_name: String,
-    /// The length of the real car, in the layout's unit. 0 means unknown.
+    /// The length in scale feet or scale meters. The home program chooses the
+    /// unit. 0 means unknown.
     pub length: u32,
     /// The color, such as Red.
     pub color: String,
@@ -62,6 +64,15 @@ pub enum CarChange {
         /// The new values.
         now: Map<String, Value>,
     },
+}
+
+impl CarChange {
+    /// The ID of the car that the change adds or changes.
+    pub fn record(&self) -> PermanentId {
+        match self {
+            Self::Add { record, .. } | Self::Change { record, .. } => *record,
+        }
+    }
 }
 
 /// The reason that a change cannot be made.

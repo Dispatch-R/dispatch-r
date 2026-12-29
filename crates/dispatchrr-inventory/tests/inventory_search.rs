@@ -29,6 +29,9 @@ const LIST_JSON: &str = r#"{
         "type_name": "Diesel",
         "common_type": "diesel",
         "color": "Red",
+        "length": 40,
+        "weight": "2.5",
+        "built": "1957",
         "location_unknown": true,
         "out_of_service": true
       },
@@ -137,6 +140,9 @@ fn switcher() -> InventoryItem {
             location_unknown: true,
             out_of_service: true,
             color: "Red".to_owned(),
+            length: 40,
+            weight: "2.5".to_owned(),
+            built: "1957".to_owned(),
         },
     }
 }

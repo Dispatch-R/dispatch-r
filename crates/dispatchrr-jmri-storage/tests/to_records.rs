@@ -42,6 +42,7 @@ fn every_car_and_locomotive_becomes_a_record() {
     let locations = locations().unwrap();
     let cars = cars(
         r#"<car roadName="PHW" roadNumber="300-0042" type="Boxcar" color="Red" owner="Sam"
+            length="40" weight="2.5" built="1957"
             comment="Runs well" locationId="1" secLocationId="1s2" outOfService="true"/>"#,
     )
     .unwrap();
@@ -68,6 +69,9 @@ fn every_car_and_locomotive_becomes_a_record() {
             location_unknown: false,
             out_of_service: true,
             color: "Red".to_owned(),
+            length: 40,
+            weight: "2.5".to_owned(),
+            built: "1957".to_owned(),
         },
     };
     let locomotive = EquipmentRecord {
@@ -87,6 +91,9 @@ fn every_car_and_locomotive_becomes_a_record() {
             location_unknown: true,
             out_of_service: false,
             color: String::new(),
+            length: 0,
+            weight: String::new(),
+            built: String::new(),
         },
     };
     assert_eq!(car_records(&cars, Some(&locations)), [car]);

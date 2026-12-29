@@ -73,6 +73,9 @@ fn made_up_item(number: usize, keys: fn(RecordKeys) -> ItemKeys) -> InventoryIte
             location_unknown: false,
             out_of_service: false,
             color: pick(COLORS, number),
+            length: 0,
+            weight: String::new(),
+            built: String::new(),
         },
     }
 }

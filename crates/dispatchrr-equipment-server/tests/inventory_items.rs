@@ -58,6 +58,9 @@ fn made_up() -> InventoryRecords {
     let mut boxcar = at("1s1", equipment("PHW100-0042-1", "PHW", "100-0042-1"));
     boxcar.details.type_name = String::from("Boxcar");
     boxcar.details.color = String::from("Red");
+    boxcar.details.length = 40;
+    boxcar.details.weight = String::from("2.5");
+    boxcar.details.built = String::from("1957");
     boxcar.details.common.owner = String::from("Sam");
     boxcar.details.common.comment = String::from("Runs well");
     let mut stored = at("2s1", equipment("200", "", "200"));
@@ -182,6 +185,9 @@ fn boxcar() -> InventoryItem {
             location_unknown: false,
             out_of_service: false,
             color: "Red".to_owned(),
+            length: 40,
+            weight: "2.5".to_owned(),
+            built: "1957".to_owned(),
         },
     }
 }
@@ -332,11 +338,16 @@ fn locomotives_with_only_a_dcc_record_come_last() {
 fn a_locomotive_with_only_a_dcc_record_has_the_values_from_that_record() {
     let items = with_dcc().items(Some(&confirmed()));
     let mut expected = boxcar();
-    expected.details.common.full_road_number = String::from("13-0043");
-    expected.details.type_name = String::new();
-    expected.details.common.owner = String::from("Club");
-    expected.details.color = String::new();
-    expected.details.common.comment = String::from("Runs warm");
+    expected.details = ModelDetails {
+        common: CommonDetails {
+            road_name: String::from("PHW"),
+            full_road_number: String::from("13-0043"),
+            model: String::new(),
+            owner: String::from("Club"),
+            comment: String::from("Runs warm"),
+        },
+        ..ModelDetails::default()
+    };
     expected.keys = ItemKeys::Locomotive(RecordKeys::Dcc("Old 13".to_owned()));
     expected.road_number = RoadNumber {
         code: Some("0043".to_owned()),

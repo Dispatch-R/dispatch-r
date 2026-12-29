@@ -12,7 +12,7 @@ use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::{CarValues, DccRecord, EquipmentRecord, Place};
+use crate::{CarValues, CommonType, DccRecord, EquipmentRecord, Place};
 
 // TODO: Move `LayoutFiles`, `ReadError`, and `ReadResult` to a crate of their
 // own. The server shell and the code that reads tracks and signals will need
@@ -51,14 +51,18 @@ pub trait EquipmentStorage: Debug + Send + Sync {
     fn file_name(&self, records: RecordType, error: &ReadError) -> Option<String>;
 }
 
-/// Checks the values of a car against the limits of the program that the layout
-/// comes from. Each storage module does this for one program. The code that
-/// changes a car then works for the files of any program.
-pub trait CarLimits {
+/// The limits of the layout's program for the values of a car. Each storage
+/// module has the limits of one program. The code that changes a car then works
+/// for the files of any program.
+pub trait CarLimits: Debug + Send + Sync {
     /// Lists the fields of [`CarValues`] that the program cannot save, or that
     /// its own windows refuse. `full_road_number` includes the label code, such
     /// as `12345-0042`.
     fn refused_fields(&self, car: &CarValues, full_road_number: &str) -> Vec<&'static str>;
+
+    /// Finds the common type that matches the program's name for a type of car,
+    /// such as `HopCoal`. Returns `None` if no common type matches.
+    fn common_type(&self, type_name: &str) -> Option<CommonType>;
 }
 
 /// Opens a layout's files for a storage module. If a file cannot be read, the
@@ -104,7 +108,7 @@ pub struct EquipmentFolders {
 }
 
 /// The types of record in a layout.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RecordType {
     /// The places on the layout.
     Place,

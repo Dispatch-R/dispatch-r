@@ -10,8 +10,12 @@ mod apply_changes;
 mod check_codes;
 mod copy_numbers;
 mod inventory_items;
+mod item_ids;
+mod saved_values;
 mod settings_file;
 
 pub use apply_changes::{ChangesResult, ListedItem, apply_changes};
 pub use inventory_items::InventoryRecords;
+pub use item_ids::{ItemIds, ItemKey, item_key};
+pub use saved_values::SavedValues;
 pub use settings_file::{SettingsError, read_settings};

@@ -3,6 +3,7 @@
 //! `docs/architecture/0005-inventory.md` for the rules.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU8;
 
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
@@ -28,6 +29,30 @@ pub struct ListedItem {
 }
 
 impl ListedItem {
+    pub(crate) fn new_car(values: CarValues, settings: &LayoutSettings) -> Self {
+        Self {
+            item_type: RecordType::Car,
+            values,
+            label_codes: settings.label_codes,
+            item_number: String::new(),
+        }
+        .with_place_for_code()
+    }
+
+    // If the layout does not use label codes any more, a saved code stays in
+    // the comment. A person can then still find the car by its code.
+    pub(crate) fn with_place_for_code(mut self) -> Self {
+        let digits = u8::try_from(self.values.label_code.len()).ok();
+
+        if let (LabelCodes::Unused, Some(digits)) =
+            (self.label_codes, digits.and_then(NonZeroU8::new))
+        {
+            self.label_codes = LabelCodes::InComment(digits);
+        }
+
+        self
+    }
+
     /// The road number as the layout's program has it, such as `12345-0042-1`.
     pub fn full_road_number(&self) -> String {
         let (number, code) = (&self.values.road_number, &self.values.label_code);
@@ -37,6 +62,16 @@ impl ListedItem {
             _ if code.is_empty() || !is_after_number => number.clone(),
             "" => format!("{number}-{code}"),
             item_number => format!("{number}-{code}-{item_number}"),
+        }
+    }
+
+    /// The comment as the layout's program has it, such as `0042 Runs well`.
+    pub fn full_comment(&self) -> String {
+        let (code, comment) = (&self.values.label_code, &self.values.comment);
+
+        match self.label_codes {
+            LabelCodes::InComment(_) => format!("{code} {comment}").trim().to_owned(),
+            _ => comment.clone(),
         }
     }
 }
@@ -207,7 +242,10 @@ fn new_values(
     Ok(new)
 }
 
-fn with_changes(values: &CarValues, changes: &Map<String, Value>) -> serde_json::Result<CarValues> {
+pub(crate) fn with_changes(
+    values: &CarValues,
+    changes: &Map<String, Value>,
+) -> serde_json::Result<CarValues> {
     let mut fields = fields(values)?;
     fields.extend(changes.clone());
     serde_json::from_value(Value::Object(fields))
