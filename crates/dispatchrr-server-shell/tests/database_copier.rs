@@ -2,10 +2,13 @@
 //! 7 of `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules
 //! that they check.
 
+#[path = "common/backup_state.rs"]
+mod backup_state;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
@@ -13,15 +16,21 @@ use std::thread;
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
+use axum::Router;
+use dispatchrr_core::backup::{BackupProblem, BackupState};
 use dispatchrr_core::{PermanentIdMaker, RequestStamp};
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedRequest};
+use dispatchrr_server_shell::backup_report::BackupReport;
 use dispatchrr_server_shell::database_copier::{DatabaseCopier, Pauses, Problem, RunningCopier};
 use dispatchrr_server_shell::known_layouts::KnownLayout;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
+use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use serde_json::json;
 use tempfile::{TempDir, tempdir};
 use time::UtcDateTime;
 use time::macros::utc_datetime;
+
+use backup_state::backup_state;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -42,6 +51,8 @@ const OFTEN: Pauses = Pauses {
 /// `Club.jmri` is the layout's folder, and `data` is Dispatch-R's data folder.
 struct Computer {
     folder: TempDir,
+    report: BackupReport,
+    pages: Router,
     database: Arc<Mutex<LayoutDatabase>>,
 }
 
@@ -53,7 +64,13 @@ impl Computer {
         let file = folder.path().join("data/layout.sqlite3");
         let database = LayoutDatabase::create(&file, LAYOUT_ID.parse()?)?;
         let database = Arc::new(Mutex::new(database));
-        Ok(Self { folder, database })
+        let (answer, pages) = prepared_answer("/backup");
+        Ok(Self {
+            folder,
+            report: BackupReport::new(answer),
+            pages,
+            database,
+        })
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -81,6 +98,7 @@ impl Computer {
             temporary_file: self.path("data/layout.sqlite3.copy"),
             ids: PermanentIdMaker::new(7),
             pauses,
+            report: self.report.clone(),
         };
         copier.start(check)
     }
@@ -98,6 +116,46 @@ impl Computer {
         let mut database = database.map_err(|error| error.to_string())?;
         database.save(&request)?;
         Ok(())
+    }
+
+    fn state(&self) -> Result<BackupState, String> {
+        backup_state(&self.pages).map_err(|problem| problem.to_string())
+    }
+
+    fn wait_for_state(
+        &self,
+        is_right: impl Fn(&BackupState) -> bool,
+    ) -> Result<BackupState, Box<dyn Error>> {
+        let end = Instant::now() + LONGEST_WAIT;
+
+        loop {
+            let state = self.state()?;
+
+            if is_right(&state) {
+                return Ok(state);
+            }
+
+            if Instant::now() > end {
+                return Err(format!("waited too long: {state:?}").into());
+            }
+
+            thread::yield_now();
+        }
+    }
+
+    // The copier writes the note after it writes the copy.
+    fn wait_for_last_contact(&self) -> Result<i64, Box<dyn Error>> {
+        let end = Instant::now() + LONGEST_WAIT;
+
+        while Instant::now() < end {
+            if let Some(time) = self.known()?.last_contact() {
+                return Ok(time.unix_timestamp() * 1000);
+            }
+
+            thread::yield_now();
+        }
+
+        Err("the note has no time".into())
     }
 
     fn copies(&self) -> Result<BTreeSet<String>, Box<dyn Error>> {
@@ -145,6 +203,21 @@ fn finish(copier: RunningCopier) -> TestResult {
     thread::spawn(move || sender.send(copier.finish()));
     let answer = answer.recv_timeout(LONGEST_WAIT)?;
     answer.map_err(|problem| problem.to_string().into())
+}
+
+// Windows refuses to move a folder while the copier has a file in it open.
+fn move_folder(from: &Path, to: &Path) -> TestResult {
+    let end = Instant::now() + LONGEST_WAIT;
+
+    while let Err(error) = fs::rename(from, to) {
+        if Instant::now() > end {
+            return Err(error.into());
+        }
+
+        thread::yield_now();
+    }
+
+    Ok(())
 }
 
 fn names<const COUNT: usize>(names: [&str; COUNT]) -> BTreeSet<String> {
@@ -396,6 +469,9 @@ fn the_time_of_the_last_contact_stays_if_the_last_copy_is_lost() -> TestResult {
     fs::rename(extras.join("layout-1.sqlite3"), older_copy)?;
 
     time_of_last_contact_stays(&computer, &checks)?;
+    // The folder no longer has the newest changes.
+    let failure = computer.state()?.failure.ok_or("no failure")?;
+    assert_eq!(failure.reason, BackupProblem::Other);
     finish(copier)
 }
 
@@ -422,4 +498,100 @@ fn time_of_last_contact_stays(computer: &Computer, checks: &Receiver<()>) -> Tes
 
     assert_eq!(computer.known()?.last_contact(), time);
     Ok(())
+}
+
+#[test]
+fn the_page_learns_why_copies_fail_and_when_they_work_again() -> TestResult {
+    let computer = Computer::new()?;
+    let copier = computer.start_copier(NO_PAUSES)?;
+    computer.wait_for_copy("layout-1.sqlite3")?;
+    assert_eq!(computer.state()?, BackupState::default());
+
+    let club = computer.path("Club.jmri");
+    let away = computer.path("unplugged");
+    let last_backup = computer.wait_for_last_contact()?;
+    move_folder(&club, &away)?;
+    copier.database_changed();
+    let has_failed = |state: &BackupState, tries| {
+        let failure = state.failure.as_ref();
+        failure.is_some_and(|failure| failure.failed_tries >= tries)
+    };
+    let state = computer.wait_for_state(|state| has_failed(state, 3))?;
+    let failure = state.failure.ok_or("no failure")?;
+    assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+    assert_eq!(failure.last_backup, Some(last_backup));
+
+    move_folder(&away, &club)?;
+    computer.wait_for_state(|state| state.failure.is_none())?;
+    finish(copier)
+}
+
+#[test]
+fn the_page_learns_that_the_folder_is_lost_while_nobody_works() -> TestResult {
+    let computer = Computer::new()?;
+    let (sender, checks) = channel();
+    let copier = computer.start_with_check(OFTEN, move || Ok(sender.send(())?))?;
+    // The copier checks once before the copy, and again after the copy.
+    wait_for_checks(&checks, 2)?;
+    move_folder(&computer.path("Club.jmri"), &computer.path("unplugged"))?;
+    let state = computer.wait_for_state(|state| state.failure.is_some())?;
+    let failure = state.failure.ok_or("no failure")?;
+    assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+    move_folder(&computer.path("unplugged"), &computer.path("Club.jmri"))?;
+    computer.wait_for_state(|state| state.failure.is_none())?;
+    finish(copier)
+}
+
+#[test]
+fn a_layout_that_never_had_a_copy_has_no_time() -> TestResult {
+    let computer = Computer::new()?;
+    fs::write(computer.path("Club.jmri/roster.xml"), "<roster/>")?;
+    let copier = computer.start_with_check(NO_PAUSES, || Err("no".into()))?;
+    let state = computer.wait_for_state(|state| state.failure.is_some())?;
+    let failure = state.failure.ok_or("no failure")?;
+    assert_eq!(failure.last_backup, None);
+    assert_eq!(failure.reason, BackupProblem::Other);
+    assert!(finish(copier).is_err());
+    Ok(())
+}
+
+#[test]
+fn the_page_learns_that_the_database_is_damaged() -> TestResult {
+    let computer = Computer::new()?;
+    let file = computer.path("data/damaged.sqlite3");
+    drop(LayoutDatabase::create(&file, LAYOUT_ID.parse()?)?);
+    damage_requests(&file)?;
+    let damaged = LayoutDatabase::open(&file, LAYOUT_ID.parse()?)?;
+    *computer
+        .database
+        .lock()
+        .map_err(|error| error.to_string())? = damaged;
+    let copier = computer.start_copier(NO_PAUSES)?;
+    let state = computer.wait_for_state(|state| state.failure.is_some())?;
+    let failure = state.failure.ok_or("no failure")?;
+    assert_eq!(failure.reason, BackupProblem::DamagedData);
+    assert!(finish(copier).is_err());
+    Ok(())
+}
+
+// Writes over the first page of the table with the requests, and over the first
+// page of each index of that table.
+fn damage_requests(file: &Path) -> TestResult {
+    let database = rusqlite::Connection::open(file)?;
+    let page_size: u32 = database.query_row("PRAGMA page_size", [], |row| row.get(0))?;
+    let page_size = usize::try_from(page_size)?;
+    let pages: Vec<u32> = database
+        .prepare("SELECT rootpage FROM sqlite_schema WHERE tbl_name = 'request'")?
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    drop(database);
+    let mut bytes = fs::read(file)?;
+
+    for page in pages {
+        let start = (usize::try_from(page)? - 1) * page_size;
+        let page = bytes.get_mut(start..start + page_size);
+        page.ok_or("the page is missing")?.fill(0xff);
+    }
+
+    Ok(fs::write(file, bytes)?)
 }

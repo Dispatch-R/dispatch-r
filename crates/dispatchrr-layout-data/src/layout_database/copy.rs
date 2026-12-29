@@ -6,7 +6,7 @@ use std::fmt;
 use std::path::Path;
 
 use rusqlite::types::{ToSqlOutput, ValueRef};
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, ErrorCode, OpenFlags};
 
 use super::row_checksum::{add_row_checksum, find_damaged_table};
 use super::{FILE_LOCK, LayoutDatabase};
@@ -110,6 +110,25 @@ impl fmt::Display for CopyError {
     }
 }
 
+impl CopyError {
+    /// Returns true if the database or its copy is damaged.
+    pub fn is_damage(&self) -> bool {
+        match self {
+            Self::Damaged(_) => true,
+            Self::Database(error) => matches!(
+                error.sqlite_error_code(),
+                Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)
+            ),
+        }
+    }
+
+    /// Returns true if the disk of the database or of its copy is full.
+    pub fn is_disk_full(&self) -> bool {
+        matches!(self, Self::Database(error)
+            if error.sqlite_error_code() == Some(ErrorCode::DiskFull))
+    }
+}
+
 impl Error for CopyError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
@@ -128,6 +147,25 @@ mod tests {
     use rusqlite::functions::FunctionFlags;
 
     use super::{CopyError, LayoutDatabase, add_row_checksum, check};
+
+    #[test]
+    fn a_copy_error_names_damage_and_a_full_disk() {
+        let from_sqlite = |code| {
+            let code = rusqlite::ffi::Error::new(code);
+            CopyError::Database(rusqlite::Error::SqliteFailure(code, None))
+        };
+
+        for (error, is_damage, is_disk_full) in [
+            (CopyError::Damaged("Page 3".to_owned()), true, false),
+            (from_sqlite(rusqlite::ffi::SQLITE_CORRUPT), true, false),
+            (from_sqlite(rusqlite::ffi::SQLITE_NOTADB), true, false),
+            (from_sqlite(rusqlite::ffi::SQLITE_FULL), false, true),
+            (from_sqlite(rusqlite::ffi::SQLITE_IOERR), false, false),
+        ] {
+            assert_eq!(error.is_damage(), is_damage, "{error:?}");
+            assert_eq!(error.is_disk_full(), is_disk_full, "{error:?}");
+        }
+    }
 
     // `copy_into` changes the row of the table `layout`. SQLite then calculates
     // a new checksum for that row.

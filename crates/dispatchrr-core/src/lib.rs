@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 
 pub mod address;
+pub mod backup;
 pub mod id;
 pub mod permission;
 pub mod request;
