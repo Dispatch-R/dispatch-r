@@ -8,7 +8,8 @@
 //! [`running_mark`] keeps two running programs out of the same data folder.
 //! [`in_use_mark`] keeps two installs from changing the same layout.
 //! [`database_copy`] writes a copy of the layout's database into the layout's
-//! folder. [`database_copier`] makes such a copy after each change.
+//! folder. [`database_copier`] makes such a copy after each change. If these
+//! copies fail, the web page finds the reason in [`backup_report`].
 //! [`database_restore`] replaces a damaged database with the newest good copy.
 //! [`known_layouts`] finds the database that belongs to a layout's folder.
 //! [`open_layout`] opens the layout's database and compares it with the copy in
@@ -29,6 +30,7 @@
 // Cargo.toml stops using the workspace lints.
 #![forbid(unsafe_code)]
 
+pub mod backup_report;
 pub mod backups;
 pub mod data_folder;
 pub mod database_copier;

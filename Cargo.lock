@@ -1455,6 +1455,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "ipnet",
+ "rusqlite",
  "rust-embed",
  "rustix",
  "serde",

@@ -24,8 +24,8 @@
 //! this project needs its own code. A person would also need Litestream to
 //! restore a copy that Litestream made.
 //!
-//! TODO: show on the screen that a copy failed. The copier only writes the
-//! reason in the log, and few people read the log.
+//! TODO: show on the web page that a copy failed. The page can already ask the
+//! server for the [`BackupReport`].
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -36,9 +36,10 @@ use std::time::{Duration, Instant};
 use std::{io, mem};
 
 use dispatchrr_core::{PermanentId, PermanentIdMaker};
-use dispatchrr_layout_data::{LayoutDatabase, SaveMark};
+use dispatchrr_layout_data::{CopyError, LayoutDatabase, SaveMark};
 use time::UtcDateTime;
 
+use crate::backup_report::{BackupReport, reason_for};
 use crate::backups::backup_folder;
 use crate::database_copy::{
     DatabaseCopyError, copy_database, delete_old_backups, newest_copy_number, write_database_copy,
@@ -95,6 +96,8 @@ pub struct DatabaseCopier {
     pub ids: PermanentIdMaker,
     /// How long the copier waits before each copy and each update of the time.
     pub pauses: Pauses,
+    /// The web page reads this report. It shows whether the copies fail.
+    pub report: BackupReport,
 }
 
 /// A copier that is at work. Before Dispatch-R quits, call
@@ -159,6 +162,13 @@ impl DatabaseCopier {
 
             log_answer(&answer, &mut logged);
 
+            match &answer {
+                Ok(_) => self.report.worked(),
+                Err(problem) => self
+                    .report
+                    .failed(reason_for(problem, &self.access), self.known.last_contact()),
+            }
+
             if is_last {
                 return answer.map(drop);
             }
@@ -194,6 +204,14 @@ impl DatabaseCopier {
 
             let answer = check().and_then(|()| self.update_last_contact(last_copy));
 
+            match &answer {
+                Ok(_) => self.report.worked(),
+                Err(problem) => {
+                    let last_contact = self.known.last_contact();
+                    self.report.has_problem(problem, &self.access, last_contact);
+                }
+            }
+
             // A good answer must not hide a problem with an old copy.
             if answer.is_err() || *logged == Logged::NewCopy {
                 log_answer(&answer, logged);
@@ -226,7 +244,8 @@ impl DatabaseCopier {
         // If the server panics during a save, SQLite takes back the whole save.
         // The copier can still copy the database after that.
         let mut database = self.database.lock().unwrap_or_else(PoisonError::into_inner);
-        let mark = database.save_mark()?;
+        let mark = database.save_mark().map_err(CopyError::from);
+        let mark = mark.map_err(DatabaseCopyError::from)?;
         let copy = copy_database(&mut database, &self.temporary_file, newest)?;
         drop(database);
 

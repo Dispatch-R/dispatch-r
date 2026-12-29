@@ -103,7 +103,7 @@ pub fn open_layout(
 
 // Dispatch-R writes the note before it makes the database. If Dispatch-R stops
 // between the two, the layout is not set up yet.
-fn find_known(data_folder: &Path, location: &Path) -> io::Result<Option<KnownLayout>> {
+pub(crate) fn find_known(data_folder: &Path, location: &Path) -> io::Result<Option<KnownLayout>> {
     let known = KnownLayout::all(data_folder)?
         .into_iter()
         .find(|layout| layout.was_at(location));

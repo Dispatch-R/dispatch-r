@@ -22,10 +22,11 @@ use dispatchrr_jmri_storage::JmriStorage;
 use dispatchrr_server::layout_refresh::start_refreshing;
 use dispatchrr_server::open_layout::OpenLayout;
 use dispatchrr_server::quit::{asked_to_quit, finish_saving};
+use dispatchrr_server_shell::backup_report::BackupReport;
 use dispatchrr_server_shell::data_folder::{DataFolderPlace, data_folder_warning};
 use dispatchrr_server_shell::install_settings::read_install_settings;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
-use dispatchrr_server_shell::layout_saver::{LayoutSaver, RunningSaver};
+use dispatchrr_server_shell::layout_saver::LayoutSaver;
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use dispatchrr_server_shell::running_mark::{RunningMark, RunningMarkError};
 use dispatchrr_server_shell::web_page::web_page;
@@ -89,10 +90,12 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let layout = OpenLayout::new(Box::new(JmriStorage::default()), access.clone());
     let (items, items_router) = prepared_answer("/api/v0/equipment/items");
     start_refreshing(layout, layout_settings, items)?;
-    let pages = web_page::<Page>().merge(items_router);
+    let (backups, backups_router) = prepared_answer("/api/v0/layout/backup");
+    let report = BackupReport::new(backups);
+    let pages = web_page::<Page>().merge(items_router).merge(backups_router);
 
     let saver = running_mark
-        .map(|mark| start_saver(data_folder, access, mark))
+        .map(|mark| LayoutSaver::new(data_folder, access, mark, report)?.start())
         .transpose()?;
 
     let served = tokio::select! {
@@ -112,14 +115,6 @@ async fn run() -> Result<(), Box<dyn Error>> {
     }
 
     Ok(served?)
-}
-
-fn start_saver(
-    data_folder: PathBuf,
-    access: LayoutAccess,
-    running_mark: Arc<RunningMark>,
-) -> io::Result<RunningSaver> {
-    LayoutSaver::new(data_folder, access, running_mark)?.start()
 }
 
 // A person can still look at a layout if Dispatch-R may not write in its data
