@@ -42,9 +42,16 @@ class RiskWording(unittest.TestCase):
         reasons += [describe_risk.level(["a"], 0, [])[1], describe_risk.level([], 1, [])[1]]
         self.assertEqual(len(set(reasons)), len(reasons))
 
+        self.check_wording("\n\n".join(f"**Risk: high.** {reason}" for reason in reasons))
+
+    def test_a_file_name_that_contains_a_project_name_passes_the_wording_rules(self):
+        names = describe_risk.short_names(["ruff.toml", "clippy.toml", "lychee.toml"])
+        self.check_wording(describe_risk.list_changed(names, "tool", "tools"))
+
+    def check_wording(self, text):
         with tempfile.TemporaryDirectory() as folder:
             description = Path(folder, "description.md")
-            description.write_text("\n\n".join(f"**Risk: high.** {reason}" for reason in reasons), encoding="utf-8")
+            description.write_text(text, encoding="utf-8")
             # The second command has more rules, and it checks only the text of agents.
             for command in (
                 ["vale", "--config", str(SCRIPTS.parent / ".vale.ini")],

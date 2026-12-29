@@ -147,7 +147,7 @@ class DescribeRisk(unittest.TestCase):
         self.git("commit", "-q", "-m", "change")
         self.write(PROTECTED_LIST, "# A list.\n")
         self.git("commit", "-q", "-m", "shorten the list")
-        self.assertIn("1 protected file changed: src/password.rs.", self.describe())
+        self.assertIn("1 protected file changed: `src/password.rs`.", self.describe())
 
     def test_a_deleted_file_counts(self):
         self.git("rm", "-q", MOVES_FILES)
@@ -193,8 +193,8 @@ class DescribeRisk(unittest.TestCase):
             self.write(f"scripts/check-{number}.py", "pass\n")
 
         printed = self.after("scripts/check-9.py", "pass\n")
-        self.assertIn("10 checks or tools for developers changed: scripts/check-0.py,", printed)
-        self.assertIn("scripts/check-6.py, and 3 more.", printed)
+        self.assertIn("10 checks or tools for developers changed: `scripts/check-0.py`,", printed)
+        self.assertIn("`scripts/check-6.py`, and 3 more.", printed)
 
     def test_the_text_goes_above_the_description_and_replaces_an_old_one(self):
         self.after(CODE, "fn d() {}\n")

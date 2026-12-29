@@ -158,8 +158,8 @@ def describe(base):
 
     facts = [
         size and f"{count(size, 'line', 'lines')} of the program changed. The limit is {change_size.LIMIT}.",
-        list_changed(protected, "protected file", "protected files"),
-        list_changed(checks, "check or tool for developers", "checks or tools for developers"),
+        list_changed(short_names(protected), "protected file", "protected files"),
+        list_changed(short_names(checks), "check or tool for developers", "checks or tools for developers"),
         named and list_changed(named, "requirement", "requirements"),
         records and list_changed(records, "decision record", "decision records"),
         assertions and f"{count(assertions, 'test assertion', 'test assertions')} changed or removed.",
@@ -168,15 +168,21 @@ def describe(base):
     return f"{START}\n**Risk: {risk}.** {reason}\n\n**Found by a program:**\n\n{found}\n{END}"
 
 
+def short_names(files):
+    """Returns the name of each file and its folder. Without the folder, two files named mod.rs would look the same.
+    The names are formatted as code. If a name such as `ruff.toml` is not code, the wording check reads a part of it as
+    the name of a project. The check then asks for a link to the project.
+    """
+    return ["`" + "/".join(file.split("/")[-2:]) + "`" for file in files]
+
+
 def list_changed(names, one, many):
     """Returns a sentence that counts the changed items and names the first few."""
     if not names:
         return f"No {many} changed."
 
     more = f", and {len(names) - NAMES_SHOWN} more" if len(names) > NAMES_SHOWN else ""
-    # Many files have the same name, such as mod.rs, so the folder is printed too.
-    short = ", ".join("/".join(name.split("/")[-2:]) for name in names[:NAMES_SHOWN])
-    return f"{count(len(names), one, many)} changed: {short}{more}."
+    return f"{count(len(names), one, many)} changed: {', '.join(names[:NAMES_SHOWN])}{more}."
 
 
 def main():
