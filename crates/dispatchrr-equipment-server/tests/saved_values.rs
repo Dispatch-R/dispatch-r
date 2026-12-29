@@ -26,7 +26,8 @@ const HOPPER: &str = "3m2vhd6pcfs2b";
 const ENGINE: &str = "3m2vhd6pcfs2c";
 const NEW: &str = "3m2vhd6pcfs2e";
 
-// Stands in for a program that has a type of car named `Tank Food`.
+// The tests use these limits instead of the limits of a real program. The
+// made-up program has a type of car named `Tank Food`.
 #[derive(Debug)]
 struct MadeUpLimits;
 

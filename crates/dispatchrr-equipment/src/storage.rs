@@ -51,17 +51,18 @@ pub trait EquipmentStorage: Debug + Send + Sync {
     fn file_name(&self, records: RecordType, error: &ReadError) -> Option<String>;
 }
 
-/// The limits of the layout's program for the values of a car. Each storage
-/// module has the limits of one program. The code that changes a car then works
-/// for the files of any program.
+/// Each storage module gives the limits of its railroad program for the values
+/// of a car. The code that changes a car can then work for the files of any
+/// program.
 pub trait CarLimits: Debug + Send + Sync {
     /// Lists the fields of [`CarValues`] that the program cannot save, or that
     /// its own windows refuse. `full_road_number` includes the label code, such
     /// as `12345-0042`.
     fn refused_fields(&self, car: &CarValues, full_road_number: &str) -> Vec<&'static str>;
 
-    /// Finds the common type that matches the program's name for a type of car,
-    /// such as `HopCoal`. Returns `None` if no common type matches.
+    /// Finds the common type for a type of car. `type_name` is the name that
+    /// the program uses, such as `HopCoal`. Returns `None` if no common type
+    /// matches.
     fn common_type(&self, type_name: &str) -> Option<CommonType>;
 }
 
