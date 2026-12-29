@@ -13,6 +13,7 @@ mod label_form;
 mod layout_items;
 mod page_buttons;
 mod search_form;
+mod send_change;
 mod shop;
 mod type_text;
 
@@ -21,8 +22,8 @@ use dispatchrr_core::TextFile;
 pub use equipment_list::EquipmentList;
 pub use find::Find;
 pub use find_page::FindPage;
-pub use label_form::{CarToLabel, ChangeTask, LabelMaker};
-pub use layout_items::LayoutItems;
+pub use label_form::{ChangeTask, LabelMaker};
+pub use layout_items::{LayoutItems, Saving};
 pub use shop::SHOP;
 
 /// Sets where each part of the screens goes on the page. Each look adds its own

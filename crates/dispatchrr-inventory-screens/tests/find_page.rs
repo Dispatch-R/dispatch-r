@@ -8,17 +8,18 @@ use std::time::Duration;
 
 use dioxus::core::anyhow;
 use dioxus::prelude::*;
-use dispatchrr_core::TextFile;
-use dispatchrr_equipment::{CommonType, InventoryItem};
+use dispatchrr_core::{PermanentId, PermanentIdMaker, TextFile};
+use dispatchrr_equipment::{CarValues, CommonType, InventoryItem};
 use dispatchrr_inventory::{ItemList, LayoutPart, UnreadablePart};
-use dispatchrr_inventory_screens::{FindPage, LayoutItems, TEXT_FILES};
+use dispatchrr_inventory_screens::{FindPage, LayoutItems, Saving, TEXT_FILES};
 use dispatchrr_web_shell::browser::{Answer, BrowserTask};
 use dispatchrr_web_shell::requests::RequestTimes;
-use dispatchrr_web_shell::words::Words;
+use dispatchrr_web_shell::words::{self, Words};
 use futures_timer::Delay;
 use gibberish::untranslated_text;
-use made_up_items::boxcar;
-use screen::LAST_BUTTON;
+use made_up_items::{ID, boxcar};
+use screen::{LAST_BUTTON, form_data};
+use serde_json::{Value, json};
 
 #[path = "../../dispatchrr-web-shell/tests/common/gibberish.rs"]
 mod gibberish;
@@ -36,6 +37,8 @@ const NO_NEWER_LIST: &str = "Can't get a newer list. This list is from";
 const TRY_AGAIN: &str = r#"data-control="try-again""#;
 const SEARCH_BOX: &str = r#"id="find""#;
 const HEADING: &str = r#"<h1 class="hidden-text" aria-busy=false>Find</h1>"#;
+
+const LAYOUT: &str = "3333333333333";
 
 const NEVER: Duration = Duration::from_secs(3600);
 const OFTEN: RequestTimes = RequestTimes {
@@ -74,6 +77,12 @@ struct Server {
     most_running: usize,
     /// Counts how many times the page read a whole file.
     files_read: usize,
+    /// The answers to the next changes. `None` means that the answer is lost.
+    change_answers: Vec<Option<Value>>,
+    changes: Vec<Value>,
+    ids_made: u64,
+    /// The next request for the list gets this answer after some time.
+    late_reply: Option<Reply>,
 }
 
 thread_local! {
@@ -109,8 +118,11 @@ fn fake_download(address: &'static str) -> BrowserTask<Result<Answer>> {
         let running = RunningRequest::start();
 
         // An answer from a real server takes a moment.
-        Delay::new(Duration::from_millis(5)).await;
+        let late_reply = server(|server| server.late_reply.take());
+        let wait = if late_reply.is_some() { 50 } else { 5 };
+        Delay::new(Duration::from_millis(wait)).await;
         let (reply, time) = server(|server| (server.reply.clone(), server.time));
+        let reply = late_reply.unwrap_or(reply);
         let answer = |status, etag: Option<&str>, text| Answer {
             status,
             etag: etag.map(str::to_owned),
@@ -145,6 +157,31 @@ fn fake_download(address: &'static str) -> BrowserTask<Result<Answer>> {
             }
         }
     })
+}
+
+fn fake_upload(address: &'static str, json: String) -> BrowserTask<Result<Answer>> {
+    Box::pin(async move {
+        assert_eq!(address, "/api/v0/requests");
+        let answer = server(|server| {
+            server.changes.push(serde_json::from_str(&json)?);
+            Ok::<_, serde_json::Error>(server.change_answers.remove(0))
+        })?;
+        let json = answer.ok_or_else(|| anyhow!("the answer is lost"))?;
+        Ok(Answer {
+            status: 200,
+            etag: None,
+            time: 0.0,
+            text: Box::pin(async move { Ok(json.to_string()) }),
+        })
+    })
+}
+
+fn fake_id() -> Result<PermanentId> {
+    let number = server(|server| {
+        server.ids_made += 1;
+        server.ids_made
+    });
+    Ok(PermanentIdMaker::new(0).make(number)?)
 }
 
 fn reply(reply: Reply) {
@@ -191,7 +228,13 @@ fn reply_with(
     items: Option<Vec<InventoryItem>>,
     unreadable: Vec<UnreadablePart>,
 ) {
-    let json = serde_json::to_string(&ItemList { items, unreadable }).unwrap_or_default();
+    let list = ItemList {
+        items,
+        unreadable,
+        layout: LAYOUT.parse().ok(),
+        next_code: Some("0048".to_owned()),
+    };
+    let json = serde_json::to_string(&list).unwrap_or_default();
     reply(Reply::File { etag, json });
 }
 
@@ -204,7 +247,11 @@ fn Page(files: Vec<TextFile>, times: RequestTimes) -> Element {
             let date = "[Wednesday, November 25]".to_owned();
             Ok((date, format!("[8:{minute:02} PM]")))
         };
-        LayoutItems::new(fake_download, date_and_time, times)
+        let saving = Saving {
+            upload: fake_upload,
+            new_id: fake_id,
+        };
+        LayoutItems::new(fake_download, saving, date_and_time, times)
     });
     let is_open: Signal<bool> = use_context();
 
@@ -812,4 +859,142 @@ async fn every_message_comes_from_a_text_file() {
         })
         .await;
     assert_eq!(untranslated_text(&above_the_search_box(&screen)), [""; 0]);
+}
+
+fn list_with_label(label: Option<&str>) -> Vec<InventoryItem> {
+    let mut car = boxcar();
+    car.road_number.code = None;
+    car.label_code = label.map(str::to_owned);
+    car.needs_label_code = label.is_none();
+    vec![car]
+}
+
+// Opens the page with a car that has no label. Opens the form for the car.
+async fn open_form(times: RequestTimes, answers: Vec<Option<Value>>) -> Screen {
+    server(|server| server.change_answers = answers);
+    reply_with(Some("1"), Some(list_with_label(None)), Vec::new());
+    let mut screen = Screen::open_in(
+        [
+            words::TEXT_FILES,
+            dispatchrr_equipment::TEXT_FILES,
+            TEXT_FILES,
+        ]
+        .concat(),
+        times,
+    );
+    screen.run_until_shown("Give it a label").await;
+    screen.click("item-0");
+    screen.assert_shows(&[r#"value="0048""#], &[]);
+    screen
+}
+
+async fn save_label(screen: &mut Screen) {
+    let count = server(|server| server.changes.len());
+    screen.send("form", "submit", form_data(""));
+    screen
+        .run_until("the save", |screen| {
+            let is_sent = server(|server| server.changes.len() > count);
+            is_sent && !screen.html().contains("Saving…")
+        })
+        .await;
+}
+
+fn changes() -> Vec<Value> {
+    server(|server| server.changes.clone())
+}
+
+#[tokio::test]
+async fn a_saved_label_shows_at_once() {
+    let answer = json!({ "answer": "saved", "layout": LAYOUT, "changes": {} });
+    let mut screen = open_form(ONCE, vec![Some(answer)]).await;
+    reply_with(Some("2"), Some(list_with_label(Some("0048"))), Vec::new());
+    save_label(&mut screen).await;
+
+    let id = PermanentIdMaker::new(0).make(1).unwrap();
+    let change = json!({
+        "type": "equipment/change_item",
+        "record": ID,
+        "was": { "label_code": "" },
+        "now": { "label_code": "0048" },
+    });
+    let request = json!({ "id": id, "layout": LAYOUT, "changes": [change] });
+    assert_eq!(changes(), [request]);
+    screen.assert_shows(&["now has label 0048", "Change label"], &["No label"]);
+}
+
+// The server may have saved the first request. If the page sent a new request,
+// the server would find an out-of-date value in it and refuse it.
+#[tokio::test]
+async fn after_a_lost_answer_the_page_sends_the_same_request_again() {
+    let done = json!({ "answer": "done" });
+    let mut screen = open_form(ONCE, vec![None, Some(done.clone()), Some(done)]).await;
+    save_label(&mut screen).await;
+    screen.assert_shows(&["Your changes were not saved. Try again."], &[]);
+    save_label(&mut screen).await;
+    screen.assert_shows(&["now has label 0048"], &[]);
+
+    screen.click("item-0");
+    save_label(&mut screen).await;
+    let sent = changes();
+    let ids: Vec<_> = sent.iter().map(|request| &request["id"]).collect();
+    assert_eq!(sent[0], sent[1]);
+    assert_ne!(ids[1], ids[2]);
+}
+
+#[tokio::test]
+async fn the_form_shows_the_reason_from_the_server() {
+    let in_use = json!({ "reason": "code_in_use", "item": ID });
+    let refused = json!({ "answer": "refused", "problems": { "0": in_use } });
+    let out_of_date = json!({ "current": CarValues::default(), "reason": "conflict" });
+    let conflict = json!({ "answer": "conflict", "problems": { "0": out_of_date } });
+    let not_open = json!({ "answer": "refused", "reason": "layout_not_open" });
+    let not_saved = json!({ "answer": "not_saved" });
+    let cases = [
+        (refused, "Label 0048 is already in use."),
+        (conflict, "This label was not saved."),
+        (not_open, "Your changes were not saved. Try again."),
+        (not_saved, "Your changes were not saved. Try again."),
+    ];
+
+    for (answer, reason) in cases {
+        let mut screen = open_form(ONCE, vec![Some(answer)]).await;
+        save_label(&mut screen).await;
+        screen.assert_shows(&[reason], &["now has label"]);
+    }
+}
+
+// The page asks for the list all the time. An answer from before the save does
+// not have the new label.
+#[tokio::test]
+async fn a_list_from_before_the_save_does_not_take_the_label_away() {
+    let saved = json!({ "answer": "saved" });
+    let mut screen = open_form(OFTEN, vec![Some(saved)]).await;
+    server(|server| server.late_reply = Some(server.reply.clone()));
+    screen
+        .run_until("the late request", |_| {
+            server(|server| server.late_reply.is_none())
+        })
+        .await;
+    reply_with(Some("2"), Some(list_with_label(Some("0048"))), Vec::new());
+    save_label(&mut screen).await;
+    reply(Reply::Silence);
+    screen.run_for(Duration::from_millis(100)).await;
+    screen.assert_shows(&["Change label"], &["No label"]);
+}
+
+#[tokio::test]
+async fn nobody_can_label_a_car_of_a_layout_without_an_id() {
+    let mut list = serde_json::to_value(ItemList {
+        items: Some(list_with_label(None)),
+        unreadable: Vec::new(),
+        layout: None,
+        next_code: None,
+    })
+    .unwrap();
+    list.as_object_mut().unwrap().remove("layout");
+    let json = list.to_string();
+    reply(Reply::File { etag: None, json });
+    let mut screen = Screen::open(ONCE);
+    screen.run_until_shown("No label").await;
+    screen.assert_shows(&[], &["Give it a label"]);
 }

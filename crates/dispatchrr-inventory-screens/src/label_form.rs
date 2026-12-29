@@ -22,9 +22,9 @@ pub type ChangeTask = BrowserTask<Result<(), Option<ChangeProblem>>>;
 /// Connects the label form to the server.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LabelMaker {
-    /// Looks up a car. If the car has no permanent ID, the answer is `None`,
-    /// and nobody can change its label.
-    pub look_up: Callback<ItemKeys, Option<CarToLabel>>,
+    /// Looks up the next free label code, such as `0048`. If the layout has run
+    /// out of codes, the answer is `None`.
+    pub next_code: Callback<(), Option<String>>,
     /// Saves a change. Before the task ends, it also gets the newest list. The
     /// screen then shows the new label.
     pub save: Callback<CarChange, ChangeTask>,
@@ -32,12 +32,11 @@ pub struct LabelMaker {
 
 /// Holds what the label form needs to know about a car.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CarToLabel {
+pub(crate) struct CarToLabel {
     /// The permanent ID of the car.
-    pub id: PermanentId,
-    /// The next free label code, such as `0048`. If the layout has run out of
-    /// codes, this is `None`.
-    pub next_code: Option<String>,
+    pub(crate) id: PermanentId,
+    /// The next free label code.
+    pub(crate) next_code: Option<String>,
 }
 
 impl LabelMaker {
@@ -53,7 +52,11 @@ impl LabelMaker {
             return None;
         }
 
-        self.look_up.call(item.keys.clone())
+        // Without a permanent ID, nobody can change the car.
+        Some(CarToLabel {
+            id: item.id?,
+            next_code: self.next_code.call(()),
+        })
     }
 }
 

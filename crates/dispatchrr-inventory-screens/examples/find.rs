@@ -11,15 +11,13 @@ use std::num::NonZeroU8;
 use std::time::Duration;
 
 use dioxus::prelude::*;
-use dispatchrr_core::{PermanentId, PermanentIdMaker};
+use dispatchrr_core::PermanentIdMaker;
 use dispatchrr_equipment::{
     CarChange, ChangeProblem, CommonDetails, CommonType, InventoryItem, ItemKeys, ItemPlace,
     ModelDetails, NamedPlace, RecordKeys, RoadNumber, ShopState,
 };
 use dispatchrr_inventory::ItemSearch;
-use dispatchrr_inventory_screens::{
-    CarToLabel, ChangeTask, Find, LabelMaker, STYLE_SHEET, TEXT_FILES,
-};
+use dispatchrr_inventory_screens::{ChangeTask, Find, LabelMaker, STYLE_SHEET, TEXT_FILES};
 use dispatchrr_web_shell::browser::show_page;
 use dispatchrr_web_shell::looks::Look;
 use dispatchrr_web_shell::words;
@@ -60,12 +58,7 @@ fn Example() -> Element {
     let mut list = use_signal(|| ItemSearch::new(items(), &[]));
     let typed = use_signal(String::new);
     let labels = LabelMaker {
-        look_up: use_callback(move |keys| {
-            Some(CarToLabel {
-                id: id_of(&keys)?,
-                next_code: Some(next_code(&items.read())),
-            })
-        }),
+        next_code: use_callback(move |()| Some(next_code(&items.read()))),
         save: use_callback(move |change| -> ChangeTask {
             Box::pin(async move {
                 Delay::new(SAVE_TIME).await;
@@ -77,15 +70,6 @@ fn Example() -> Element {
     };
 
     rsx! { Find { list, typed, notice: Vec::new(), labels } }
-}
-
-// Makes an ID from the number that is the key of each made-up car.
-fn id_of(keys: &ItemKeys) -> Option<PermanentId> {
-    let ItemKeys::Car(RecordKeys::Equipment(key)) = keys else {
-        return None;
-    };
-
-    PermanentIdMaker::new(0).make(key.parse().ok()?).ok()
 }
 
 fn next_code(items: &[InventoryItem]) -> String {
@@ -105,11 +89,7 @@ fn change_label(
     let code = code.ok_or(None)?;
     let has_code = |item: &&InventoryItem| item.label_code.as_deref() == Some(code);
 
-    if let Some(item) = items
-        .iter()
-        .find(has_code)
-        .and_then(|item| id_of(&item.keys))
-    {
+    if let Some(item) = items.iter().find(has_code).and_then(|item| item.id) {
         return Err(Some(ChangeProblem::CodeInUse { item }));
     }
 
@@ -118,7 +98,7 @@ fn change_label(
         return Err(Some(ChangeProblem::BadLabelCode { digits }));
     }
 
-    let is_car = |item: &&mut InventoryItem| id_of(&item.keys) == Some(*record);
+    let is_car = |item: &&mut InventoryItem| item.id == Some(*record);
     let car = items.iter_mut().find(is_car);
     let car = car.ok_or(Some(ChangeProblem::NoSuchItem))?;
     car.label_code = Some(code.to_owned());
@@ -158,6 +138,7 @@ fn make_up_item(road: &str, car_type: (&str, CommonType), index: usize) -> Inven
     let code = (index % 7 != 6).then(|| format!("{index:04}"));
 
     InventoryItem {
+        id: PermanentIdMaker::new(0).make(index as u64).ok(),
         keys: ItemKeys::Car(RecordKeys::Equipment(index.to_string())),
         dcc_unreadable: false,
         road_number: RoadNumber {

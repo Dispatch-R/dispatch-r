@@ -2,18 +2,20 @@
 //! web address, the languages that the person reads, and the colors that the
 //! person prefers. The page also downloads files through the browser.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::pin::Pin;
+use std::time::Duration;
 
 use dioxus::CapturedError;
 use dioxus::core::{anyhow, queue_effect};
 use dioxus::prelude::*;
-use dispatchrr_core::TextFile;
-use gloo_net::http::Request;
+use dispatchrr_core::{PermanentId, PermanentIdMaker, TextFile};
+use gloo_net::http::{Request, RequestBuilder};
 use web_sys::js_sys::Intl::{
     DateTimeFormatOptions, DayFormat, MonthFormat, NumericFormat, WeekdayFormat,
 };
-use web_sys::js_sys::{Date, Function};
+use web_sys::js_sys::{Date, Function, Math};
 use web_sys::wasm_bindgen::JsCast;
 use web_sys::wasm_bindgen::prelude::Closure;
 use web_sys::{AbortController, FocusOptions, HtmlElement, MediaQueryList, Storage};
@@ -265,8 +267,13 @@ pub type BrowserTask<T> = Pin<Box<dyn Future<Output = T>>>;
 /// download.
 pub type Download = fn(&'static str) -> BrowserTask<Result<Answer>>;
 
-/// Holds the first part of the server's answer to a download. The rest of the
-/// answer is the file.
+/// Sends JSON to a web address. The answer is like the answer to a
+/// [`Download`]. If the caller drops the task, the server may still get the
+/// JSON.
+pub type Upload = fn(&'static str, String) -> BrowserTask<Result<Answer>>;
+
+/// Holds the first part of the server's answer to a download or an upload. The
+/// rest of the answer is the file.
 pub struct Answer {
     /// This number is the answer's [HTTP status]. If the server sends the file,
     /// the status is 200.
@@ -297,26 +304,62 @@ impl fmt::Debug for Answer {
 
 /// Downloads a file with the browser. See [`Download`].
 pub fn download(address: &'static str) -> BrowserTask<Result<Answer>> {
-    Box::pin(async move {
-        let controller = AbortController::new().map_err(|problem| anyhow!("{problem:?}"))?;
-        let running = RunningDownload(controller);
-        let request = Request::get(address).abort_signal(Some(&running.0.signal()));
-        let response = request.send().await?;
+    Box::pin(send(Request::get(address), None))
+}
 
-        Ok(Answer {
-            status: response.status(),
-            etag: response.headers().get("etag"),
-            time: Date::now(),
-            text: Box::pin(async move {
-                // The bytes and a Rust `String` are both UTF-8. If we called
-                // `response.text()`, the browser would first turn the bytes
-                // into a JavaScript string. A long list would then show later.
-                let text = String::from_utf8(response.binary().await?)?;
-                drop(running);
-                Ok(text)
-            }),
-        })
+/// Sends JSON with the browser. See [`Upload`].
+pub fn upload(address: &'static str, json: String) -> BrowserTask<Result<Answer>> {
+    let request = Request::post(address).header("content-type", "application/json");
+    Box::pin(send(request, Some(json)))
+}
+
+async fn send(request: RequestBuilder, body: Option<String>) -> Result<Answer> {
+    let controller = AbortController::new().map_err(|problem| anyhow!("{problem:?}"))?;
+    let running = RunningDownload(controller);
+    let request = request.abort_signal(Some(&running.0.signal()));
+    let request = match body {
+        Some(body) => request.body(body)?,
+        None => request.build()?,
+    };
+    let response = request.send().await?;
+
+    Ok(Answer {
+        status: response.status(),
+        etag: response.headers().get("etag"),
+        time: Date::now(),
+        text: Box::pin(async move {
+            // The bytes and a Rust `String` are both UTF-8. If we called
+            // `response.text()`, the browser would first turn the bytes into a
+            // JavaScript string. A long list would then show later.
+            let text = String::from_utf8(response.binary().await?)?;
+            drop(running);
+            Ok(text)
+        }),
     })
+}
+
+thread_local! {
+    static IDS: RefCell<PermanentIdMaker> = RefCell::new(PermanentIdMaker::new(random_number()));
+}
+
+/// Makes a permanent ID from the device's clock.
+///
+/// # Errors
+///
+/// If the clock shows a time before 1970 or after 2255, there is no ID.
+pub fn new_id() -> Result<PermanentId> {
+    let since_1970 = Duration::try_from_secs_f64(Date::now() / 1000.0)?;
+    let micros = u64::try_from(since_1970.as_micros())?;
+    Ok(IDS.with_borrow_mut(|ids| ids.make(micros))?)
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the number is at least 0 and less than 65,536"
+)]
+fn random_number() -> u16 {
+    (Math::random() * 65_536.0) as u16
 }
 
 // Stops a download when the page no longer waits for it. Without this type, the

@@ -6,9 +6,9 @@
 
 use dioxus::prelude::*;
 use dispatchrr_core::TextFile;
-use dispatchrr_inventory_screens::{LayoutItems, SHOP};
+use dispatchrr_inventory_screens::{LayoutItems, SHOP, Saving};
 use dispatchrr_web_shell::Home;
-use dispatchrr_web_shell::browser::{download, show_page};
+use dispatchrr_web_shell::browser::{download, new_id, show_page, upload};
 use dispatchrr_web_shell::frame::Job;
 use dispatchrr_web_shell::looks::Look;
 use dispatchrr_web_shell::requests::RequestTimes;
@@ -37,7 +37,10 @@ fn show_markers() {
 }
 
 fn page() -> Element {
-    use_context_provider(|| LayoutItems::new(download, date_and_time, RequestTimes::default()));
+    use_context_provider(|| {
+        let saving = Saving { upload, new_id };
+        LayoutItems::new(download, saving, date_and_time, RequestTimes::default())
+    });
     let style_sheet = dispatchrr_inventory_screens::STYLE_SHEET;
     show_page(&text_files(), style_sheet, LOOKS, Home, JOBS)
 }

@@ -6,12 +6,14 @@ use std::time::Duration;
 use dioxus::CapturedError;
 use dioxus::core::anyhow;
 use dioxus::prelude::*;
+use dispatchrr_core::PermanentId;
 use dispatchrr_inventory::{ItemList, ItemSearch, LayoutPart, UnreadablePart};
-use dispatchrr_web_shell::browser::{Answer, Download, warn};
+use dispatchrr_web_shell::browser::{Answer, Download, Upload, warn};
 use dispatchrr_web_shell::requests::{RequestTimes, within};
 use dispatchrr_web_shell::words::DateAndTime;
 use futures_timer::Delay;
 
+use crate::send_change::SentRequest;
 use crate::type_text::type_names;
 
 const ADDRESS: &str = "/api/v0/equipment/items";
@@ -34,13 +36,27 @@ const STILL_READING: u16 = 503;
 #[derive(Debug, Clone, Copy)]
 pub struct LayoutItems {
     download: Download,
+    pub(crate) saving: Saving,
     pub(crate) date_and_time: DateAndTime,
-    times: RequestTimes,
+    pub(crate) times: RequestTimes,
     pub(crate) list: Signal<ItemSearch>,
     /// This text is in the search box.
     pub(crate) typed: Signal<String>,
     held: Signal<Option<HeldList>>,
     status: Signal<Status>,
+    /// The server did not answer this request. The change may be saved.
+    pub(crate) unanswered: Signal<Option<SentRequest>>,
+    /// Counts the changes that the server saved for this page.
+    pub(crate) saves: Signal<u32>,
+}
+
+/// Holds the functions that the page needs to save a change.
+#[derive(Debug, Clone, Copy)]
+pub struct Saving {
+    /// Sends the change to the server.
+    pub upload: Upload,
+    /// Makes the ID of a request.
+    pub new_id: fn() -> Result<PermanentId>,
 }
 
 // Describes the list that the page holds.
@@ -49,6 +65,9 @@ struct HeldList {
     etag: Option<String>,
     // The server confirmed the list at this time.
     time: f64,
+    // A request to change the layout needs this ID.
+    layout: Option<PermanentId>,
+    next_code: Option<String>,
     // The server could not read these files when it sent the list.
     damaged: Vec<DamagedFile>,
 }
@@ -112,21 +131,39 @@ pub(crate) struct OldList {
 impl LayoutItems {
     /// Makes an empty list. The page downloads the real one when a person opens
     /// the Find page.
-    pub fn new(download: Download, date_and_time: DateAndTime, times: RequestTimes) -> Self {
+    pub fn new(
+        download: Download,
+        saving: Saving,
+        date_and_time: DateAndTime,
+        times: RequestTimes,
+    ) -> Self {
         Self {
             download,
+            saving,
             date_and_time,
             times,
             list: Signal::new(ItemSearch::new(Vec::new(), &[])),
             typed: Signal::new(String::new()),
             held: Signal::new(None),
             status: Signal::new(Status::Waiting),
+            unanswered: Signal::new(None),
+            saves: Signal::new(0),
         }
     }
 
     /// Returns true if there is a list to search.
     pub(crate) fn has_list(&self) -> bool {
         self.held.read().is_some()
+    }
+
+    /// The permanent ID of the layout. Without it, nobody can change the layout.
+    pub(crate) fn layout_id(&self) -> Option<PermanentId> {
+        self.held.read().as_ref()?.layout
+    }
+
+    /// The next free label code.
+    pub(crate) fn next_code(&self) -> Option<String> {
+        self.held.read().as_ref()?.next_code.clone()
     }
 
     /// Returns what a person needs to know. If the list is fine, there is
@@ -193,10 +230,11 @@ impl LayoutItems {
     }
 
     async fn read_answer(self) -> Result<Status> {
+        let saves = *self.saves.peek();
         let answer = (self.download)(ADDRESS).await?;
 
         match answer.status {
-            OK => self.read_list(answer).await,
+            OK => self.read_list(answer, saves).await,
             STILL_READING => Ok(Status::StillReading),
             status => {
                 let problem = anyhow!("the server answered with status {status}");
@@ -205,7 +243,7 @@ impl LayoutItems {
         }
     }
 
-    async fn read_list(mut self, answer: Answer) -> Result<Status> {
+    async fn read_list(mut self, answer: Answer, saves: u32) -> Result<Status> {
         let held = self.held.peek().clone();
         let unchanged = held.filter(|held| held.etag.is_some() && held.etag == answer.etag);
 
@@ -221,7 +259,15 @@ impl LayoutItems {
             return Ok(Status::Newest);
         }
 
-        let list: ItemList = match parse_list(&answer.text.await?) {
+        let text = answer.text.await?;
+
+        // The page saved a change after it asked for this list. The list may
+        // not have the change, and `send_change` asks for a newer one.
+        if saves != *self.saves.peek() {
+            return Ok(self.status.peek().clone());
+        }
+
+        let list: ItemList = match parse_list(&text) {
             Ok(list) => list,
             Err(problem) => return Ok(bad_answer(&problem.into())),
         };
@@ -236,6 +282,8 @@ impl LayoutItems {
         self.held.set(Some(HeldList {
             etag: answer.etag,
             time: answer.time,
+            layout: list.layout,
+            next_code: list.next_code,
             damaged: damaged_files(list.unreadable),
         }));
         Ok(Status::Newest)

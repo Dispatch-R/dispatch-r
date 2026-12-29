@@ -8,6 +8,7 @@ use dispatchrr_web_shell::browser::show_from_top;
 use dispatchrr_web_shell::words::{message, message_with};
 
 use crate::Find;
+use crate::label_form::{ChangeTask, LabelMaker};
 use crate::layout_items::{DamagedFile, LayoutItems, Notice};
 
 /// Draws the Find screen with the list from the server. While the page is open,
@@ -36,6 +37,11 @@ pub fn FindPage() -> Element {
         // go away with it.
         show_from_top("main");
     };
+    let label_maker = LabelMaker {
+        next_code: use_callback(move |()| layout.next_code()),
+        save: use_callback(move |change| -> ChangeTask { Box::pin(layout.send_change(change)) }),
+    };
+    let labels = layout.layout_id().map(|_| label_maker);
     let notice = layout.notice();
     let class = notice.is_some().then_some("notice");
 
@@ -74,9 +80,7 @@ pub fn FindPage() -> Element {
         }
 
         if layout.has_list() {
-            // TODO: Pass `labels` when the server can take a request. A person
-            // can then give a car a label on this page.
-            Find { list: layout.list, typed: layout.typed, notice: paragraphs }
+            Find { list: layout.list, typed: layout.typed, notice: paragraphs, labels }
         }
     }
 }

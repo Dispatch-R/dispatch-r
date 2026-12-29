@@ -5,14 +5,14 @@ use std::cell::RefCell;
 use std::num::NonZeroU8;
 
 use dioxus::prelude::*;
-use dispatchrr_core::{PermanentId, TextFile};
+use dispatchrr_core::TextFile;
 use dispatchrr_equipment::RecordKeys;
 use dispatchrr_equipment::{CarChange, ChangeProblem, InventoryItem, ItemKeys};
 use dispatchrr_inventory::ItemSearch;
-use dispatchrr_inventory_screens::{CarToLabel, ChangeTask, Find, LabelMaker, TEXT_FILES};
+use dispatchrr_inventory_screens::{ChangeTask, Find, LabelMaker, TEXT_FILES};
 use dispatchrr_web_shell::words::{self, Words};
 use gibberish::untranslated_text;
-use made_up_items::boxcar;
+use made_up_items::{ID, boxcar};
 use screen::{LAST_BUTTON, STILL_TO_LABEL, form_data};
 use serde_json::{Value, json};
 
@@ -33,7 +33,6 @@ struct Server {
     answers: Vec<Answer>,
     changes: Vec<CarChange>,
     next_code: Option<String>,
-    has_no_ids: bool,
 }
 
 thread_local! {
@@ -44,26 +43,13 @@ fn server<T>(use_server: impl FnOnce(&mut Server) -> T) -> T {
     SERVER.with_borrow_mut(use_server)
 }
 
-const ID: &str = "2222222222223";
-
-fn id() -> Option<PermanentId> {
-    ID.parse().ok()
-}
-
 #[component]
 fn Page(files: Vec<TextFile>) -> Element {
     let words = Words::new(&files, &[])?;
     use_context_provider(|| words);
     let mut list: Signal<ItemSearch> = use_context();
     let labels = LabelMaker {
-        look_up: use_callback(|_| {
-            server(|server| {
-                Some(CarToLabel {
-                    id: id().filter(|_| !server.has_no_ids)?,
-                    next_code: server.next_code.clone(),
-                })
-            })
-        }),
+        next_code: use_callback(|()| server(|server| server.next_code.clone())),
         save: use_callback(move |change: CarChange| -> ChangeTask {
             Box::pin(async move {
                 let answer = server(|server| {
@@ -222,7 +208,7 @@ async fn the_form_shows_why_a_label_was_refused() {
         (
             "42",
             ChangeProblem::CodeInUse {
-                item: id().unwrap(),
+                item: ID.parse().unwrap(),
             },
             "Label 0042 is already in use.",
         ),
@@ -278,16 +264,18 @@ fn a_person_can_click_only_a_car_that_uses_labels() {
 
 #[tokio::test]
 async fn a_person_cannot_click_a_car_without_an_id_or_a_gray_row() {
-    let mut screen = open(vec![unlabeled()], Vec::new());
+    let mut without_id = unlabeled();
+    without_id.id = None;
+    let mut screen = open(vec![without_id, unlabeled()], Vec::new());
+    screen.assert_shows(&["item-1"], &[FIRST_ROW]);
     screen.type_text("ATSF");
-    screen.assert_shows(&["data-stale=true"], &[FIRST_ROW]);
-    server(|server| server.has_no_ids = true);
+    screen.assert_shows(&["data-stale=true"], &["item-1"]);
     screen
         .run_until("the search", |screen| {
             screen.html().contains("data-stale=false")
         })
         .await;
-    screen.assert_shows(&["ATSF 12345"], &[FIRST_ROW]);
+    screen.assert_shows(&["item-1"], &[FIRST_ROW]);
 }
 
 // This test draws the form with every translation missing. The page then shows
