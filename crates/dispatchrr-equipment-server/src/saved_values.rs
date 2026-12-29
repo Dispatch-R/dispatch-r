@@ -31,9 +31,9 @@ pub struct SavedValues {
 }
 
 impl InventoryRecords {
-    /// Applies the saved changes, starting with the oldest. Each change holds
-    /// the final values, such as a road number with its copy number. If the
-    /// home program has a newer value, the result still has the saved value.
+    /// Applies the final values of each change, from the oldest to the newest.
+    /// If a road number needs a copy number, the change already has it. If the
+    /// files have a newer value, the result still has the saved value.
     pub fn with_saved_changes(
         mut self,
         changes: &[CarChange],

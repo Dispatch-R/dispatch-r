@@ -65,7 +65,9 @@ impl ListedItem {
         }
     }
 
-    /// The comment as the layout's program has it, such as `0042 Runs well`.
+    /// Returns the text for the comment field of the layout's program. If the
+    /// layout keeps label codes in the comment and the item has a code, the
+    /// text starts with the code, such as `0042 Runs well`.
     pub fn full_comment(&self) -> String {
         let (code, comment) = (&self.values.label_code, &self.values.comment);
 

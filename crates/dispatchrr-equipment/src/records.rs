@@ -61,8 +61,9 @@ pub struct ModelDetails {
     /// The length in scale feet or scale meters. The home program chooses the
     /// unit. 0 means unknown.
     pub length: u32,
-    /// The weight of the model in ounces, such as `2.5`. The text is always
-    /// empty for a locomotive.
+    /// The model weighs this many ounces, such as `2.5`. This text is empty for
+    /// a locomotive, because the home program has no such weight for one. It
+    /// only has the weight of the real locomotive in tons.
     pub weight: String,
     /// The date when the real car or locomotive was built, usually a year.
     pub built: String,
