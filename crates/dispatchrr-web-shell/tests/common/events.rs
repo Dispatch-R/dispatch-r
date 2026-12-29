@@ -20,10 +20,13 @@ pub fn control(name: &str, changes: &Mutations) -> Option<ElementId> {
     })
 }
 
-pub fn send(page: &VirtualDom, id: ElementId, event: &str, data: PlatformEventData) {
+/// Sends an event. Returns whether a browser would then also do what it usually
+/// does after such an event, such as load the page again after a form is sent.
+pub fn send(page: &VirtualDom, id: ElementId, event: &str, data: PlatformEventData) -> bool {
     let data: Rc<dyn Any> = Rc::new(data);
-    page.runtime()
-        .handle_event(event, Event::new(data, true), id);
+    let sent = Event::new(data, true);
+    page.runtime().handle_event(event, sent.clone(), id);
+    sent.default_action_enabled()
 }
 
 pub fn click(page: &VirtualDom, id: ElementId) {

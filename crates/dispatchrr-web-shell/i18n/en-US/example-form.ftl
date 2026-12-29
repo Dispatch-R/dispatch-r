@@ -1,0 +1,28 @@
+### The form_parts example shows the words in this file.
+
+example-form-title = Parts of a form
+
+# These are the names of the text fields.
+example-form-road = Road
+example-form-number = Number
+example-form-description = Description
+example-form-length = Length
+
+# If a field is empty, the field shows its example.
+example-form-road-hint = ATSF…
+example-form-number-hint = 48210…
+example-form-description-hint = Heritage unit…
+example-form-length-hint = 50…
+
+# If a person clicks Save while the road or the number is empty, the form shows
+# the message for each empty field.
+example-form-needs-road = Fill in the road.
+example-form-needs-number = Fill in the number.
+
+# These messages show below the title of the page.
+example-form-saved =
+    { $count ->
+        [one] Saved once.
+       *[other] Saved { $count } times.
+    }
+example-form-cancel = Canceled.

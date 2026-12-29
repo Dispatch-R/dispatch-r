@@ -1,0 +1,138 @@
+//! This example opens a page with a sample form. If you leave the road or the
+//! number empty, the form refuses to save. If you fill in both, the save takes
+//! half a second.
+//!
+//! ```sh
+//! dx serve --web --package dispatchrr-web-shell --example form_parts
+//! ```
+
+use std::time::Duration;
+
+use dioxus::prelude::*;
+use dispatchrr_core::{FluentArgs, MessageError, TextFile};
+use dispatchrr_web_shell::browser::show_page;
+use dispatchrr_web_shell::form::{Form, Problem, SaveTask, TextField, TextKind};
+use dispatchrr_web_shell::words::{TEXT_FILES, message, message_with};
+use futures_timer::Delay;
+
+const EXAMPLE_TEXT_FILES: &[TextFile] = &[
+    TextFile {
+        language: "en-GB",
+        path: "crates/dispatchrr-web-shell/i18n/en-GB/example-form.ftl",
+        text: include_str!("../i18n/en-GB/example-form.ftl"),
+    },
+    TextFile {
+        language: "en-US",
+        path: "crates/dispatchrr-web-shell/i18n/en-US/example-form.ftl",
+        text: include_str!("../i18n/en-US/example-form.ftl"),
+    },
+];
+
+const SAVE_TIME: Duration = Duration::from_millis(500);
+
+fn main() {
+    dioxus::launch(page);
+}
+
+fn page() -> Element {
+    let look_files = dispatchrr_look_friendly::TEXT_FILES;
+    let files = [TEXT_FILES, look_files, EXAMPLE_TEXT_FILES].concat();
+    let looks = &[dispatchrr_look_friendly::LOOK];
+    show_page(&files, "", looks, || rsx! { Example {} }, &[])
+}
+
+#[component]
+fn Example() -> Element {
+    let road = use_signal(String::new);
+    let number = use_signal(String::new);
+    let mut saves = use_signal(|| 0);
+    let mut result = use_signal(String::new);
+    let title = message("example-form-title")?;
+
+    let save = move |()| -> SaveTask {
+        Box::pin(async move {
+            let problems = find_problems(&road(), &number());
+
+            if !problems.is_empty() {
+                return Err(problems);
+            }
+
+            Delay::new(SAVE_TIME).await;
+            saves += 1;
+            let mut args = FluentArgs::new();
+            args.set("count", saves());
+            result.set(text_or_problem(message_with("example-form-saved", &args)));
+            Ok(())
+        })
+    };
+
+    rsx! {
+        document::Title { "{title} - Dispatch-R" }
+        h1 { {title} }
+        p { role: "status", {result} }
+        Form {
+            save,
+            on_cancel: move |()| result.set(text_or_problem(message("example-form-cancel"))),
+            Fields { road, number }
+        }
+    }
+}
+
+#[component]
+fn Fields(road: Signal<String>, number: Signal<String>) -> Element {
+    let description = use_signal(String::new);
+    let length = use_signal(String::new);
+
+    rsx! {
+        TextField {
+            name: "road",
+            label: message("example-form-road")?,
+            example: message("example-form-road-hint")?,
+            text: road,
+        }
+        TextField {
+            name: "number",
+            label: message("example-form-number")?,
+            example: message("example-form-number-hint")?,
+            text: number,
+        }
+        TextField {
+            name: "description",
+            label: message("example-form-description")?,
+            example: message("example-form-description-hint")?,
+            kind: TextKind::Lines,
+            text: description,
+        }
+        TextField {
+            name: "length",
+            label: message("example-form-length")?,
+            example: message("example-form-length-hint")?,
+            kind: TextKind::Number,
+            text: length,
+        }
+    }
+}
+
+fn find_problems(road: &str, number: &str) -> Vec<Problem> {
+    let mut problems = Vec::new();
+
+    if road.trim().is_empty() {
+        problems.push(Problem {
+            field: Some("road"),
+            text: text_or_problem(message("example-form-needs-road")),
+        });
+    }
+
+    if number.trim().is_empty() {
+        problems.push(Problem {
+            field: Some("number"),
+            text: text_or_problem(message("example-form-needs-number")),
+        });
+    }
+
+    problems
+}
+
+fn text_or_problem(text: Result<String, MessageError>) -> String {
+    text.unwrap_or_else(|problem| problem.to_string())
+}
