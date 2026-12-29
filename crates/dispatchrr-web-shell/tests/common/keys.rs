@@ -1,17 +1,10 @@
 //! Sends key presses and focus changes to a page that runs without a browser.
 
-use dioxus::core::{ElementId, Mutation, Mutations};
+use dioxus::core::ElementId;
 use dioxus::prelude::*;
 use dioxus_html::{PlatformEventData, SerializedFocusData, SerializedKeyboardData};
 
 use crate::events::send;
-
-pub fn element_that_listens_for(name: &str, changes: &Mutations) -> Option<ElementId> {
-    changes.edits.iter().find_map(|change| match change {
-        Mutation::NewEventListener { name: event, id } if event == name => Some(*id),
-        _ => None,
-    })
-}
 
 pub fn focus(page: &VirtualDom, id: ElementId) {
     let data = PlatformEventData::new(Box::new(SerializedFocusData::default()));

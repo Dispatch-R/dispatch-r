@@ -14,7 +14,11 @@ use crate::words::message;
 
 /// Puts the parts of the frame in their places. Each look then adds its own
 /// colors, font, and borders.
-pub(crate) const STYLE_SHEET: &str = concat!(include_str!("frame.css"), include_str!("picker.css"));
+pub(crate) const STYLE_SHEET: &str = concat!(
+    include_str!("frame.css"),
+    include_str!("form.css"),
+    include_str!("picker.css")
+);
 
 /// A job that a person can do in Dispatch-R.
 #[derive(Debug, Clone, Copy)]

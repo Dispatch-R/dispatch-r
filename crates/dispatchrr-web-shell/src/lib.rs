@@ -6,6 +6,7 @@
 
 mod bottom_bar;
 pub mod browser;
+pub mod form;
 pub mod frame;
 mod home;
 mod icons;

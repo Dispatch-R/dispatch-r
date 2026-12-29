@@ -5,6 +5,8 @@ mod common;
 mod events;
 #[path = "common/keys.rs"]
 mod keys;
+#[path = "common/listeners.rs"]
+mod listeners;
 
 use std::cell::RefCell;
 
@@ -22,7 +24,8 @@ use dispatchrr_web_shell::words::{TEXT_FILES, Words};
 
 use common::use_settings;
 use events::{click, control, send};
-use keys::{element_that_listens_for, focus, press};
+use keys::{focus, press};
+use listeners::element_that_listens_for;
 
 const JOBS: &[Job] = &[
     Job {

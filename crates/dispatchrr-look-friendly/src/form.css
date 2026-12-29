@@ -1,0 +1,89 @@
+/* Sets the colors, the font, and the borders of a form. */
+
+:root {
+  --problem: light-dark(#b3261e, #ffb4ab);
+}
+
+:root[data-contrast="more"] {
+  --problem: light-dark(#a00000, #ffd400);
+}
+
+.form {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.field-name {
+  color: var(--quiet-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.field-text {
+  border: 2px solid var(--quiet-text);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.field-text::placeholder {
+  color: var(--quiet-text);
+  font-style: italic;
+  opacity: 1;
+}
+
+/* The edge of a wrong field is thicker too, because some people cannot see its
+   color. */
+.field-text[aria-invalid="true"] {
+  border-color: var(--problem);
+  border-inline-start-width: 0.5rem;
+}
+
+.field-problems {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.form-problems {
+  border: 1px solid var(--problem);
+  border-inline-start-width: 0.5rem;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.save-button,
+.cancel-button {
+  border: 1px solid var(--quiet-text);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.save-button {
+  border-color: var(--link);
+  background: var(--link);
+  color: var(--surface);
+  font-weight: 700;
+}
+
+.cancel-button:hover {
+  background: var(--raised);
+}
+
+.save-button:hover {
+  text-decoration: underline;
+}
+
+.save-button[aria-disabled="true"],
+.cancel-button[aria-disabled="true"] {
+  border: 1px dashed var(--quiet-text);
+  background: var(--raised);
+  color: var(--quiet-text);
+  cursor: progress;
+}

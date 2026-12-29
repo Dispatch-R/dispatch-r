@@ -60,3 +60,14 @@ web-shell-theme-contrast = High contrast
 # A button in a form shows this hint until a person picks something from the
 # button's list.
 web-shell-choose = Choose…
+
+# Every form has a Save button at the bottom. Some forms also have a Cancel
+# button. If a person clicks "Cancel", the changes are not saved.
+web-shell-save = Save
+web-shell-cancel = Cancel
+
+# The form shows this message beside the buttons until the save ends.
+web-shell-saving = Saving…
+
+# If a save fails without a reason, the form shows this message.
+web-shell-save-failed = Your changes were not saved. Try again.
