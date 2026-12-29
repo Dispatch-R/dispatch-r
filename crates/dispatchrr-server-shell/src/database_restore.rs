@@ -410,7 +410,7 @@ mod tests {
 
     use super::{add_good_changes, set_database_aside};
 
-    // SQLite cannot make its journal, because a folder has that name.
+    // SQLite cannot make its write-ahead log, because a folder has that name.
     #[test]
     fn if_sqlite_cannot_write_the_repair_can_work_later() {
         let folder = tempfile::tempdir().unwrap();
@@ -423,7 +423,7 @@ mod tests {
             database.close().unwrap();
         }
 
-        fs::create_dir(folder.path().join("repaired-journal")).unwrap();
+        fs::create_dir(folder.path().join("repaired-wal")).unwrap();
 
         let error = add_good_changes(&damaged, &good_copy, &repaired, id).unwrap_err();
 
