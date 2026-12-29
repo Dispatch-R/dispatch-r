@@ -233,7 +233,7 @@ pub(crate) fn own_request(
     })
 }
 
-fn new_save_mark() -> io::Result<SaveMark> {
+pub(crate) fn new_save_mark() -> io::Result<SaveMark> {
     let mut mark = [0; 16];
     getrandom::fill(&mut mark)?;
     Ok(SaveMark(mark))

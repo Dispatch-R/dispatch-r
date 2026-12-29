@@ -5,12 +5,13 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use dispatchrr_core::PermanentId;
-use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SavedRequest};
+use dispatchrr_core::{PermanentId, RequestStamp};
+use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SavedChange, SavedRequest};
 use serde_json::Value;
+use time::UtcDateTime;
 
 use crate::database_copier::{Problem, RunningCopier};
-use crate::database_restore::own_request;
+use crate::database_restore::{new_save_mark, own_request};
 use crate::running_mark::RunningMark;
 
 /// Reads the open database of a layout and saves changes in it. After each
@@ -63,6 +64,29 @@ impl OpenDatabase {
         self.save(&own_request(sender, facts)?)
     }
 
+    /// Saves the changes of a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if another program has taken the data folder, if a
+    /// saved request has the same ID, or if the database cannot be written.
+    /// None of the changes is then saved.
+    pub fn save_changes(
+        &self,
+        stamp: RequestStamp,
+        sender: RequestSender,
+        changes: Vec<SavedChange>,
+    ) -> Result<(), Problem> {
+        self.save(&SavedRequest {
+            stamp,
+            sender,
+            saved_at: UtcDateTime::now(),
+            save_mark: new_save_mark()?,
+            changes,
+            facts: BTreeMap::new(),
+        })
+    }
+
     fn save(&self, request: &SavedRequest) -> Result<(), Problem> {
         self.running_mark.check()?;
         self.lock().save(request)?;
@@ -84,7 +108,8 @@ pub struct SharedDatabase(Arc<Mutex<Option<OpenDatabase>>>);
 
 impl SharedDatabase {
     /// Runs `work` with the open database. Returns `None` if no database is
-    /// open. The database stays open until `work` ends.
+    /// open. The database stays open until `work` ends. If `work` calls `with`
+    /// again, it waits forever.
     pub fn with<T>(&self, work: impl FnOnce(&OpenDatabase) -> T) -> Option<T> {
         self.lock().as_ref().map(work)
     }
