@@ -722,28 +722,33 @@ other way it is the opposite.
   an ID whose JMRI entry has simply gone,** and of its history and Home
   Assistant entity.
 - **Something new in JMRI simply gets an ID.** A car, a locomotive, a location,
-  a track, a train, or a route can appear in JMRI's files. If no ID has gone
-  missing in the same load, it is new, and it is given an ID with no fuss. Until
-  the copy of the database in the layout's folder holds the new ID, the new
-  thing is sent to no integration. If two installs each gave the thing an ID in
-  that time, Dispatch-R keeps the ID that is written to the layout's folder
-  first. The other install then uses that ID in its waiting changes.
-- **A match that fails is never patched up silently.** If an ID has lost its
-  JMRI entry and an unfamiliar entry has appeared in the same load (a
-  renumbering, a relabel, or a thing deleted and added again), Dispatch-R does
-  not guess, because quietly making a new ID would leave Home Assistant, and
-  anything already published, pointing at an ID that no longer stands for
-  anything. It lists the pair and the user decides. If a rule settles the match,
-  Dispatch-R links the ID to the new entry without asking the user. If a layout
-  carries its label codes in the road number, a car relabeled in JMRI comes back
-  with a different label code and everything else the same. Under such a scheme,
-  road numbers often repeat, so the rule pairs entries one for one: it settles a
-  relabel when one entry has gone missing and one has appeared that agree on
-  road, type, and base number. If several entries fit at once, Dispatch-R
-  compares the item number and the other things JMRI holds for a car (its color,
-  length, owner, date built, and the like). Only when two entries are alike in
-  everything JMRI records is the user asked (INV-18). The inventory record sets
-  the rules out.
+  a track, a train, or a route can appear in JMRI's files. Dispatch-R gives it
+  an ID at once and asks nobody. Until the copy of the database in the layout's
+  folder holds the new ID, the new thing is sent to no integration. If two
+  installs each gave the thing an ID in that time, Dispatch-R keeps the ID that
+  is written to the layout's folder first. The other install then uses that ID
+  in its waiting changes.
+- **If no rule finds a match, the old thing goes to the trash, and the new thing
+  gets an ID.** When Dispatch-R loads JMRI's files, the entry of a known thing
+  may be gone, and a new entry may have appeared. For example, someone may have
+  renumbered a car, changed its label code, or deleted it and added another one.
+  If a rule settles the match, Dispatch-R links the ID to the new entry. In any
+  other case, Dispatch-R does not guess. The old thing goes to the trash and
+  keeps its ID and history, and the new entry counts as a new thing. Nobody is
+  asked, and a person can use the new thing at once. If the two are the same
+  thing, a person can join them later. Until then, the new thing has none of the
+  history that only Dispatch-R keeps. Home Assistant and anything already
+  published still point at the old ID.
+- **A rule recognizes a car with a new label code.** If a layout carries its
+  label codes in the road number, a car relabeled in JMRI comes back with a
+  different label code. Everything else about the car is the same. Under such a
+  scheme, road numbers often repeat. For this reason, the rule pairs entries one
+  for one. If a missing entry and a new entry have the same road, type, and base
+  number, the rule settles the relabel. If several entries fit at once,
+  Dispatch-R compares the item number and the other things JMRI holds for a car
+  (its color, length, owner, date built, and the like). If two entries are alike
+  in everything JMRI records, the rule settles nothing, and each new entry
+  counts as a new thing (INV-18). The inventory record has the full rule.
 - A check-out is a deliberate, marked copy that shares the layout's ID. Any
   other copy of a folder, such as one made to try something out, must not be
   mistaken for the original by a phone's queue or a check-in; how the two are
