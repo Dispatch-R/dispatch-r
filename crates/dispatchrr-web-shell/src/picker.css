@@ -32,20 +32,61 @@
   inline-size: 100%;
   max-block-size: var(--tallest-list);
   margin-block-start: 0.25rem;
+  scroll-margin-block: var(--above-list) var(--below-list);
+
+  /* If the space between the bars is too small for the list, this line draws the
+     list in front of the bars. */
+  z-index: var(--in-front-of-bars);
 }
 
-/* An open list near the end of a page can reach below the page. The bottom bar
-   would then cover part of the list. While a list is open, this rule makes
+/* When the page scrolls to an open list, `scroll-margin-block` (above) keeps the
+   list between the top bar and the bottom bar if there is enough room. If the page kept its usual
+   scroll padding, the browser would add the padding to that margin. WebKit also
+   does not make a scroll padding in rem grow if a person makes the text larger.
+   When the Tab key moves the focus out of the list, the page needs its usual
+   padding again. */
+html:has(.picker-popup:focus-within) {
+  scroll-padding-block: 0;
+}
+
+/* An open list near the end of a page can reach below the page. The list would
+   then cover the bottom bar. While a list is open, this rule makes
    the page longer. A person can then scroll to every choice. */
 .frame:has(.picker-popup) {
-  /* On a phone held sideways, a list of 60svh would reach under the bottom bar.
-     The last line of the calculation keeps two rows of choices in sight if the
-     text is large. */
-  --between-bars: calc(100svh - 2 * var(--top-bar) - 1rem - var(--bottom-bar));
-  --tallest-list: max(5.5rem, min(60svh, 27.5rem, var(--between-bars)));
+  /* If the text is large on a phone held sideways, the bars take up most of the
+     screen. An open list is still tall enough for two choices. */
+  --smallest-list: 5.5rem;
+  --under-top-bar: calc(2 * var(--top-bar) + 1rem);
+  --between-bars: calc(100svh - var(--under-top-bar) - var(--bottom-bar));
+  --tallest-list: max(var(--smallest-list), min(60svh, 27.5rem, var(--between-bars)));
+
+  /* If the list does not fit between the bars, it covers part of the top bar
+     first. If the list needs even more room, it also covers part of the bottom
+     bar. */
+  --above-list: max(
+    0px,
+    min(var(--under-top-bar), 100svh - var(--bottom-bar) - var(--tallest-list))
+  );
+  --below-list: max(
+    0px,
+    min(3 * var(--bottom-bar) + 1rem, 100svh - var(--above-list) - var(--tallest-list))
+  );
 
   box-sizing: border-box;
   padding-block-end: calc(var(--tallest-list) + 1.25rem);
+}
+
+/* The text field and one long choice fit into this height. */
+.frame:has(.picker-field) {
+  --smallest-list: 10rem;
+}
+
+.picker-field {
+  box-sizing: border-box;
+  flex: none;
+  margin: 0.375rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.625rem;
 }
 
 .choices {
@@ -62,4 +103,14 @@
   align-items: center;
   min-block-size: 2.75rem;
   padding: 0.375rem 0.875rem;
+}
+
+.picker-popup p {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.picker-popup p:empty {
+  padding: 0;
 }

@@ -13,14 +13,17 @@ use std::cell::RefCell;
 
 use dioxus::core::{ElementId, Mutations};
 use dioxus::prelude::*;
-use dioxus_html::{SerializedHtmlEventConverter, set_event_converter};
+use dioxus_html::{
+    PlatformEventData, SerializedFormData, SerializedHtmlEventConverter, SerializedKeyboardData,
+    set_event_converter,
+};
 use dispatchrr_core::TextFile;
 use dispatchrr_web_shell::frame::show_frame;
 use dispatchrr_web_shell::picker::{Choice, Picker};
 use dispatchrr_web_shell::words::{TEXT_FILES, Words};
 
 use common::use_settings;
-use events::{click, control};
+use events::{click, control, send};
 use gibberish::untranslated_text;
 use keys::{element_that_listens_for, focus, press};
 
@@ -127,6 +130,14 @@ impl Screen {
         self.changes.edits.splice(0..0, changes);
     }
 
+    fn type_text(&mut self, text: &str) {
+        let data = SerializedFormData::new(text.to_owned(), Vec::new());
+        let data = PlatformEventData::new(Box::new(data));
+        self.send(self.control(FIELD), |page, id| {
+            send(page, id, "input", data);
+        });
+    }
+
     fn html(&self) -> String {
         // Fluent puts these two marks around a value. People cannot see them.
         dioxus_ssr::render(&self.page).replace(['\u{2068}', '\u{2069}'], "")
@@ -166,9 +177,14 @@ impl Screen {
     fn is_open(&self) -> bool {
         self.html().contains("role=\"listbox\"")
     }
+
+    fn line_below(&self) -> String {
+        text_between(&self.html(), r#"role="status" data-announce="">"#, '<')
+    }
 }
 
 const BUTTON: &str = "kept-at";
+const FIELD: &str = "kept-at-field";
 
 fn text_between(html: &str, start: &str, end: char) -> String {
     let (_, rest) = html.split_once(start).unwrap_or_default();
@@ -363,6 +379,124 @@ fn only_one_list_is_open_at_a_time() {
     assert!(!screen.is_open());
 }
 
+#[test]
+fn enter_and_escape_belong_to_a_character_that_needs_several_keys() {
+    let mut screen = Screen::open(numbered(13), None);
+    screen.click(BUTTON);
+
+    for (key, code) in [(Key::Enter, Code::Enter), (Key::Escape, Code::Escape)] {
+        let (place, no_keys) = (Location::Standard, Modifiers::empty());
+        let data = SerializedKeyboardData::new(key, code, place, false, no_keys, true);
+        let data = PlatformEventData::new(Box::new(data));
+        screen.send(screen.control(FIELD), |page, id| {
+            send(page, id, "keydown", data);
+        });
+        assert_eq!(PICKED.take(), [""; 0]);
+        assert!(screen.is_open());
+    }
+}
+
+#[test]
+fn a_search_puts_the_best_match_above_the_picked_choice() {
+    let mut screen = Screen::open(numbered(1_250), Some("shelf-999"));
+    screen.click(BUTTON);
+    screen.type_text("9");
+    assert_eq!(screen.active(), "Shelf 9");
+    screen.press(FIELD, Key::Enter);
+    assert_eq!(PICKED.take(), ["shelf-9"]);
+}
+
+#[test]
+fn a_text_field_keeps_the_keys_for_typing() {
+    let mut screen = Screen::open(numbered(13), None);
+    screen.click(BUTTON);
+    screen.press(FIELD, Key::ArrowDown);
+
+    for key in [Key::Character(" ".to_owned()), Key::Home, Key::End] {
+        screen.press(FIELD, key);
+        assert_eq!(screen.active(), "Shelf 2");
+    }
+
+    assert!(screen.is_open());
+    screen.press(FIELD, Key::Enter);
+    assert_eq!(PICKED.take(), ["shelf-2"]);
+}
+
+#[test]
+fn a_list_of_more_than_12_choices_has_a_field_that_narrows_it() {
+    let mut short = Screen::open(numbered(12), None);
+    short.click(BUTTON);
+    assert!(!short.html().contains("<input"), "{}", short.html());
+
+    let mut choices = numbered(12);
+    choices.push(choice("Attic"));
+    let mut long = Screen::open(choices, None);
+    long.click(BUTTON);
+    let page = long.html();
+    assert!(page.contains(r#"aria-label="Narrow the list""#), "{page}");
+    assert!(page.contains(r#"placeholder="Type to narrow…""#), "{page}");
+    long.press(FIELD, Key::ArrowDown);
+
+    long.type_text("att");
+    assert_eq!(long.labels(), ["Attic"]);
+    assert_eq!(long.active(), "Attic");
+    long.press(FIELD, Key::Enter);
+    assert_eq!(PICKED.take(), ["attic"]);
+
+    long.click(BUTTON);
+    assert_eq!(long.labels().len(), 13, "The field should be empty again.");
+}
+
+#[test]
+fn a_search_without_a_match_says_so_and_enter_picks_nothing() {
+    let mut screen = Screen::open(numbered(13), None);
+    screen.click(BUTTON);
+    assert_eq!(screen.line_below(), "");
+
+    screen.type_text("caboose");
+    assert_eq!(screen.line_below(), "Nothing matches.");
+    assert_eq!(screen.labels(), [""; 0]);
+    let page = screen.html();
+    assert!(!page.contains("aria-activedescendant"), "{page}");
+
+    screen.press(FIELD, Key::ArrowDown);
+    screen.press(FIELD, Key::Enter);
+    assert_eq!(PICKED.take(), [""; 0]);
+    assert!(screen.is_open());
+}
+
+#[test]
+fn a_very_long_list_draws_50_choices_and_counts_the_others() {
+    let mut full = Screen::open(numbered(50), None);
+    full.click(BUTTON);
+    assert_eq!((full.labels().len(), full.line_below().as_str()), (50, ""));
+
+    let mut long = Screen::open(numbered(1_250), None);
+    long.click(BUTTON);
+    assert_eq!(long.labels().len(), 50);
+    assert_eq!(long.line_below(), "1,200 more");
+
+    long.type_text("125");
+    assert_eq!(long.labels()[0], "Shelf 125");
+    assert_eq!(long.line_below(), "");
+}
+
+#[test]
+fn a_picked_choice_that_would_not_fit_moves_to_the_top() {
+    let mut fits = Screen::open(numbered(60), Some("shelf-50"));
+    fits.click(BUTTON);
+    assert_eq!(fits.labels()[0], "Shelf 1");
+    assert_eq!(fits.active(), "Shelf 50");
+
+    let mut last = Screen::open(numbered(60), Some("shelf-51"));
+    last.click(BUTTON);
+    assert_eq!(last.labels()[..2], ["Shelf 51", "Shelf 1"]);
+    assert_eq!(last.labels().len(), 50);
+    assert_eq!(last.active(), "Shelf 51");
+    last.type_text(" ");
+    assert_eq!(last.labels()[0], "Shelf 51");
+}
+
 // If a translation is missing, the page shows gibberish in square brackets. The
 // made-up names in this test have square brackets too.
 #[test]
@@ -371,9 +505,21 @@ fn every_word_of_a_picker_comes_from_a_text_file() {
         language: "tlh",
         ..TEXT_FILES[0]
     };
-    let mut screen = Screen::open_in(&[klingon], vec![choice("[Shelf]")], None);
-    screen.click(BUTTON);
-    let page = screen.html();
-    assert!(page.contains("[Kept at]"), "{page}");
-    assert_eq!(untranslated_text(&page), [""; 0]);
+    let mut many = numbered(60);
+
+    for choice in &mut many {
+        choice.label = format!("[{}]", choice.label);
+    }
+
+    let mut short = Screen::open_in(&[klingon], vec![choice("[Shelf]")], None);
+    short.click(BUTTON);
+    let mut long = Screen::open_in(&[klingon], many, None);
+    long.click(BUTTON);
+    let long_page = long.html();
+    long.type_text("[caboose]");
+
+    for page in [short.html(), long_page, long.html()] {
+        assert!(page.contains("[Kept at]"), "{page}");
+        assert_eq!(untranslated_text(&page), [""; 0]);
+    }
 }

@@ -1,5 +1,6 @@
-//! This example opens a page with two buttons. Each button opens a list of
-//! choices.
+//! This example opens a page with three buttons. Each button opens a list of
+//! choices. One list is short, one has a text field, and one is so long that
+//! the page draws only part of it.
 //!
 //! ```sh
 //! dx serve --web --package dispatchrr-web-shell --example picker
@@ -47,8 +48,10 @@ fn page() -> Element {
 fn Example() -> Element {
     let heading = message("example-picker")?;
     let mut road = use_signal(|| None);
+    let mut track = use_signal(|| None);
     let mut place = use_signal(|| Some("bin-1-case-1".to_owned()));
     let roads = ROADS.map(|road| choice(road, road)).to_vec();
+    let tracks = (1..=20).map(|track| choice(&format!("track-{track}"), &format!("Track {track}")));
 
     rsx! {
         document::Title { "{heading} - Dispatch-R" }
@@ -62,6 +65,13 @@ fn Example() -> Element {
                 on_pick: move |value| road.set(Some(value)),
             }
             Picker {
+                id: "track",
+                name: message("example-track")?,
+                choices: tracks.collect::<Vec<_>>(),
+                picked: track(),
+                on_pick: move |value| track.set(Some(value)),
+            }
+            Picker {
                 id: "kept-at",
                 name: message("example-kept-at")?,
                 choices: places(),
@@ -73,7 +83,7 @@ fn Example() -> Element {
 }
 
 fn places() -> Vec<Choice> {
-    let bins = (1..=3).flat_map(|bin| (1..=4).map(move |case| (bin, case)));
+    let bins = (1..=10).flat_map(|bin| (1..=8).map(move |case| (bin, case)));
     let places = bins.map(|(bin, case)| {
         choice(
             &format!("bin-{bin}-case-{case}"),

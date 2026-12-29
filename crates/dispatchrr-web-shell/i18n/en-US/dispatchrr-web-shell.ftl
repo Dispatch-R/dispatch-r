@@ -60,3 +60,17 @@ web-shell-theme-contrast = High contrast
 # A button in a form shows this hint until a person picks something from the
 # button's list.
 web-shell-choose = Choose…
+
+# A long list has a text field above it. When a person types in the field, the
+# list shows only the choices that match. The first message is the hint inside
+# the empty field. Screen readers announce the second message as the name of the
+# field.
+web-shell-type-to-narrow = Type to narrow…
+web-shell-narrow-the-list = Narrow the list
+
+# People see this below a long list. $count is the number of matching
+# choices that the list leaves out.
+web-shell-more-choices = { $count } more
+
+# If no choice matches the typed words, people see this in place of the list.
+web-shell-nothing-matches = Nothing matches.
