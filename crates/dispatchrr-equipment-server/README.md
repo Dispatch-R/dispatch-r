@@ -14,9 +14,6 @@ cannot be made, the function returns the reason. For example, the program that
 saves the layout may not accept a value. The function saves nothing. See [record
 0012](../../docs/architecture/0012-the-public-interface.md) for the rules.
 
-TODO: Use `apply_changes` in the server. The server needs this function to let a
-person add a car.
-
 `with_saved_changes` shows the saved changes on top of the values from the
 layout's files.
 

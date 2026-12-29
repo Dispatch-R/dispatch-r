@@ -3,6 +3,7 @@
 //! See section 7 of `docs/architecture/0007-saving-changes-to-a-layout.md` for
 //! the rules.
 //!
+//! [`Inventory::carry_out`] adds a car or changes a car for a person.
 //!
 //! The server starts to show the list before it opens the layout's database. At
 //! that time, the list has only the values from the files.
@@ -15,15 +16,20 @@ use dispatchrr_equipment::{
     CarChange, CarLimits, CopyForm, LabelCodes, LayoutSettings, RecordType,
 };
 use dispatchrr_equipment_server::{
-    InventoryRecords, ItemDifferences, ItemIds, ItemKey, add_keys, compare_items,
+    ChangesResult, InventoryRecords, ItemDifferences, ItemIds, ItemKey, add_keys, apply_changes,
+    compare_items,
 };
 use dispatchrr_inventory::{ItemList, UnreadablePart};
-use dispatchrr_layout_data::{LayoutDatabase, RequestSender, WaitingChange};
+use dispatchrr_layout_data::{LayoutDatabase, RequestSender, RequestState, WaitingChange};
 use dispatchrr_server_shell::database_copier::{Problem, new_id};
 use dispatchrr_server_shell::prepared_answer::AnswerSource;
 use dispatchrr_server_shell::shared_database::{OpenDatabase, SharedDatabase};
 use serde_json::{Value, json};
 use time::UtcDateTime;
+
+use crate::car_requests::{
+    Answer, CarRequest, Refusal, answer_to_problems, has_new_code, saved_changes,
+};
 
 // The home program gives each car, locomotive, and DCC record a key. The
 // database saves this key as a fact about the item. This list has the name of
@@ -133,6 +139,108 @@ impl Inventory {
         problems
     }
 
+    /// Carries out a request to add cars or to change cars. `request` is the
+    /// JSON as the sender sent it. The list has the new values at once.
+    //
+    // TODO: Before any address calls this function, check the sender's
+    // permission for each change. The function does not check it. A request
+    // from the computer that runs the server needs the check too.
+    pub fn carry_out(&self, request: &Value, sender: RequestSender) -> Answer {
+        let request = match CarRequest::read(request) {
+            Ok(request) => request,
+            Err(answer) => return answer,
+        };
+
+        // Another request or a read of the files waits here until this request
+        // is saved. Otherwise, a label code could end up on two cars.
+        let mut state = self.lock();
+        let answer = self
+            .database
+            .with(|database| self.answer(&mut state, database, &request, sender));
+
+        let answer = match answer {
+            None => Answer::Refused(Refusal::LayoutNotOpen),
+            Some(Ok(answer)) => answer,
+            Some(Err(error)) => {
+                tracing::error!("cannot save a change: {error}");
+                Answer::NotSaved
+            }
+        };
+
+        if matches!(answer, Answer::Saved(_)) {
+            for problem in self.show(&state) {
+                tracing::warn!("{problem}");
+            }
+        }
+
+        answer
+    }
+
+    fn answer(
+        &self,
+        state: &mut State,
+        database: &OpenDatabase,
+        request: &CarRequest,
+        sender: RequestSender,
+    ) -> Result<Answer, Problem> {
+        if request.layout != database.layout_id() {
+            return Ok(Answer::Refused(Refusal::OtherLayout));
+        }
+
+        match database.read(|database| database.state_of(&request.stamp, sender))? {
+            RequestState::New => {}
+            RequestState::Repeat => return Ok(Answer::Done),
+            RequestState::IdTaken => return Ok(Answer::Refused(Refusal::RequestIdInUse)),
+        }
+
+        let Some(settings) = self.settings() else {
+            return Ok(Answer::Refused(Refusal::NoSettings));
+        };
+        let Some(records) = state.files.records.clone() else {
+            return Ok(Answer::Refused(Refusal::LayoutNotOpen));
+        };
+
+        state.saved = database.read(Saved::read)?;
+        let ids = state.ids_for_every_item(&records, settings)?;
+        let limits = self.limits.as_ref();
+        let has_dcc_records = records.dcc.is_some();
+        let changes = &state.saved.changes;
+        let before = records.with_saved_changes(changes, &ids, settings, limits);
+
+        let after = match apply_changes(&before.items, settings, limits, &request.changes) {
+            ChangesResult::Changed(after) => after,
+            ChangesResult::Unchanged => return Ok(Answer::Done),
+            ChangesResult::Problems(problems) => {
+                let saved: BTreeSet<_> = state.saved.ids.values().collect();
+                let temporary = ids.into_iter().filter(|(_, id)| !saved.contains(id));
+                return Ok(answer_to_problems(problems, temporary));
+            }
+        };
+
+        // Some label codes are only in the DCC records.
+        if !has_dcc_records && has_new_code(&before.items, &after) {
+            return Ok(Answer::Refused(Refusal::CodesNotRead));
+        }
+
+        let changes = saved_changes(&before.items, &after, &request.changes)?;
+
+        // One change can take back another change in the same request.
+        if changes.is_empty() {
+            return Ok(Answer::Done);
+        }
+
+        database.save_changes(request.stamp, sender, changes)?;
+
+        // The changes are on disk, even if the database cannot be read now.
+        match database.read(Saved::read) {
+            Ok(saved) => state.saved = saved,
+            Err(error) => tracing::error!("cannot read the saved cars: {error}"),
+        }
+
+        let after = after.into_iter().map(|(id, item)| (id, item.values));
+        Ok(Answer::Saved(after.collect()))
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -216,6 +324,20 @@ impl State {
 
         self.saved.ids = ids;
         Ok(())
+    }
+
+    // No two items may have the same label code. The check for this rule finds
+    // each item by its ID. An item without a saved ID gets a temporary ID here.
+    // The check then finds the item too.
+    fn ids_for_every_item(
+        &mut self,
+        records: &InventoryRecords,
+        settings: &LayoutSettings,
+    ) -> Result<ItemIds, Problem> {
+        let found = self.saved.compare(records, settings);
+        let mut ids = found.ids;
+        self.make_ids(&mut ids, found.new)?;
+        Ok(ids)
     }
 
     fn make_ids(&mut self, ids: &mut ItemIds, items: Vec<Vec<ItemKey>>) -> Result<(), Problem> {
