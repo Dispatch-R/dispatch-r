@@ -21,23 +21,15 @@ pub type ItemIds = BTreeMap<ItemKey, PermanentId>;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemDifferences {
     /// The saved IDs. If a known item has a new key, that key replaces the old
-    /// key of the same type. If a known item lost one of its records and no new
-    /// item appeared, the key of that record is removed.
+    /// key of the same type. If a known item lost one of its records, the key
+    /// of that record is removed.
     pub ids: ItemIds,
     /// These items are new on the layout. The caller can give IDs to them.
-    pub new: Vec<Vec<ItemKey>>,
-    /// A record of an item with an ID is missing from the layout. Each item in
-    /// this list may be that item under a new road or number.
     //
-    // TODO: Pair these items with the missing items. Dispatch-R can pair some
-    // cars with a new label code by itself. See section 8 of record 0005 for
-    // the rule. A person pairs every other item. Save which items wait. Items
-    // that appear later then no longer wait too, and items that go missing
-    // later are reported as gone. Until then, nobody can change these items in
-    // Dispatch-R.
-    pub unpaired: Vec<Vec<ItemKey>>,
-    /// These items went missing, and no new item appeared. An item that appears
-    /// later is new.
+    // TODO: Keep the ID of a car that only has a new label code. Section 8 of
+    // record 0005 has the rule. Until then, such a car is a new car.
+    pub new: Vec<Vec<ItemKey>>,
+    /// These items went missing from the layout.
     pub gone: Vec<PermanentId>,
     /// These items were gone before and are on the layout again.
     pub back: Vec<PermanentId>,
@@ -148,30 +140,18 @@ pub fn compare_items<'a>(
         add_keys(&mut new_ids, keys, id);
     }
 
-    let (new, unpaired, gone) = if lost.is_empty() {
-        (without_id, vec![], vec![])
-    } else if without_id.is_empty() {
-        // An item can lose one record and stay on the layout. If the old key
-        // stayed in the list, every later item would wait.
-        //
-        // TODO: Remember which records of an item are gone, not only which
-        // items are gone. Until then, an item can break the rule in section 5
-        // of record 0001: a record that is made again under the same key gets
-        // its old ID back. The item gets a new ID if its equipment record is
-        // deleted in one read, its DCC record is deleted in a later read, and
-        // the equipment record is made again.
-        new_ids.retain(|key, id| !lost.contains_key(key) || !kept.contains(id));
-        let missing: BTreeSet<_> = lost.into_values().filter(|id| !kept.contains(id)).collect();
-        (vec![], vec![], missing.into_iter().copied().collect())
-    } else {
-        (vec![], without_id, vec![])
-    };
+    // TODO: Remember which records of an item are gone, not only which items
+    // are gone. If somebody adds a deleted record again under the same key, the
+    // item has to get its old ID back (record 0001, section 5). If the two
+    // records of an item are deleted in different reads, only the key of the
+    // last record still leads to the old ID.
+    new_ids.retain(|key, id| !lost.contains_key(key) || !kept.contains(id));
+    let gone: BTreeSet<_> = lost.into_values().filter(|id| !kept.contains(id)).collect();
 
     ItemDifferences {
         ids: new_ids,
-        new,
-        unpaired,
-        gone,
+        new: without_id,
+        gone: gone.into_iter().copied().collect(),
         back,
     }
 }
