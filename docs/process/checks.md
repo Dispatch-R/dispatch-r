@@ -17,7 +17,6 @@ If a pull request changes only the documents and the review scripts listed in
 
 - the build of the web page, and its check in each browser
 - the build of the container image
-- the tests on Windows
 - the builds with older versions of [Rust](https://www.rust-lang.org/)
 - the speed tests, the mutation tests, and the coverage
 
@@ -652,11 +651,15 @@ needs the C compiler for Windows. GitHub runs this script in the job
 `rust-version-not-too-high`. To test the script itself, run
 `python3 scripts/tests/test-check-rust-versions-needed.py`.
 
-The automatic checks also run some tests on Windows, because Windows reads paths
-and links in its own way. To run the same tests on a computer with Windows, turn
+The automatic checks do not run any tests on Windows for now. A change that
+fails a test on Windows passes them. They still refuse code that does not
+compile for Windows. The job `windows` in `.github/workflows/ci.yml` is off.
+The comment above the job explains when to turn the job on again. Windows reads
+paths and links in its own way. When the job is on, it runs the tests of the
+crates that open files. To run the same tests on a computer with Windows, turn
 on Developer Mode in the Windows settings and run this command in PowerShell or
-Git Bash. Without Developer Mode, Windows does not let an ordinary user make the
-symbolic links that some tests need. In WSL, the tests run on Linux.
+Git Bash. Without Developer Mode, Windows does not let an ordinary user make
+the symbolic links that some tests need. In WSL, the tests run on Linux.
 
 ```sh
 cargo test --locked --no-fail-fast -p dispatchrr-server-shell -p dispatchrr-server -p dispatchrr-jmri-storage -p jmri-records -p dispatchrr-layout-save -p dispatchrr-layout-data

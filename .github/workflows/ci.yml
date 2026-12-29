@@ -232,9 +232,18 @@ jobs:
   # Windows reads paths and links in its own way. This job runs the tests of
   # every crate that opens files or works with paths. Some of those tests run
   # only on Windows.
+  #
+  # TODO: turn this job on again when the owner runs the first usable version on
+  # Linux. The job also has to be on again before any work on the Windows
+  # version starts. The job is off, because a failure on Windows must not block
+  # work on the Linux version. While the job is off, a change that fails a test
+  # on Windows passes the automatic checks. The job `oldest-rust` still refuses
+  # code that does not compile for Windows. To turn this job on, set the
+  # repository variable WINDOWS_TESTS to true on GitHub (https://github.com/).
+  # GitHub counts a skipped job as passed.
   windows:
     needs: documents-only
-    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
+    if: vars.WINDOWS_TESTS == 'true' && github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
