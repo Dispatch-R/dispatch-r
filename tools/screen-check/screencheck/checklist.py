@@ -61,7 +61,7 @@ CHECKS = {
     "announce": "a state change that is not announced in the data-announce live region",
     "reflow": "clipping or sideways scroll at 200% zoom (a 640px window)",
     "text-spacing": "clipping or overlap when WCAG text spacing is applied",
-    "focus-not-obscured": "a focused control hidden under a sticky bar or the pinned emergency stop",
+    "focus-not-obscured": "a focused control hidden under a sticky bar or the pinned emergency stop, or an active choice that is out of sight, or a bar that covers part of an open list (both with text at 200% on a phone held upright and sideways)",
     "affordance": "a control that looks like plain text, or has no pointer cursor (nothing flat is clickable)",
     "visual-diff": "a view whose pixels changed against a saved baseline (--baseline, --compare), apart from anti-aliased edges",
     "aria-snapshot": "a view whose accessibility tree (roles, names, states, link targets) changed against a saved baseline (--baseline, --compare); Playwright's ARIA snapshot, matched strictly",

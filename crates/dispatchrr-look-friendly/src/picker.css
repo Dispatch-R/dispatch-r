@@ -24,7 +24,8 @@
 }
 
 .picker-name,
-.picker-hint {
+.picker-hint,
+.picker-popup p {
   color: var(--quiet-text);
 }
 
@@ -37,6 +38,20 @@
   border-radius: 6px;
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.picker-field {
+  border: 2px solid var(--quiet-text);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.picker-field::placeholder {
+  color: var(--quiet-text);
+  font-style: italic;
+  opacity: 1;
 }
 
 /* The list and the popup have the same background color. If the list had no
@@ -58,8 +73,9 @@
   font-weight: 800;
 }
 
-/* The keyboard focus stays on the whole list. This outline shows which choice
-   the Enter key picks. */
+/* While a person moves from choice to choice, the keyboard focus stays on the
+   text field or on the whole list. This outline shows which choice the Enter
+   key picks. */
 .choices li[data-active="true"] {
   outline-color: var(--focus);
   outline-style: solid;

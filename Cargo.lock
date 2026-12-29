@@ -1489,6 +1489,7 @@ dependencies = [
 name = "dispatchrr-web-shell"
 version = "0.0.1"
 dependencies = [
+ "alias-search",
  "dioxus",
  "dioxus-html",
  "dioxus-rsx",

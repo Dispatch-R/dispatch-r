@@ -27,6 +27,7 @@ from . import (
     colors,
     filters,
     long_language,
+    open_lists,
     phone_font,
     reading,
     setting_shows,
@@ -130,6 +131,7 @@ LOOK_STEPS = (
     (("dead-filter-option",), filters.check_filters),
     (("units",), steps.check_units),
     (("module-off",), steps.check_modules),
+    (("focus-not-obscured",), _on_look(open_lists.check_open_lists)),
 )
 
 

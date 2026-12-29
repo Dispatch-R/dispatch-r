@@ -10,6 +10,7 @@ repository.workspace = true
 categories.workspace = true
 
 [dependencies]
+alias-search = { path = "../alias-search" }
 dioxus = { version = "0.7.10", default-features = false, features = ["lib"] }
 dispatchrr-core = { path = "../dispatchrr-core" }
 # futures-timer needs this feature to run its timers in a browser.

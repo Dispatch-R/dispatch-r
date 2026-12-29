@@ -61,6 +61,10 @@ web-shell-theme-contrast = High contrast
 # button's list.
 web-shell-choose = Choose…
 
+# A long list has a text field above it. When a person types in the field, the
+# list shows only the choices that match. This hint is inside the empty field.
+web-shell-find-hint = Find…
+
 # Every form has a Save button at the bottom. Some forms also have a Cancel
 # button. If a person clicks "Cancel", the changes are not saved.
 web-shell-save = Save
