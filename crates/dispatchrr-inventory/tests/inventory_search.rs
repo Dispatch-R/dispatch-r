@@ -21,11 +21,13 @@ const LIST_JSON: &str = r#"{
       },
       "dcc_unreadable": true,
       "details": {
-        "road_name": "PHW",
-        "full_road_number": "10-0042-1",
-        "model": "GP38-2",
-        "owner": "Sam",
-        "comment": "Runs well",
+        "common": {
+          "road_name": "PHW",
+          "full_road_number": "10-0042-1",
+          "model": "GP38-2",
+          "owner": "Sam",
+          "comment": "Runs well"
+        },
         "type_name": "Diesel",
         "common_type": "diesel",
         "color": "Red",

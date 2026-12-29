@@ -49,7 +49,6 @@ pub struct CommonDetails {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelDetails {
     /// This field holds the road name, road number, model, owner, and comment.
-    #[serde(flatten)]
     pub common: CommonDetails,
     /// The type of car or locomotive, such as `HopCoal`. The text comes
     /// straight from the layout's program.
