@@ -9,6 +9,9 @@ html {
   --top-bar: 3.5rem;
   --bottom-bar: 3.75rem;
 
+  /* Both bars have a `z-index` of 1. */
+  --in-front-of-bars: 2;
+
   scroll-padding-block: calc(2 * var(--top-bar) + 1rem) calc(3 * var(--bottom-bar) + 1rem);
   color-scheme: light dark;
 }
