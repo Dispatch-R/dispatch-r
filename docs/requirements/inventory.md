@@ -254,7 +254,8 @@ this file" there covers this file too.
   add fields of their own, and link a record to outside catalogs and pages. A
   person types what an item sold for in any currency. Dispatch-R also shows it
   in the currency the layout uses. The exchange rate follows the rules in
-  INV-31.
+  INV-31. If a person has entered the day when an item sold, Dispatch-R uses
+  the exchange rate of that day.
 - **INV-27.** "Do I already own this?" answers fast on a phone at a show or a
   shop, and works offline. The check looks a thing up by road and number or by
   maker and catalog number, and also warns about duplicates when recording. A
