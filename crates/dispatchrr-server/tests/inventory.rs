@@ -1,6 +1,8 @@
 //! These tests keep the database of a made-up layout open and look at the list
 //! that the browser gets. Each layout is in a new folder.
 
+#[path = "../../dispatchrr-equipment-server/tests/common/changes.rs"]
+mod changes;
 #[path = "common/layout_database.rs"]
 mod layout_database;
 #[path = "common/open_database.rs"]
@@ -9,22 +11,28 @@ mod open_database;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
+use std::num::NonZeroU8;
 use std::path::Path;
 use std::pin::Pin;
 
+use changes::{add, change};
 use dispatchrr_core::PermanentId;
-use dispatchrr_equipment::{CommonDetails, DccRecord, EquipmentRecord, ModelDetails};
+use dispatchrr_equipment::{
+    ChangeProblem, CommonDetails, CopyForm, DccRecord, EquipmentRecord, LabelCodes, LayoutSettings,
+    ModelDetails, RecordType,
+};
 use dispatchrr_equipment_server::{InventoryRecords, item_key};
 use dispatchrr_inventory::ItemList;
 use dispatchrr_jmri_storage::JmriStorage;
-use dispatchrr_layout_data::SavedChange;
+use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SavedChange};
+use dispatchrr_server::car_requests::{Answer, Refusal};
 use dispatchrr_server::inventory::Inventory;
 use dispatchrr_server_shell::layout_saver::{RunningSaver, new_id_maker};
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use dispatchrr_server_shell::shared_database::SharedDatabase;
 use http::Request;
 use http_body_util::BodyExt;
-use layout_database::{set_up_layout, set_up_layout_with_facts};
+use layout_database::{LAYOUT_ID, set_up_layout, set_up_layout_with_facts};
 use open_database::open_database;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -32,6 +40,27 @@ use tower::ServiceExt;
 type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
 const NEW_CAR: &str = "3m2vhd6pcfs2e";
+const OTHER_CAR: &str = "3m2vhd6pcfs2f";
+const PERSON: &str = "3m2vhb7w5jq2e";
+const FIRST: &str = "3mbq2x5kz7c2a";
+const SECOND: &str = "3mbq2x5kz7c2b";
+
+// The label code is the last four digits of a road number such as `100-0042`.
+fn settings() -> LayoutSettings {
+    LayoutSettings {
+        label_codes: LabelCodes::AfterRoadNumber(NonZeroU8::MIN.saturating_add(3)),
+        copy_form: CopyForm::Plain,
+        places: BTreeMap::new(),
+    }
+}
+
+fn request(id: &str, changes: &Value) -> Value {
+    json!({ "id": id, "layout": LAYOUT_ID, "changes": changes })
+}
+
+fn bad_request(answer: &Answer) -> bool {
+    matches!(answer, Answer::Refused(Refusal::BadRequest { .. }))
+}
 
 fn open_layout(folder: &Path, numbers: &[&str]) -> TestResult<Server> {
     layout(folder, vec![])?;
@@ -53,6 +82,10 @@ struct Server {
 
 impl Server {
     fn start(data_folder: &Path) -> TestResult<Self> {
+        Self::with_settings(data_folder, Some(settings()))
+    }
+
+    fn with_settings(data_folder: &Path, settings: Option<LayoutSettings>) -> TestResult<Self> {
         let (saver, database) = open_database(data_folder)?;
         let (list, pages) = prepared_answer("/items");
         let ask_for_list = Box::new(move || -> ListJson {
@@ -64,13 +97,25 @@ impl Server {
             })
         });
         let limits = Box::new(JmriStorage::default());
-        let inventory = Inventory::new(None, limits, database.clone(), list, new_id_maker()?);
+        let inventory = Inventory::new(settings, limits, database.clone(), list, new_id_maker()?);
         Ok(Self {
             saver,
             inventory,
             database,
             ask_for_list,
         })
+    }
+
+    fn send(&self, request: &Value) -> TestResult<Answer> {
+        let sender = RequestSender::Person(PERSON.parse()?);
+        Ok(self.inventory.carry_out(request, sender))
+    }
+
+    fn change_count(&self) -> TestResult<usize> {
+        let waiting = self
+            .database
+            .with(|open| open.read(LayoutDatabase::waiting_changes));
+        Ok(waiting.ok_or("the layout is not open")??.len())
     }
 
     fn car_ids(&self) -> TestResult<BTreeMap<PermanentId, Value>> {
@@ -393,5 +438,251 @@ async fn the_list_keeps_a_saved_car_while_the_database_is_closed() -> TestResult
     server.inventory.replace(Some(cars(&["100"])), vec![]);
     let expected = [pair("PHW100", "100"), pair(NEW_CAR, "300")];
     assert_eq!(listed(&server.ask_for_list).await?, expected);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_car_that_a_person_adds_is_still_there_after_a_restart() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &["100"])?;
+    let now = json!({ "road_name": "ATSF", "road_number": "300", "label_code": "0042" });
+    let answer = server.send(&request(FIRST, &json!([add(NEW_CAR, &now)])))?;
+    let Answer::Saved(saved) = answer else {
+        return Err(format!("{answer:?}").into());
+    };
+    assert_eq!(
+        saved,
+        BTreeMap::from([(NEW_CAR.parse()?, serde_json::from_value(now)?)])
+    );
+    let expected = [pair("PHW100", "100"), pair(NEW_CAR, "300-0042")];
+    // The list has the car before the server reads the files again.
+    assert_eq!(listed(&server.ask_for_list).await?, expected);
+    let Server { saver, .. } = server;
+    saver.finish()?;
+
+    let server = Server::start(folder.path())?;
+    server.inventory.replace(Some(cars(&["100"])), vec![]);
+    assert_eq!(listed(&server.ask_for_list).await?, expected);
+    server.saver.finish()?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_change_saves_only_the_fields_that_differ() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &["100"])?;
+    let ids = server.car_ids()?;
+    let car = ids.keys().next().ok_or("the car has no ID")?.to_string();
+    let was = json!({ "road_number": "100", "owner": "" });
+    let now = json!({ "road_number": "101", "owner": "" });
+    let sent = request(FIRST, &json!([change(&car, &was, &now)]));
+    assert!(matches!(server.send(&sent)?, Answer::Saved(_)));
+    assert_eq!(listed(&server.ask_for_list).await?, [pair("PHW100", "101")]);
+
+    let first = FIRST.parse()?;
+    let changes = server
+        .database
+        .with(|open| open.read(|database| database.changes_of(first)));
+    let changes = changes.ok_or("the layout is not open")??;
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].was, Some(json!({ "road_number": "100" })));
+    assert_eq!(changes[0].now, Some(json!({ "road_number": "101" })));
+    assert!(changes[0].is_waiting);
+
+    // The second change takes back the first change.
+    let (red, none) = (json!({ "color": "Red" }), json!({ "color": "" }));
+    let changes = json!([change(&car, &none, &red), change(&car, &red, &none)]);
+    assert_eq!(server.send(&request(SECOND, &changes))?, Answer::Done);
+    assert_eq!(server.change_count()?, 1);
+    server.saver.finish()?;
+    Ok(())
+}
+
+// The sender got no answer the first time.
+#[test]
+fn a_request_that_is_sent_again_is_done_once() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &[])?;
+    let sent = request(FIRST, &json!([add(NEW_CAR, &json!({ "color": "Red" }))]));
+    assert!(matches!(server.send(&sent)?, Answer::Saved(_)));
+    assert_eq!(server.send(&sent)?, Answer::Done);
+    let other = request(FIRST, &json!([add(NEW_CAR, &json!({ "color": "Blue" }))]));
+    assert_eq!(
+        server.send(&other)?,
+        Answer::Refused(Refusal::RequestIdInUse)
+    );
+    // The layout already has this car.
+    let same = request(SECOND, &json!([add(NEW_CAR, &json!({ "color": "Red" }))]));
+    assert_eq!(server.send(&same)?, Answer::Done);
+    assert_eq!(server.change_count()?, 1);
+    server.saver.finish()?;
+    Ok(())
+}
+
+#[test]
+fn a_request_with_a_problem_changes_nothing() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &["100-0042"])?;
+    let red = json!({ "color": "Red" });
+    let blue = json!({ "color": "Blue" });
+    let first = request(FIRST, &json!([add(NEW_CAR, &red)]));
+    assert!(matches!(server.send(&first)?, Answer::Saved(_)));
+
+    let late = change(NEW_CAR, &json!({ "color": "" }), &blue);
+    let good = add(OTHER_CAR, &red);
+    let answer = server.send(&request(SECOND, &json!([good, late])))?;
+    let Answer::Conflict(conflicts) = answer else {
+        return Err(format!("{answer:?}").into());
+    };
+    let current = serde_json::from_value(red.clone())?;
+    let conflict = ChangeProblem::Conflict { current };
+    assert_eq!(conflicts, BTreeMap::from([(1, conflict)]));
+
+    let missing = change(OTHER_CAR, &red, &blue);
+    let answer = server.send(&request(SECOND, &json!([late, missing])))?;
+    let Answer::Refused(Refusal::Changes { problems, .. }) = answer else {
+        return Err(format!("{answer:?}").into());
+    };
+    assert_eq!(problems.len(), 2);
+    assert_eq!(problems.get(&1), Some(&ChangeProblem::NoSuchItem));
+    assert_eq!(server.change_count()?, 1);
+    server.saver.finish()?;
+    Ok(())
+}
+
+// PHW 201-0042 has no ID, because the DCC records were not read yet.
+#[test]
+fn a_code_of_a_car_without_an_id_is_in_use() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    layout(folder.path(), vec![])?;
+    let server = Server::start(folder.path())?;
+    let mut records = cars(&["201-0042"]);
+    records.dcc = None;
+    server.inventory.replace(Some(records), vec![]);
+    let now = json!({ "road_number": "300", "label_code": "0042" });
+    let answer = server.send(&request(FIRST, &json!([add(NEW_CAR, &now)])))?;
+    let Answer::Refused(Refusal::Changes { problems, keys }) = answer else {
+        return Err(format!("{answer:?}").into());
+    };
+    let Some(ChangeProblem::CodeInUse { item }) = problems.get(&0) else {
+        return Err(format!("{problems:?}").into());
+    };
+    // The answer names the car by its key, because the ID is not saved.
+    let key = (RecordType::Car, "PHW201-0042".to_owned());
+    assert_eq!(keys, BTreeMap::from([(*item, key)]));
+    server.saver.finish()?;
+    Ok(())
+}
+
+#[test]
+fn a_request_with_a_mistake_is_refused() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &[])?;
+    let changes = json!([add(NEW_CAR, &json!({ "color": "Red" }))]);
+    assert_eq!(
+        server.send(&json!({ "layout": LAYOUT_ID }))?,
+        Answer::Unreadable
+    );
+    assert!(bad_request(&server.send(&request(FIRST, &json!([])))?));
+    let mut misspelled = request(FIRST, &changes);
+    misspelled["comment"] = json!("");
+    assert!(bad_request(&server.send(&misspelled)?));
+    let large = json!([add(
+        NEW_CAR,
+        &json!({ "length": 9_007_199_254_740_992_u64 })
+    )]);
+    assert!(bad_request(&server.send(&request(FIRST, &large))?));
+
+    let mut other_layout = request(FIRST, &changes);
+    other_layout["layout"] = json!(PERSON);
+    assert_eq!(
+        server.send(&other_layout)?,
+        Answer::Refused(Refusal::OtherLayout)
+    );
+    assert_eq!(server.change_count()?, 0);
+    server.saver.finish()?;
+    Ok(())
+}
+
+#[test]
+fn a_layout_that_is_not_ready_accepts_no_request() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    layout(folder.path(), vec![])?;
+    let sent = request(FIRST, &json!([add(NEW_CAR, &json!({ "color": "Red" }))]));
+    let server = Server::with_settings(folder.path(), None)?;
+    assert_eq!(server.send(&sent)?, Answer::Refused(Refusal::NoSettings));
+    let Server { saver, .. } = server;
+    saver.finish()?;
+
+    let server = Server::start(folder.path())?;
+    let closed = Answer::Refused(Refusal::LayoutNotOpen);
+    // The server has not read the files yet.
+    assert_eq!(server.send(&sent)?, closed);
+    server.inventory.replace(Some(cars(&[])), vec![]);
+    server.saver.finish()?;
+    let sender = RequestSender::Person(PERSON.parse()?);
+    assert_eq!(server.inventory.carry_out(&sent, sender), closed);
+    Ok(())
+}
+
+// While the computer was asleep, another program took the data folder.
+#[tokio::test]
+async fn a_save_that_fails_changes_nothing() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &["100"])?;
+    let file = folder.path().join("running.json");
+    let mark = fs::read_to_string(&file)?;
+    let owner = mark.get(10..26).ok_or("the mark is too short")?;
+    fs::write(&file, mark.replace(owner, "1111111111111111"))?;
+
+    let sent = request(FIRST, &json!([add(NEW_CAR, &json!({ "color": "Red" }))]));
+    assert_eq!(server.send(&sent)?, Answer::NotSaved);
+    assert_eq!(server.change_count()?, 0);
+    assert_eq!(listed(&server.ask_for_list).await?, [pair("PHW100", "100")]);
+    Ok(())
+}
+
+// The new car gets a copy number, because PHW 100 is already on the layout.
+#[tokio::test]
+async fn a_copy_number_is_saved() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &[])?;
+    let car = json!({ "road_name": "PHW", "road_number": "100" });
+    let changes = json!([add(OTHER_CAR, &car), add(NEW_CAR, &car)]);
+    let answer = server.send(&request(FIRST, &changes))?;
+    let Answer::Saved(saved) = answer else {
+        return Err(format!("{answer:?}").into());
+    };
+    let new_car = NEW_CAR.parse()?;
+    let number = saved.get(&new_car).map(|car| car.road_number.as_str());
+    assert_eq!(number, Some("100-2"));
+    server.saver.finish()?;
+
+    let server = Server::start(folder.path())?;
+    server.inventory.replace(Some(cars(&[])), vec![]);
+    let mut list = listed(&server.ask_for_list).await?;
+    list.sort();
+    assert_eq!(list, [pair(NEW_CAR, "100-2"), pair(OTHER_CAR, "100")]);
+    server.saver.finish()?;
+    Ok(())
+}
+
+#[test]
+fn a_new_label_code_waits_for_the_dcc_records() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    layout(folder.path(), vec![])?;
+    let server = Server::start(folder.path())?;
+    let mut records = cars(&[]);
+    records.dcc = None;
+    server.inventory.replace(Some(records), vec![]);
+    let with_code = json!({ "road_number": "300", "label_code": "0042" });
+    let sent = request(FIRST, &json!([add(NEW_CAR, &with_code)]));
+    assert_eq!(server.send(&sent)?, Answer::Refused(Refusal::CodesNotRead));
+    assert_eq!(server.change_count()?, 0);
+
+    let without_code = json!({ "road_number": "300" });
+    let sent = request(FIRST, &json!([add(NEW_CAR, &without_code)]));
+    assert!(matches!(server.send(&sent)?, Answer::Saved(_)));
+    server.saver.finish()?;
     Ok(())
 }

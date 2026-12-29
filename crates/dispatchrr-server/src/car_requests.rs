@@ -1,0 +1,214 @@
+//! Reads a request to add or change cars, and gives the answer to the request.
+//! See sections 2 to 4 of `docs/architecture/0012-the-public-interface.md` for
+//! the rules.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use dispatchrr_core::{PermanentId, RequestError, RequestStamp};
+use dispatchrr_equipment::{CarChange, CarValues, ChangeProblem};
+use dispatchrr_equipment_server::{ItemKey, ListedItem};
+use dispatchrr_layout_data::SavedChange;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+
+/// The answer to a request.
+//
+// TODO: The answer `Conflict` has the current values of a car. Some people may
+// not see those values. Check the sender's permission, and leave out the values
+// that the sender may not see.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Answer {
+    /// The changes are on disk. Holds the new values of each changed car. Every
+    /// changed value waits for the home program's files, because Dispatch-R
+    /// does not write those files yet.
+    Saved(BTreeMap<PermanentId, CarValues>),
+    /// The layout already has every new value in the request. The server may
+    /// have carried out the same request before.
+    Done,
+    /// Some old values in the request are out of date. The map has an entry for
+    /// each problem. The key is the number of the change in the request. The
+    /// first change has the number 0.
+    Conflict(BTreeMap<usize, ChangeProblem>),
+    /// The request cannot be carried out.
+    Refused(Refusal),
+    /// The server could not save the changes. The layout has none of them.
+    NotSaved,
+    /// The request has no readable ID. The public interface has no name for
+    /// this answer.
+    Unreadable,
+}
+
+/// The reason that a request is refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// The layout's database is closed, or its files have not been read yet.
+    LayoutNotOpen,
+    /// The request is for another layout.
+    OtherLayout,
+    /// Nobody has confirmed the layout's settings yet.
+    NoSettings,
+    /// A saved request from another sender or with other contents has this ID.
+    RequestIdInUse,
+    /// The request has a mistake in it, such as a field with a wrong name.
+    BadRequest {
+        /// Explains the mistake to the author of the sending program.
+        message: String,
+    },
+    /// The request gives a car a label code. The DCC records could not be read
+    /// since the server started, and one of them may already have the code.
+    CodesNotRead,
+    /// The request has a change that cannot be made.
+    Changes {
+        /// Has an entry for each problem. The key is the number of the change
+        /// in the request. The first change has the number 0.
+        problems: BTreeMap<usize, ChangeProblem>,
+        /// A problem can name another item that has no saved ID yet. The ID in
+        /// the problem is then temporary, and this map has the item's key in
+        /// the layout's program.
+        keys: BTreeMap<PermanentId, ItemKey>,
+    },
+}
+
+/// A request that can be compared with the layout.
+#[derive(Debug)]
+pub(crate) struct CarRequest {
+    pub stamp: RequestStamp,
+    pub layout: PermanentId,
+    pub changes: Vec<CarChange>,
+}
+
+// TODO: Read the fields `by`, `made_by`, and `agreed`. Now the server refuses a
+// request that has one of these fields.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fields {
+    #[serde(rename = "id")]
+    _id: PermanentId,
+    layout: PermanentId,
+    changes: Vec<CarChange>,
+}
+
+impl CarRequest {
+    // If the request has a mistake, the function returns the answer for the
+    // sender.
+    pub(crate) fn read(request: &Value) -> Result<Self, Answer> {
+        let stamp = RequestStamp::of(request).map_err(|error| match error {
+            RequestError::NoId => Answer::Unreadable,
+            error => bad_request(error.to_string()),
+        })?;
+        let fields =
+            Fields::deserialize(request).map_err(|error| bad_request(error.to_string()))?;
+
+        if fields.changes.is_empty() {
+            return Err(bad_request("the request has no changes".to_owned()));
+        }
+
+        Ok(Self {
+            stamp,
+            layout: fields.layout,
+            changes: fields.changes,
+        })
+    }
+}
+
+fn bad_request(message: String) -> Answer {
+    Answer::Refused(Refusal::BadRequest { message })
+}
+
+// `temporary` has the items whose IDs are not saved.
+pub(crate) fn answer_to_problems(
+    problems: BTreeMap<usize, ChangeProblem>,
+    temporary: impl Iterator<Item = (ItemKey, PermanentId)>,
+) -> Answer {
+    let is_conflict = |problem: &ChangeProblem| matches!(problem, ChangeProblem::Conflict { .. });
+
+    if problems.values().all(is_conflict) {
+        return Answer::Conflict(problems);
+    }
+
+    let named: BTreeSet<_> = problems
+        .values()
+        .filter_map(|problem| match problem {
+            ChangeProblem::CodeInUse { item } | ChangeProblem::RoadNumberInUse { item } => {
+                Some(*item)
+            }
+            _ => None,
+        })
+        .collect();
+    let keys = temporary
+        .filter(|(_, id)| named.contains(id))
+        .map(|(key, id)| (id, key))
+        .collect();
+    Answer::Refused(Refusal::Changes { problems, keys })
+}
+
+/// Returns true if a request gives a car a label code that the car did not
+/// have.
+pub(crate) fn has_new_code(
+    before: &BTreeMap<PermanentId, ListedItem>,
+    after: &BTreeMap<PermanentId, ListedItem>,
+) -> bool {
+    after.iter().any(|(id, item)| {
+        let code = &item.values.label_code;
+        let old = before.get(id).map(|old| &old.values.label_code);
+        !code.is_empty() && old != Some(code)
+    })
+}
+
+/// Compares the cars before and after a request. Returns at most one change for
+/// each car. The changes have the same order as the cars in the request. If the
+/// server gives a car a copy number, the new values differ from the request.
+pub(crate) fn saved_changes(
+    before: &BTreeMap<PermanentId, ListedItem>,
+    after: &BTreeMap<PermanentId, ListedItem>,
+    requested: &[CarChange],
+) -> serde_json::Result<Vec<SavedChange>> {
+    let mut changes = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    for record in requested.iter().map(CarChange::record) {
+        let Some(item) = after.get(&record).filter(|_| seen.insert(record)) else {
+            continue;
+        };
+        let new = json!(item.values);
+
+        let Some(old) = before.get(&record) else {
+            changes.push(saved_change("equipment/add_car", record, None, new));
+            continue;
+        };
+        let (was, now) = changed_fields(&old.values, &item.values)?;
+
+        if !now.is_empty() {
+            let was = Some(Value::Object(was));
+            let now = Value::Object(now);
+            changes.push(saved_change("equipment/change_item", record, was, now));
+        }
+    }
+
+    Ok(changes)
+}
+
+fn saved_change(name: &str, record: PermanentId, was: Option<Value>, now: Value) -> SavedChange {
+    SavedChange {
+        type_name: name.to_owned(),
+        record,
+        was,
+        now: Some(now),
+        is_waiting: true,
+    }
+}
+
+type FieldValues = Map<String, Value>;
+
+// Returns the old values and the new values of the fields that differ.
+fn changed_fields(
+    old: &CarValues,
+    new: &CarValues,
+) -> serde_json::Result<(FieldValues, FieldValues)> {
+    let mut was: FieldValues = serde_json::from_value(serde_json::to_value(old)?)?;
+    let mut now: FieldValues = serde_json::from_value(serde_json::to_value(new)?)?;
+    // Both maps have the same names.
+    now.retain(|name, value| was.get(name) != Some(value));
+    was.retain(|name, _| now.contains_key(name));
+    Ok((was, now))
+}
