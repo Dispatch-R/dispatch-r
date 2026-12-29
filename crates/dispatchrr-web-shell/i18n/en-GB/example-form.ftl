@@ -21,10 +21,10 @@ example-form-scale-feet = Scale feet
 example-form-inches = Inches
 example-form-cm = cm
 
-# A person picks whether a car gets a label. After the words "Give it label", the
-# page shows the code of the label, such as 0048.
+# A person picks whether a car gets a label. After the words "Give it a label",
+# the page shows the code of the label, such as 0048.
 example-form-label = Label
-example-form-new-label = Give it label
+example-form-new-label = Give it a label
 example-form-no-label = No label yet
 
 # If a person clicks Save while the road or the number is empty, the form shows
