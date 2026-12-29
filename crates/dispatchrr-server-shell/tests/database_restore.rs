@@ -8,19 +8,23 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use dispatchrr_core::{PermanentId, RequestStamp};
-use dispatchrr_layout_data::{LayoutDatabase, OpenError, RequestSender, SaveMark, SavedRequest};
+use dispatchrr_layout_data::{
+    LayoutDatabase, LostValue, OpenError, RequestSender, SaveMark, SavedRequest,
+};
 use dispatchrr_server_shell::database_restore::{RestoreError, RestoredCopy, restore_database};
 use dispatchrr_server_shell::layout_access::LayoutAccess;
 use serde_json::json;
 use tempfile::{TempDir, tempdir};
-use time::UtcDateTime;
 use time::macros::utc_datetime;
+use time::{Duration, UtcDateTime};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
 const LAYOUT_ID: &str = "3lzy4tq2wsk2b";
 const OTHER_LAYOUT_ID: &str = "3lzy4tq2wsk2z";
 const REQUEST_ID: &str = "3lzy4tq2wsk2c";
+const SECOND_ID: &str = "3lzy4tq2wsk2d";
+const THIRD_ID: &str = "3lzy4tq2wsk2e";
 const OLDER: UtcDateTime = utc_datetime!(2026-12-24 18:00);
 const NEWER: UtcDateTime = utc_datetime!(2026-12-24 19:00);
 
@@ -58,14 +62,7 @@ impl Computer {
     fn write_copy(&self, file: &Path, layout_id: &str, saved_at: UtcDateTime) -> TestResult {
         let work = self.path("work.sqlite3");
         let mut database = LayoutDatabase::create(&work, layout_id.parse()?)?;
-        database.save(&SavedRequest {
-            stamp: RequestStamp::of(&json!({ "id": REQUEST_ID }))?,
-            sender: RequestSender::Person(self.layout_id),
-            saved_at,
-            save_mark: SaveMark([1; 16]),
-            changes: vec![],
-            facts: BTreeMap::new(),
-        })?;
+        database.save(&request(REQUEST_ID, saved_at, 1)?)?;
         database.copy_into(file, 0)?;
         database.close()?;
         fs::remove_file(work)?;
@@ -89,6 +86,38 @@ impl Computer {
         Ok(database.last_saved_at()?)
     }
 
+    /// Saves one request two minutes after the time `OLDER`, and one request a
+    /// minute later.
+    fn with_newer_changes(&self, file: &Path) -> Result<LayoutDatabase, Box<dyn Error>> {
+        let mut database = LayoutDatabase::open(file, self.layout_id)?;
+
+        for (id, mark) in [(SECOND_ID, 2), (THIRD_ID, 3)] {
+            let mut request = request(id, OLDER + Duration::minutes(mark.into()), mark)?;
+            let fact = BTreeMap::from([(format!("note {mark}"), json!(format!("wheels {mark}")))]);
+            request.facts = BTreeMap::from([(self.layout_id, fact)]);
+            database.save(&request)?;
+        }
+
+        Ok(database)
+    }
+
+    /// Writes a database that is newer than the copy. One of the newer values
+    /// is damaged.
+    fn write_damaged_database(&self) -> Result<Vec<u8>, Box<dyn Error>> {
+        let file = self.path("data/layout.sqlite3");
+        self.write_copy(&file, LAYOUT_ID, NEWER)?;
+        self.with_newer_changes(&file)?.close()?;
+        let damaged = with_damage_in(fs::read(&file)?, "wheels 2")?;
+        fs::write(&file, &damaged)?;
+        Ok(damaged)
+    }
+
+    fn number_of_facts(&self) -> Result<usize, Box<dyn Error>> {
+        let database_file = self.path("data/layout.sqlite3");
+        let database = LayoutDatabase::open(&database_file, self.layout_id)?;
+        Ok(database.facts(self.layout_id)?.len())
+    }
+
     fn names_in(&self, folder: &str) -> Result<Vec<String>, Box<dyn Error>> {
         let mut names = Vec::new();
 
@@ -101,17 +130,42 @@ impl Computer {
     }
 }
 
+fn request(id: &str, saved_at: UtcDateTime, mark: u8) -> Result<SavedRequest, Box<dyn Error>> {
+    Ok(SavedRequest {
+        stamp: RequestStamp::of(&json!({ "id": id }))?,
+        sender: RequestSender::Person(LAYOUT_ID.parse()?),
+        saved_at,
+        save_mark: SaveMark([mark; 16]),
+        changes: vec![],
+        facts: BTreeMap::new(),
+    })
+}
+
+/// Changes one bit of the last place in the file that has `text`.
+fn with_damage_in(mut contents: Vec<u8>, text: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    let place = contents
+        .windows(text.len())
+        .rposition(|bytes| bytes == text.as_bytes())
+        .ok_or("the text is not in the file")?;
+    *contents.get_mut(place).ok_or("no such place")? ^= 1;
+    Ok(contents)
+}
+
 fn from_folder(saved_at: UtcDateTime) -> RestoredCopy {
     RestoredCopy {
         saved_at: Some(saved_at),
+        save_mark: Some(SaveMark([1; 16])),
         is_from_backups: false,
+        lost: None,
     }
 }
 
 fn from_backups(saved_at: UtcDateTime) -> RestoredCopy {
     RestoredCopy {
         saved_at: Some(saved_at),
+        save_mark: Some(SaveMark([1; 16])),
         is_from_backups: true,
+        lost: None,
     }
 }
 
@@ -309,21 +363,146 @@ fn a_file_that_cannot_be_removed_is_an_error() -> TestResult {
     Ok(())
 }
 
-// If the database is missing, the next start restores it again. If only the
-// `-wal` file were missing, the next start would lose changes.
+// A try stopped after the damaged database and its log had moved. The second
+// try starts the repair again and finds the newer changes.
 #[test]
-fn the_database_moves_before_its_log() -> TestResult {
+fn a_stop_in_the_middle_does_not_cost_the_newer_changes() -> TestResult {
+    for log_has_moved in [false, true] {
+        let computer = Computer::new()?;
+        let copy = computer.extras("layout-1.sqlite3");
+        computer.write_copy(&copy, LAYOUT_ID, OLDER)?;
+        let aside = computer.path("data/layout.sqlite3.damaged");
+        fs::copy(&copy, &aside)?;
+        let database = computer.with_newer_changes(&aside)?;
+
+        // While the database is open, its newest changes are in the log. The
+        // log does not have the page of the table `layout`. The damage in that
+        // page stays.
+        let log = fs::read(computer.path("data/layout.sqlite3.damaged-wal"))?;
+        let contents = fs::read(&aside)?;
+        database.close()?;
+        fs::write(&aside, with_damage_in(contents, LAYOUT_ID)?)?;
+
+        let place = if log_has_moved {
+            ".damaged-wal"
+        } else {
+            "-wal"
+        };
+
+        fs::write(computer.path(&format!("data/layout.sqlite3{place}")), log)?;
+        fs::write(computer.path("data/layout.sqlite3.repaired"), "half")?;
+
+        let restored = computer.restore()?.ok_or("no copy was good")?;
+
+        assert_eq!(restored.lost, Some(vec![]));
+        let newest = OLDER + Duration::minutes(3);
+        assert_eq!(computer.names_in("data")?, ["layout.sqlite3", "old"]);
+        let old = computer.names_in("data/old")?;
+        assert_eq!(old, ["layout.sqlite3", "layout.sqlite3-wal"]);
+        assert!(computer.time_in_database()? >= Some(newest));
+        assert_eq!(computer.number_of_facts()?, 2);
+    }
+
+    Ok(())
+}
+
+#[test]
+fn a_lost_value_is_in_the_result() -> TestResult {
+    let computer = Computer::new()?;
+    let copy = computer.extras("layout-1.sqlite3");
+    computer.write_copy(&copy, LAYOUT_ID, OLDER)?;
+    let database_file = computer.path("data/layout.sqlite3");
+    fs::copy(&copy, &database_file)?;
+    computer.with_newer_changes(&database_file)?.close()?;
+    let contents = fs::read(&database_file)?;
+    fs::write(&database_file, with_damage_in(contents, "wheels 2")?)?;
+
+    let restored = computer.restore()?.ok_or("no copy was good")?;
+
+    let lost = LostValue {
+        saved_at: Some(OLDER + Duration::minutes(2)),
+        record: LAYOUT_ID.to_owned(),
+        name: "note 2".to_owned(),
+    };
+    assert_eq!(restored.lost, Some(vec![lost]));
+    assert_eq!(computer.number_of_facts()?, 1);
+    Ok(())
+}
+
+// A folder in the backup folder has the name of the log.
+#[test]
+fn lost_values_are_reported_even_if_the_damaged_files_cannot_be_kept() -> TestResult {
+    let computer = Computer::new()?;
+    computer.write_copy(&computer.extras("layout-1.sqlite3"), LAYOUT_ID, NEWER)?;
+    computer.write_damaged_database()?;
+    fs::write(computer.path("data/layout.sqlite3-wal"), "")?;
+    fs::create_dir_all(computer.path("data/old/layout.sqlite3-wal"))?;
+
+    let restored = computer.restore()?.ok_or("no restored copy")?;
+
+    assert_eq!(restored.lost.map(|lost| lost.len()), Some(1));
+    assert_eq!(computer.number_of_facts()?, 1);
+    assert!(computer.path("data/layout.sqlite3.damaged-wal").exists());
+    Ok(())
+}
+
+// The log is a link to itself. No program can open such a file.
+#[cfg(unix)]
+#[test]
+fn if_the_repair_can_work_later_the_damaged_database_stays() -> TestResult {
+    let computer = Computer::new()?;
+    computer.write_copy(&computer.extras("layout-1.sqlite3"), LAYOUT_ID, NEWER)?;
+    let damaged = computer.write_damaged_database()?;
+    let log = computer.path("data/layout.sqlite3-wal");
+    std::os::unix::fs::symlink(&log, &log)?;
+
+    let error = computer.restore().unwrap_err();
+
+    assert!(matches!(error, RestoreError::Repair(_)), "{error}");
+    assert!(error.to_string().contains("cannot be repaired now"));
+    assert!(error.source().is_some());
+    let names = computer.names_in("data")?;
+    assert_eq!(names, ["layout.sqlite3", "layout.sqlite3-wal"]);
+    let left = fs::read(computer.path("data/layout.sqlite3"))?;
+    assert_eq!(left, damaged);
+
+    // The next try works without a new start.
+    fs::remove_file(log)?;
+    let restored = computer.restore()?.ok_or("no restored copy")?;
+    assert_eq!(restored.lost.map(|lost| lost.len()), Some(1));
+    assert_eq!(computer.number_of_facts()?, 1);
+    Ok(())
+}
+
+// The log is a folder. Linux and macOS open a folder like a file, but nobody
+// can read it. A broken part of a disk gives the same result.
+#[cfg(unix)]
+#[test]
+fn a_file_that_opens_but_cannot_be_read_does_not_stop_the_restore() -> TestResult {
     let computer = Computer::new()?;
     computer.write_copy(&computer.extras("layout-1.sqlite3"), LAYOUT_ID, NEWER)?;
     fs::write(computer.path("data/layout.sqlite3"), "damaged")?;
-    fs::write(computer.path("data/layout.sqlite3-wal"), "log")?;
-    fs::create_dir(computer.path("data/old"))?;
-    fs::write(computer.path("data/old/layout.sqlite3-wal"), "an older one")?;
+    fs::create_dir(computer.path("data/layout.sqlite3-wal"))?;
 
-    assert!(computer.restore().is_err());
+    assert_eq!(computer.restore()?, Some(from_folder(NEWER)));
+    Ok(())
+}
 
-    assert!(!computer.path("data/layout.sqlite3").exists());
-    assert!(computer.path("data/layout.sqlite3-wal").exists());
+// A try stopped before the damaged database was in the backup folder.
+#[test]
+fn an_earlier_damaged_database_is_kept_too() -> TestResult {
+    let computer = Computer::new()?;
+    computer.write_copy(&computer.extras("layout-1.sqlite3"), LAYOUT_ID, NEWER)?;
+    fs::write(computer.path("data/layout.sqlite3"), "damaged")?;
+    fs::write(computer.path("data/layout.sqlite3.damaged"), "earlier")?;
+
+    assert_eq!(computer.restore()?, Some(from_folder(NEWER)));
+
+    assert_eq!(computer.names_in("data")?, ["layout.sqlite3", "old"]);
+    let old = fs::read_to_string(computer.path("data/old/layout.sqlite3"))?;
+    assert_eq!(old, "damaged");
+    let earlier = fs::read_to_string(computer.path("data/old/earlier.sqlite3"))?;
+    assert_eq!(earlier, "earlier");
     Ok(())
 }
 

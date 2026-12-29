@@ -29,7 +29,7 @@ const HIGHEST_NUMBER: u32 = 1_000_000_000;
 #[derive(Debug)]
 pub struct DatabaseCopy {
     number: u32,
-    contents: Vec<u8>,
+    pub(crate) contents: Vec<u8>,
 }
 
 /// The reason that a copy could not be finished.

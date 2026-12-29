@@ -3,21 +3,18 @@
 //! [`LayoutState`] other than `Open`. See sections 7 and 8 of
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 
-use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use dispatchrr_core::{PermanentId, PermanentIdMaker, RequestStamp};
-use dispatchrr_layout_data::{
-    CopyState, LayoutDatabase, OpenError, RequestSender, SaveMark, SavedRequest,
-};
-use serde_json::json;
+use dispatchrr_core::PermanentId;
+use dispatchrr_layout_data::{CopyState, LayoutDatabase, OpenError};
 use time::UtcDateTime;
 
 use crate::database_copier::Problem;
 use crate::database_copy::copies_in_folder;
 use crate::database_restore::{
-    RestoreError, RestoredCopy, beside, is_bad_copy, read_copy, remove_database, restore_database,
+    RestoreError, RestoredCopy, beside, is_bad_copy, read_copy, remove_database,
+    request_after_join, restore_database,
 };
 use crate::known_layouts::KnownLayout;
 use crate::layout_access::{AccessError, LayoutAccess, make_folders, write_new_file};
@@ -150,7 +147,7 @@ fn restore(
 
     // The restored copy can lack the save mark that is in the note. If the note
     // kept that mark, the next start would ask a person about the folder.
-    if let Some(mark) = database.save_mark()? {
+    if let Some(mark) = restored.save_mark {
         known.set_mark_of_last_copy(mark)?;
     }
 
@@ -272,23 +269,6 @@ fn compare_and_join(
         Err(OpenError::NewerProgram) => Ok(Some(LayoutState::NewerProgram)),
         Err(error) => Err(error.into()),
     }
-}
-
-fn request_after_join() -> Result<SavedRequest, Problem> {
-    let now = UtcDateTime::now();
-    let micros = (now - UtcDateTime::UNIX_EPOCH).whole_microseconds();
-    let [first, second, ..] = getrandom::u64()?.to_le_bytes();
-    let id = PermanentIdMaker::new(u16::from_le_bytes([first, second])).make(micros.try_into()?)?;
-    let mut mark = [0; 16];
-    getrandom::fill(&mut mark)?;
-    Ok(SavedRequest {
-        stamp: RequestStamp::of(&json!({ "id": id }))?,
-        sender: RequestSender::Join,
-        saved_at: now,
-        save_mark: SaveMark(mark),
-        changes: vec![],
-        facts: BTreeMap::new(),
-    })
 }
 
 // A new database has no save mark until somebody makes the first change.

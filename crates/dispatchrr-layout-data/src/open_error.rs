@@ -1,5 +1,6 @@
 //! The reasons that a layout's database could not be opened.
 
+use std::error::Error;
 use std::fmt;
 
 use dispatchrr_core::{PermanentId, PermanentIdError};
@@ -34,6 +35,30 @@ pub enum OpenError {
     /// SQLite cannot use a write-ahead log in this folder. The error holds the
     /// name of the mode that SQLite uses instead.
     NoWriteAheadLog(String),
+}
+
+impl OpenError {
+    /// Returns true if the same step can work later, for example after a person
+    /// deletes some files from a full disk. Damage in the file never gives such
+    /// an error.
+    #[must_use]
+    pub fn can_work_later(&self) -> bool {
+        let Self::Database(error) = self else {
+            return matches!(self, Self::InUse);
+        };
+
+        matches!(
+            error.sqlite_error_code(),
+            Some(
+                ErrorCode::DiskFull
+                    | ErrorCode::SystemIoFailure
+                    | ErrorCode::CannotOpen
+                    | ErrorCode::PermissionDenied
+                    | ErrorCode::DatabaseLocked
+                    | ErrorCode::OutOfMemory
+            )
+        )
+    }
 }
 
 impl From<rusqlite::Error> for OpenError {
@@ -91,8 +116,8 @@ impl fmt::Display for OpenError {
     }
 }
 
-impl std::error::Error for OpenError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+impl Error for OpenError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Database(error) => Some(error),
             Self::Tables(error) => Some(error),
@@ -172,5 +197,29 @@ mod tests {
             let reason = error.source().unwrap().to_string();
             assert_eq!(error.to_string(), format!("{start}{reason}"));
         }
+    }
+
+    #[test]
+    fn only_a_fault_outside_the_file_can_work_later() {
+        use rusqlite::ffi;
+
+        for (code, can_work_later) in [
+            (ffi::SQLITE_FULL, true),
+            (ffi::SQLITE_IOERR_WRITE, true),
+            (ffi::SQLITE_CANTOPEN, true),
+            (ffi::SQLITE_PERM, true),
+            (ffi::SQLITE_LOCKED, true),
+            (ffi::SQLITE_BUSY, true),
+            (ffi::SQLITE_NOMEM, true),
+            (ffi::SQLITE_CORRUPT, false),
+            (ffi::SQLITE_READONLY, false),
+            (ffi::SQLITE_CONSTRAINT_UNIQUE, false),
+        ] {
+            let error = rusqlite::Error::SqliteFailure(ffi::Error::new(code), None);
+            let error = OpenError::from(error);
+            assert_eq!(error.can_work_later(), can_work_later, "{error}");
+        }
+
+        assert!(!OpenError::NoLayout.can_work_later());
     }
 }

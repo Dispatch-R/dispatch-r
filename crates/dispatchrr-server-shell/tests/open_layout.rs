@@ -447,7 +447,7 @@ fn a_damaged_or_missing_database_is_restored() -> TestResult {
     computer.damage_database()?;
     let layout = computer.opened()?;
     assert!(layout.is_compared);
-    assert!(layout.restored.is_some_and(|copy| !copy.is_from_backups));
+    assert!(matches!(&layout.restored, Some(copy) if !copy.is_from_backups));
     assert_eq!(layout.known.mark_of_last_copy(), Some(SaveMark([2; 16])));
     assert_eq!(saved_requests(&layout.database)?, [FIRST, SECOND]);
     // Windows does not delete the database while the test has it open.
@@ -455,6 +455,26 @@ fn a_damaged_or_missing_database_is_restored() -> TestResult {
 
     fs::remove_file(computer.known()?.database_file())?;
     assert!(computer.opened()?.restored.is_some());
+    Ok(())
+}
+
+// The third request is newer than the copy in the layout's folder.
+#[test]
+fn a_damaged_value_does_not_cost_the_changes_after_the_last_copy() -> TestResult {
+    let computer = Computer::with_layout()?;
+    computer.save_here(SECOND, 2, 5)?;
+    computer.save_here(THIRD, 3, 6)?;
+    let file = computer.known()?.database_file();
+    let mut contents = fs::read(&file)?;
+    let mark = contents.windows(16).position(|bytes| bytes == [1; 16]);
+    contents[mark.ok_or("the save mark is missing")?] = 9;
+    fs::write(&file, contents)?;
+
+    let layout = computer.opened()?;
+
+    assert_eq!(saved_requests(&layout.database)?, [FIRST, SECOND, THIRD]);
+    assert_eq!(layout.restored.and_then(|copy| copy.lost), Some(vec![]));
+    assert_eq!(layout.known.mark_of_last_copy(), Some(SaveMark([1; 16])));
     Ok(())
 }
 

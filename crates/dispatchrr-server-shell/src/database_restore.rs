@@ -1,6 +1,7 @@
 //! Replaces a missing or damaged database with the newest good copy. The copy
 //! comes from the layout's folder. If no copy there is good, the copy comes
-//! from the backups. See section 7 of
+//! from the backups. The good changes that are only in the damaged database are
+//! then added to the copy. See section 7 of
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 //!
 //! Close a damaged database before you call [`restore_database`], and check
@@ -8,37 +9,50 @@
 //! folder can look empty on this computer. If Dispatch-R stops during the call,
 //! call the function again at the next start.
 //!
-//! TODO: show the time of the copy on the first screen that somebody opens.
-//! After a restore from the backups, the screen also asks the dispatcher to
-//! issue the newer track warrants again.
+//! TODO: show the lost values on the first screen that somebody opens. Save the
+//! list first, because Dispatch-R can stop before anybody opens a screen. If
+//! the database could not be repaired, show the time of the copy. If a lost
+//! value is a track warrant, or if the copy came from the backups and the
+//! database could not be repaired, the screen also asks the dispatcher to issue
+//! the lost track warrants again.
 
+use std::collections::BTreeMap;
 use std::error::Error;
-use std::fs;
-use std::io::ErrorKind;
+use std::fs::{self, File};
+use std::io::{ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
-use std::{fmt, io};
+use std::{fmt, io, slice};
 
-use dispatchrr_core::PermanentId;
-use dispatchrr_layout_data::{LayoutDatabase, OpenError};
+use dispatchrr_core::{PermanentId, PermanentIdMaker, RequestStamp};
+use dispatchrr_layout_data::{
+    LayoutDatabase, LostValue, OpenError, RequestSender, SaveMark, SavedRequest,
+};
+use serde_json::json;
 use time::UtcDateTime;
 
-use crate::database_copy::{copies_in_backups, copies_in_folder};
+use crate::database_copier::Problem;
+use crate::database_copy::{copies_in_backups, copies_in_folder, copy_database};
 use crate::layout_access::{
     AccessError, LayoutAccess, make_folders, move_and_flush, write_new_file,
 };
 
 /// SQLite keeps files beside a database. Their names are the name of the
 /// database with one of these endings. The empty ending stands for the database
-/// itself. The function [`move_to_backup`] needs the endings in this order.
+/// itself. The function [`set_database_aside`] needs the endings in this order.
 const FILES_OF_A_DATABASE: [&str; 4] = ["", "-wal", "-shm", "-journal"];
 
 /// The copy that is now the layout's database.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestoredCopy {
     /// The time of the newest save in the copy.
     pub saved_at: Option<UtcDateTime>,
+    /// The mark of the newest save in the copy.
+    pub save_mark: Option<SaveMark>,
     /// True if the copy came from the backups.
     pub is_from_backups: bool,
+    /// The lost values. If the database was missing or could not be repaired,
+    /// this is `None`, and every change after `saved_at` is lost.
+    pub lost: Option<Vec<LostValue>>,
 }
 
 /// The reason that the database could not be restored.
@@ -51,11 +65,14 @@ pub enum RestoreError {
     DataFolder(io::Error),
     /// A copy could not be opened. The copy may still be good.
     Copy(OpenError),
+    /// The database could not be repaired now, for example because the disk is
+    /// full. The damaged database is still in its place.
+    Repair(Problem),
 }
 
-/// Puts the newest good copy in the place of `database_file`. Moves the old
-/// database to `backup_folder`, a new folder in the data folder. If no copy is
-/// good, nothing changes and the result is `None`. The data folder must exist.
+/// Replaces `database_file` with the newest good copy and the good changes from
+/// the old file. Moves the old file to the new folder `backup_folder`. If no
+/// copy is good, nothing changes, and the result is `None`.
 ///
 /// # Errors
 ///
@@ -70,15 +87,143 @@ pub fn restore_database(
     backup_folder: &Path,
 ) -> Result<Option<RestoredCopy>, RestoreError> {
     check_layout_folder(access)?;
+    let backup = backup_folder.join(database_file.file_name().unwrap_or_default());
+
+    let set_aside = beside(database_file, ".damaged");
+    finish_earlier_restore(database_file, &set_aside, backup_folder)?;
     let good_copy = beside(database_file, ".restored");
 
-    let Some(restored) = find_good_copy(access, layout_id, &good_copy)? else {
+    let Some(mut restored) = find_good_copy(access, layout_id, &good_copy)? else {
         return Ok(None);
     };
 
-    move_to_backup(database_file, backup_folder)?;
-    move_and_flush(&good_copy, database_file)?;
+    let repaired = beside(database_file, ".repaired");
+    remove_database(&repaired)?;
+    let mut new_database = &good_copy;
+
+    if database_file.try_exists()? {
+        if backup.try_exists()? {
+            return Err(io::Error::from(ErrorKind::AlreadyExists).into());
+        }
+
+        // If Dispatch-R stops during the repair, the damaged database is still
+        // in its place. The next start then tries again. After an error, the
+        // caller can also try again without a new start.
+        match add_good_changes(database_file, &good_copy, &repaired, layout_id) {
+            Ok(lost) => restored.lost = lost,
+            Err(error) => {
+                try_to_remove(&good_copy);
+                try_to_remove(&repaired);
+                return Err(RestoreError::Repair(error));
+            }
+        }
+
+        if restored.lost.is_some() {
+            new_database = &repaired;
+        }
+    }
+
+    set_database_aside(database_file, &set_aside)?;
+    move_and_flush(new_database, database_file)?;
+    try_to_remove(&good_copy);
+    try_to_remove(&repaired);
+
+    // The new database is in its place. An error here would hide the list of
+    // lost values.
+    if let Err(error) = move_files(&FILES_OF_A_DATABASE, &set_aside, &backup) {
+        tracing::warn!("The damaged database is not in the backup folder: {error}");
+    }
+
     Ok(Some(restored))
+}
+
+// If Dispatch-R stopped before the new database was in its place, the damaged
+// database goes back there. The repair then starts again. If the new database
+// was already in its place, only the backup of the damaged database is missing.
+fn finish_earlier_restore(
+    database_file: &Path,
+    set_aside: &Path,
+    backup_folder: &Path,
+) -> io::Result<()> {
+    if database_file.try_exists()? {
+        let backup = backup_folder.join("earlier.sqlite3");
+        return move_files(&FILES_OF_A_DATABASE, set_aside, &backup);
+    }
+
+    // The database comes last. If Dispatch-R stops again, the database is still
+    // missing, and the next start continues here.
+    let [database, others @ ..] = &FILES_OF_A_DATABASE;
+    move_files(others, set_aside, database_file)?;
+    move_files(&[database], set_aside, database_file)
+}
+
+// Writes the good copy with the good changes into the new file `repaired`. If
+// the damage makes a repair impossible, the result is `None`. After any other
+// error, the repair can still work later.
+fn add_good_changes(
+    damaged: &Path,
+    good_copy: &Path,
+    repaired: &Path,
+    layout_id: PermanentId,
+) -> Result<Option<Vec<LostValue>>, Problem> {
+    // The repair changes the file that it reads. For this reason, it reads a
+    // copy of the damaged file. The copy needs no `-shm` file, because SQLite
+    // makes a new one.
+    for ending in ["", "-wal"] {
+        let file = beside(damaged, ending);
+
+        if !file.try_exists()? {
+            continue;
+        }
+
+        let mut contents = Vec::new();
+
+        // If the file opens but cannot be read, a part of the disk is broken.
+        // That part stays broken at the next start.
+        if let Err(error) = File::open(file)?.read_to_end(&mut contents) {
+            tracing::warn!("The damaged database cannot be read: {error}");
+            return Ok(None);
+        }
+
+        write_new_file(&beside(repaired, ending), &contents)?;
+    }
+
+    let mut database = LayoutDatabase::open(good_copy, layout_id)?;
+
+    let lost = match database.repair(repaired, &request_after_join()?) {
+        Ok(lost) => lost,
+        Err(error) if error.can_work_later() => return Err(error.into()),
+        Err(error) => {
+            tracing::warn!("The damaged database cannot be repaired: {error}");
+            return Ok(None);
+        }
+    };
+
+    // If the disk is full, SQLite can leave the newest changes in the
+    // write-ahead log. `copy_database` puts everything in one file.
+    remove_database(repaired)?;
+    let newest_in_folder = 0;
+    let whole = copy_database(&mut database, repaired, newest_in_folder)?;
+    database.close()?;
+    write_new_file(repaired, &whole.contents)?;
+    Ok(Some(lost))
+}
+
+pub(crate) fn request_after_join() -> Result<SavedRequest, Problem> {
+    let now = UtcDateTime::now();
+    let micros = (now - UtcDateTime::UNIX_EPOCH).whole_microseconds();
+    let [first, second, ..] = getrandom::u64()?.to_le_bytes();
+    let id = PermanentIdMaker::new(u16::from_le_bytes([first, second])).make(micros.try_into()?)?;
+    let mut mark = [0; 16];
+    getrandom::fill(&mut mark)?;
+    Ok(SavedRequest {
+        stamp: RequestStamp::of(&json!({ "id": id }))?,
+        sender: RequestSender::Join,
+        saved_at: now,
+        save_mark: SaveMark(mark),
+        changes: vec![],
+        facts: BTreeMap::new(),
+    })
 }
 
 fn check_layout_folder(access: &LayoutAccess) -> Result<(), AccessError> {
@@ -119,10 +264,12 @@ fn find_good_copy(
         write_new_file(good_copy, &contents)?;
 
         match check_copy(good_copy, layout_id) {
-            Ok(saved_at) => {
+            Ok((saved_at, save_mark)) => {
                 return Ok(Some(RestoredCopy {
                     saved_at,
+                    save_mark,
                     is_from_backups,
+                    lost: None,
                 }));
             }
             Err(error) if is_bad_copy(&error) => {
@@ -144,11 +291,14 @@ fn missing(path: &Path) -> AccessError {
     AccessError::Unreadable(path.to_owned(), ErrorKind::NotFound.into())
 }
 
-fn check_copy(file: &Path, layout_id: PermanentId) -> Result<Option<UtcDateTime>, OpenError> {
+fn check_copy(
+    file: &Path,
+    layout_id: PermanentId,
+) -> Result<(Option<UtcDateTime>, Option<SaveMark>), OpenError> {
     let database = LayoutDatabase::open_copy(file, layout_id)?;
-    let saved_at = database.last_saved_at()?;
+    let newest_save = (database.last_saved_at()?, database.save_mark()?);
     database.close()?;
-    Ok(saved_at)
+    Ok(newest_save)
 }
 
 // If the disk is full or a newer Dispatch-R wrote the copy, the copy can still
@@ -170,17 +320,20 @@ pub(crate) fn is_bad_copy(error: &OpenError) -> bool {
 // ahead log (`-wal`) moved first, the next start could open the database
 // without its newest changes. The write-ahead log must not stay behind, because
 // SQLite would add the changes in it to the good copy.
-fn move_to_backup(database_file: &Path, backup_folder: &Path) -> io::Result<()> {
-    for ending in FILES_OF_A_DATABASE {
-        let file = beside(database_file, ending);
+fn set_database_aside(database_file: &Path, set_aside: &Path) -> io::Result<()> {
+    move_files(&FILES_OF_A_DATABASE, database_file, set_aside)
+}
 
-        if !file.try_exists()? {
-            continue;
+fn move_files(endings: &[&str], from: &Path, to: &Path) -> io::Result<()> {
+    let folder = to.parent().unwrap_or(to).to_owned();
+
+    for ending in endings {
+        let file = beside(from, ending);
+
+        if file.try_exists()? {
+            make_folders(slice::from_ref(&folder))?;
+            move_and_flush(&file, &beside(to, ending))?;
         }
-
-        make_folders(&[backup_folder.to_owned()])?;
-        let name = file.file_name().unwrap_or_default();
-        move_and_flush(&file, &backup_folder.join(name))?;
     }
 
     Ok(())
@@ -195,6 +348,14 @@ pub(crate) fn remove_database(database_file: &Path) -> io::Result<()> {
     }
 
     Ok(())
+}
+
+// The next try removes the file again. For this reason, the caller needs no
+// error.
+fn try_to_remove(database_file: &Path) {
+    if let Err(error) = remove_database(database_file) {
+        tracing::warn!("A temporary file is left: {error}");
+    }
 }
 
 pub(crate) fn beside(file: &Path, ending: &str) -> PathBuf {
@@ -225,6 +386,7 @@ impl fmt::Display for RestoreError {
                 write!(f, "a file in the data folder cannot be used: {error}")
             }
             Self::Copy(error) => write!(f, "{error}"),
+            Self::Repair(error) => write!(f, "it cannot be repaired now: {error}"),
         }
     }
 }
@@ -235,6 +397,54 @@ impl Error for RestoreError {
             Self::LayoutFolder(error) => Some(error),
             Self::DataFolder(error) => Some(error),
             Self::Copy(error) => Some(error),
+            Self::Repair(error) => Some(error.as_ref()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use dispatchrr_layout_data::LayoutDatabase;
+
+    use super::{add_good_changes, set_database_aside};
+
+    // SQLite cannot make its journal, because a folder has that name.
+    #[test]
+    fn if_sqlite_cannot_write_the_repair_can_work_later() {
+        let folder = tempfile::tempdir().unwrap();
+        let [damaged, good_copy, repaired] =
+            ["damaged", "good", "repaired"].map(|name| folder.path().join(name));
+        let id = "3lzy4tq2wsk2b".parse().unwrap();
+
+        for file in [&damaged, &good_copy] {
+            let database = LayoutDatabase::create(file, id).unwrap();
+            database.close().unwrap();
+        }
+
+        fs::create_dir(folder.path().join("repaired-journal")).unwrap();
+
+        let error = add_good_changes(&damaged, &good_copy, &repaired, id).unwrap_err();
+
+        assert!(error.to_string().contains("SQLite"), "{error}");
+    }
+
+    // If the database is missing, the next start restores it again. If only the
+    // `-wal` file were missing, the next start would lose changes.
+    #[test]
+    fn the_database_moves_before_its_log() {
+        let folder = tempfile::tempdir().unwrap();
+        let database = folder.path().join("layout.sqlite3");
+        let log = folder.path().join("layout.sqlite3-wal");
+        fs::write(&database, "damaged").unwrap();
+        fs::write(&log, "log").unwrap();
+        fs::write(folder.path().join("aside-wal"), "an older one").unwrap();
+
+        let answer = set_database_aside(&database, &folder.path().join("aside"));
+
+        assert!(answer.is_err());
+        assert!(!database.exists());
+        assert!(log.exists());
     }
 }

@@ -296,6 +296,11 @@ can also come earlier if wanted.
     Dispatch-R cannot write in the folder, for example because a network share
     is down or because you handed the layout to JMRI, the copy of the change
     waits. Dispatch-R writes that copy when the folder can be written again.
+  - Damage on the disk of the computer that Dispatch-R runs on. If Dispatch-R
+    finds damage in its own data at the start, it repairs the data with the last
+    good copy and keeps the newer changes that it can still read correctly.
+    Dispatch-R lists the changes that are lost. If the damage stops Dispatch-R
+    from reading its data, you lose the changes that you made after that copy.
   - Losing power on a file server that holds the layout's folder, right after a
     save. Dispatch-R also keeps your changes in its data folder. When Dispatch-R
     starts or gets a lost connection back, it checks the saves from the 10
@@ -308,15 +313,15 @@ can also come earlier if wanted.
     Dispatch-R both lost them.
   - Keeping the data folder of Dispatch-R on a network share. Dispatch-R warns
     you at every start. If the connection or the file server fails at the wrong
-    moment, the data can be damaged. Dispatch-R then restores the last good copy
-    from the layout's folder. You lose the changes that you made after that
-    copy. If no good copy is left, you can still open the layout. You then lose
-    everything that JMRI's files do not hold, such as track diagrams, what each
-    item is worth, and history. Sign-ins have no copy in the layout's folder. If
-    they are damaged, you need your own backup of the data folder, or you set up
-    Dispatch-R again. If the layout's folder is on the same file server, one
-    failure can damage the data and the copy. If two running copies of
-    Dispatch-R share one data folder, changes can also be lost.
+    moment, the data can be damaged. Dispatch-R then repairs the data in the way
+    that this list describes for damage on a disk. If no good copy is left, you
+    can still open the layout. You then lose everything that JMRI's files do not
+    hold, such as track diagrams, what each item is worth, and history. Sign-ins
+    have no copy in the layout's folder. If they are damaged, you need your own
+    backup of the data folder, or you set up Dispatch-R again. If the layout's
+    folder is on the same file server, one failure can damage the data and the
+    copy. If two running copies of Dispatch-R share one data folder, changes can
+    also be lost.
 
 ## Hardware
 
