@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use dioxus::core::Task;
+use dioxus::core::{Task, queue_effect};
 use dioxus::prelude::*;
 use dispatchrr_core::{FluentArgs, MessageError};
 use dispatchrr_equipment::InventoryItem;
@@ -13,7 +13,8 @@ use dispatchrr_web_shell::browser::show_from_top;
 use dispatchrr_web_shell::words::{message, message_with};
 use futures_timer::Delay;
 
-use crate::EquipmentList;
+use crate::equipment_list::{EquipmentList, PickedCar, row_button};
+use crate::label_form::{CarToLabel, LabelForm, LabelMaker, SavedLabel};
 use crate::page_buttons::PageButtons;
 use crate::search_form::SearchForm;
 
@@ -45,6 +46,13 @@ impl Results {
     }
 }
 
+// The screen shows one of these above the list.
+#[derive(Debug, Clone, PartialEq)]
+enum LabelStep {
+    Typing(PickedCar, CarToLabel),
+    Saved(InventoryItem),
+}
+
 // The list changes when a person stops typing for this long. If the list
 // changed after every letter, the rows would flicker while the person types.
 //
@@ -56,7 +64,8 @@ const TYPING_PAUSE: Duration = Duration::from_millis(250);
 
 /// Draws the Find screen, which searches `list`. If the caller replaces the
 /// list, the new rows show after the next search. The caller shows `notice`
-/// above the screen. If `notice` changes, the new rows show at once.
+/// above the screen. If `notice` changes, the new rows show at once. If the
+/// caller passes `labels`, a person can give a car a label code.
 ///
 /// TODO: If the server cannot open a folder of the layout, it can still send an
 /// old list. Show a message above that list.
@@ -73,6 +82,7 @@ pub fn Find(
     list: ReadSignal<ItemSearch>,
     typed: Signal<String>,
     notice: ReadSignal<Vec<String>>,
+    labels: Option<LabelMaker>,
 ) -> Element {
     // The caller keeps the text of the search box.
     let mut typed = typed;
@@ -89,6 +99,8 @@ pub fn Find(
         };
         Results::new(&list.peek(), search)
     });
+
+    let mut label_step = use_signal(|| None::<LabelStep>);
 
     use_effect(move || {
         let list = list.read();
@@ -147,6 +159,32 @@ pub fn Find(
         // the person sees the first row of the new page.
         show_from_top(".equipment-list");
     };
+    let pick = move |picked: PickedCar| {
+        // Another device can use up a label code at any time. This line gets the
+        // code that is free now.
+        let Some(car) = labels.and_then(|labels| labels.find(&picked.item)) else {
+            return;
+        };
+
+        label_step.set(Some(LabelStep::Typing(picked, car)));
+        queue_effect(|| show_from_top(".label-form"));
+    };
+    let show_saved = move |item| {
+        label_step.set(Some(LabelStep::Saved(item)));
+        // The saved car can now be missing from the Still to label list.
+        let search = results.peek().search.clone();
+        results.set(Results::new(&list.peek(), search));
+        queue_effect(|| show_from_top(".saved-label"));
+    };
+    let mut cancel = move |row| {
+        label_step.set(None);
+        queue_effect(move || show_from_top(&row_button(row)));
+    };
+    let (picked, saved) = match label_step() {
+        Some(LabelStep::Typing(picked, car)) => (Some((picked, car)), None),
+        Some(LabelStep::Saved(item)) => (None, Some(item)),
+        None => (None, None),
+    };
     let results = results();
 
     rsx! {
@@ -158,18 +196,42 @@ pub fn Find(
             on_type: search_after_typing,
             on_switch: move |still_to_label| search_now(still_to_label, 1),
         }
-        ResultList { results, is_old: typing.read().is_some(), on_page: open_page }
+        if let Some(((PickedCar { row, item }, car), labels)) = picked.zip(labels) {
+            LabelForm {
+                // Another car gets a new form.
+                key: "{car.id}",
+                item,
+                car,
+                labels,
+                on_saved: show_saved,
+                on_cancel: move |()| cancel(row),
+            }
+        }
+        div { class: "label-status", role: "status", "data-announce": "",
+            if let Some(item) = saved {
+                SavedLabel { item }
+            }
+        }
+        ResultList {
+            results,
+            is_old: typing.read().is_some(),
+            labels,
+            on_page: open_page,
+            on_pick: pick,
+        }
     }
 }
 
 // `is_old` is true while the person types a new search. The rows are gray
-// during that time.
-//
-// TODO: The rows have no buttons or links yet. If you add a button or a link,
-// turn it off while the row is gray. Then nobody can press it just before the
-// row changes.
+// during that time, and nobody can click them.
 #[component]
-fn ResultList(results: Results, is_old: bool, on_page: EventHandler<usize>) -> Element {
+fn ResultList(
+    results: Results,
+    is_old: bool,
+    labels: Option<LabelMaker>,
+    on_page: EventHandler<usize>,
+    on_pick: EventHandler<PickedCar>,
+) -> Element {
     let status = describe(&results)?;
     let Results {
         search,
@@ -193,7 +255,7 @@ fn ResultList(results: Results, is_old: bool, on_page: EventHandler<usize>) -> E
         if total > 0 {
             div { class: "list-page",
                 div { class: "results", "data-stale": is_old, aria_busy: is_old,
-                    EquipmentList { items }
+                    EquipmentList { items, labels: labels.filter(|_| !is_old), on_pick }
                 }
                 PageButtons { page: search.page, total, on_page }
             }

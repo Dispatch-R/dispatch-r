@@ -158,3 +158,52 @@
   justify-content: center;
   gap: 1rem;
 }
+
+/* The button of a row covers the whole row. A person can click anywhere in the
+   row. */
+.equipment {
+  position: relative;
+}
+
+.row-button {
+  display: flex;
+  padding: 0;
+}
+
+.row-button::after {
+  position: absolute;
+  z-index: 1;
+  content: "";
+  inset: 0;
+}
+
+.label-form,
+.saved-label {
+  margin-block-start: 1rem;
+}
+
+.label-form h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block: 0 0.5rem;
+  gap: 0.25rem 0.75rem;
+}
+
+.label-form .plate {
+  padding-inline: 0.7em;
+}
+
+.saved-label {
+  padding: 1rem;
+}
+
+.saved-label p {
+  margin: 0;
+}
+
+.saved-label .label-code {
+  display: inline-block;
+  padding-inline: 0.6em;
+  font-size: 1.5rem;
+}

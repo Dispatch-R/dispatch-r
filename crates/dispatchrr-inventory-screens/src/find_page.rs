@@ -74,6 +74,8 @@ pub fn FindPage() -> Element {
         }
 
         if layout.has_list() {
+            // TODO: Pass `labels` when the server can take a request. A person
+            // can then give a car a label on this page.
             Find { list: layout.list, typed: layout.typed, notice: paragraphs }
         }
     }
