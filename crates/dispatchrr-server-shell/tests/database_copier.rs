@@ -143,21 +143,6 @@ impl Computer {
         }
     }
 
-    // The copier writes the note after it writes the copy.
-    fn wait_for_last_contact(&self) -> Result<i64, Box<dyn Error>> {
-        let end = Instant::now() + LONGEST_WAIT;
-
-        while Instant::now() < end {
-            if let Some(time) = self.known()?.last_contact() {
-                return Ok(time.unix_timestamp() * 1000);
-            }
-
-            thread::yield_now();
-        }
-
-        Err("the note has no time".into())
-    }
-
     fn copies(&self) -> Result<BTreeSet<String>, Box<dyn Error>> {
         let mut names = BTreeSet::new();
 
@@ -503,13 +488,14 @@ fn time_of_last_contact_stays(computer: &Computer, checks: &Receiver<()>) -> Tes
 #[test]
 fn the_page_learns_why_copies_fail_and_when_they_work_again() -> TestResult {
     let computer = Computer::new()?;
-    let copier = computer.start_copier(NO_PAUSES)?;
-    computer.wait_for_copy("layout-1.sqlite3")?;
+    let (sender, checks) = channel();
+    let copier = computer.start_with_check(OFTEN, move || Ok(sender.send(())?))?;
+    // The copier checks once before the copy, and again after the copy.
+    wait_for_checks(&checks, 2)?;
     assert_eq!(computer.state()?, BackupState::default());
 
     let club = computer.path("Club.jmri");
     let away = computer.path("unplugged");
-    let last_backup = computer.wait_for_last_contact()?;
     move_folder(&club, &away)?;
     copier.database_changed();
     let has_failed = |state: &BackupState, tries| {
@@ -519,6 +505,12 @@ fn the_page_learns_why_copies_fail_and_when_they_work_again() -> TestResult {
     let state = computer.wait_for_state(|state| has_failed(state, 3))?;
     let failure = state.failure.ok_or("no failure")?;
     assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+
+    // Windows refuses to replace a file that a program has open. The copier
+    // does not write the note while the folder is away. For this reason, the
+    // test reads the note here and not earlier.
+    let last_contact = computer.known()?.last_contact().ok_or("no time")?;
+    let last_backup = last_contact.unix_timestamp() * 1000;
     assert_eq!(failure.last_backup, Some(last_backup));
 
     move_folder(&away, &club)?;
