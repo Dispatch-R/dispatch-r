@@ -12,6 +12,7 @@ use dioxus::prelude::*;
 use dispatchrr_core::{FluentArgs, MessageError, TextFile};
 use dispatchrr_web_shell::browser::show_page;
 use dispatchrr_web_shell::form::{Form, Problem, SaveTask, TextField, TextKind};
+use dispatchrr_web_shell::option_group::{GroupOption, GroupShape, OptionGroup};
 use dispatchrr_web_shell::words::{TEXT_FILES, message, message_with};
 use futures_timer::Delay;
 
@@ -29,6 +30,13 @@ const EXAMPLE_TEXT_FILES: &[TextFile] = &[
 ];
 
 const SAVE_TIME: Duration = Duration::from_millis(500);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Unit {
+    ScaleFeet,
+    Inches,
+    Metric,
+}
 
 fn main() {
     dioxus::launch(page);
@@ -82,6 +90,8 @@ fn Example() -> Element {
 fn Fields(road: Signal<String>, number: Signal<String>) -> Element {
     let description = use_signal(String::new);
     let length = use_signal(String::new);
+    let unit = use_signal(|| Unit::ScaleFeet);
+    let gets_label = use_signal(|| true);
 
     rsx! {
         TextField {
@@ -110,6 +120,39 @@ fn Fields(road: Signal<String>, number: Signal<String>) -> Element {
             kind: TextKind::Number,
             text: length,
         }
+        OptionGroup {
+            name: "unit",
+            label: message("example-form-unit")?,
+            shape: GroupShape::Buttons,
+            options: vec![
+                option(Unit::ScaleFeet, "scale-feet", message("example-form-scale-feet")?),
+                option(Unit::Inches, "inches", message("example-form-inches")?),
+                option(Unit::Metric, "cm", message("example-form-cm")?),
+            ],
+            picked: unit,
+        }
+        OptionGroup {
+            name: "label",
+            label: message("example-form-label")?,
+            shape: GroupShape::Rows,
+            options: vec![
+                GroupOption {
+                    detail: Some("0048".to_owned()),
+                    ..option(true, "new", message("example-form-new-label")?)
+                },
+                option(false, "none", message("example-form-no-label")?),
+            ],
+            picked: gets_label,
+        }
+    }
+}
+
+fn option<T>(value: T, name: &'static str, label: String) -> GroupOption<T> {
+    GroupOption {
+        value,
+        name,
+        label,
+        detail: None,
     }
 }
 

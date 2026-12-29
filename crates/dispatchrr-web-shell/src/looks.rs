@@ -3,7 +3,8 @@
 use dioxus::prelude::*;
 use dispatchrr_core::MessageError;
 
-use crate::settings::{Choice, Settings, draw_choices};
+use crate::option_group::GroupOption;
+use crate::settings::{Settings, draw_choices};
 use crate::words::message;
 
 pub(crate) const LOOK_SETTING: &str = "look";
@@ -46,10 +47,11 @@ pub fn choose_look(settings: Settings) -> Element {
 
     let choices = settings.looks.iter().map(|look| {
         let label = (look.label)()?;
-        Ok(Choice {
+        Ok(GroupOption {
             value: look.name,
             name: look.name,
             label,
+            detail: None,
         })
     });
     let choices = choices.collect::<Result<Vec<_>, MessageError>>()?;

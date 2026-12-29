@@ -1,4 +1,5 @@
-//! Draws the frame around every screen in Dispatch-R's web page.
+//! Draws the frame around every screen in Dispatch-R's web page. This crate
+//! also draws the parts of a form.
 
 // The workspace sets this too. Repeating it here keeps the rule if this crate's
 // Cargo.toml stops using the workspace lints.
@@ -11,6 +12,7 @@ pub mod frame;
 mod home;
 mod icons;
 pub mod looks;
+pub mod option_group;
 pub mod picker;
 mod popup;
 pub mod requests;

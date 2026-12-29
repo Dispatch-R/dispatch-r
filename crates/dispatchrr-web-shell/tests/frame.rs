@@ -436,7 +436,10 @@ fn the_settings_panel_stays_open_and_saves_each_choice_that_a_person_picks() {
         let key = format!(r#"data-setting="dr-{setting}={name}""#);
         let choice = labels.find(|text| text.contains(&key)).unwrap();
         assert!(choice.contains("checked=true"), "{drawn}");
-        assert!(choice.contains(&format!(">{label}</label>")), "{drawn}");
+        assert!(
+            choice.contains(&format!(">{label}</span></label>")),
+            "{drawn}"
+        );
     }
 
     press(

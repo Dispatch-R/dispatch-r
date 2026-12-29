@@ -5,6 +5,7 @@ use dispatchrr_core::MessageError;
 
 use crate::icons::PERSON_ICON;
 use crate::looks::{Look, choose_look};
+use crate::option_group::{GroupOption, draw_options};
 use crate::popup::{Popup, close_on_escape, close_others, popup_button};
 use crate::words::message;
 
@@ -101,10 +102,11 @@ pub(crate) fn draw_settings(settings: Settings, open: Signal<Option<Popup>>) -> 
 
 fn choose_theme(settings: Settings) -> Element {
     let choices = Theme::ALL.into_iter().map(|theme| {
-        Ok(Choice {
+        Ok(GroupOption {
             value: theme,
             name: theme.name(),
             label: theme_label(theme)?,
+            detail: None,
         })
     });
     let choices = choices.collect::<Result<Vec<_>, MessageError>>()?;
@@ -127,42 +129,20 @@ fn theme_label(theme: Theme) -> Result<String, MessageError> {
     }
 }
 
-/// One of the values that a person can pick for a setting.
-pub(crate) struct Choice<T> {
-    pub(crate) value: T,
-    /// The name that the browser saves for this value.
-    pub(crate) name: &'static str,
-    pub(crate) label: String,
-}
-
 /// Draws a list of choices. A person can pick one of them.
 pub(crate) fn draw_choices<T: Copy + PartialEq + 'static>(
     setting: &'static str,
     heading: &str,
-    choices: Vec<Choice<T>>,
-    mut chosen: Signal<T>,
+    choices: Vec<GroupOption<T>>,
+    chosen: Signal<T>,
     save: fn(&str, &str),
 ) -> Element {
+    let options = draw_options(setting, "choice", choices, chosen, Some(save))?;
+
     rsx! {
         fieldset {
             legend { class: "job-group", {heading} }
-            for Choice { value , name , label } in choices {
-                label { key: "{name}", class: "choice",
-                    input {
-                        r#type: "radio",
-                        name: "{setting}",
-                        value: name,
-                        checked: chosen() == value,
-                        "data-control": "{setting}-{name}",
-                        "data-setting": "{saved_as(setting)}={name}",
-                        onchange: move |_| {
-                            chosen.set(value);
-                            save(setting, name);
-                        },
-                    }
-                    {label}
-                }
-            }
+            {options}
         }
     }
 }

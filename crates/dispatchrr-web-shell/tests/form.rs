@@ -6,6 +6,8 @@ mod events;
 mod gibberish;
 #[path = "common/listeners.rs"]
 mod listeners;
+#[path = "form/option_group.rs"]
+mod option_group;
 
 use std::cell::RefCell;
 use std::rc::Rc;

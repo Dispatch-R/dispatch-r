@@ -17,7 +17,8 @@
   gap: 0.75rem;
 }
 
-.field[data-kind="lines"] {
+.field[data-kind="lines"],
+.option-rows {
   grid-column: 1 / -1;
 }
 
@@ -46,6 +47,89 @@ textarea.field-text {
 
 .field-problems p {
   margin: 0.25rem 0 0;
+}
+
+.option-rows,
+.option-buttons {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.option-rows legend {
+  padding: 0;
+}
+
+.option {
+  display: flex;
+  position: relative;
+  box-sizing: border-box;
+  align-items: center;
+}
+
+.option-rows .option {
+  flex-wrap: wrap;
+  min-block-size: 3.5rem;
+  padding: 0.375rem 0.5rem;
+  gap: 0.25rem 0.75rem;
+}
+
+.option-rows .option + .option {
+  margin-block-start: 0.5rem;
+}
+
+.option-rows input {
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin: 0;
+  place-content: center;
+}
+
+/* If the words of a row need a second line, that line starts beside the radio
+   button too. */
+.option-rows span:first-of-type {
+  flex: 0 1 auto;
+  max-inline-size: calc(100% - 2.5rem);
+}
+
+.option-detail {
+  padding-inline: 0.6em;
+}
+
+.option-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: end;
+  gap: 0.75rem;
+}
+
+.option-buttons .option {
+  justify-content: center;
+  min-inline-size: 2.75rem;
+  min-block-size: 3rem;
+  padding-inline: 0.875rem;
+}
+
+/* The radio button fills the whole option. The words are on top of the radio
+   button. */
+.option-buttons input {
+  position: absolute;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  appearance: none;
+  inset: 0;
+}
+
+/* A click on the words goes through to the radio button. */
+.option-buttons span {
+  position: relative;
+  pointer-events: none;
 }
 
 .form-problems {
