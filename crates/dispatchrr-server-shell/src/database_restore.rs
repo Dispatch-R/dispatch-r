@@ -27,7 +27,7 @@ use dispatchrr_core::{PermanentId, PermanentIdMaker, RequestStamp};
 use dispatchrr_layout_data::{
     LayoutDatabase, LostValue, OpenError, RequestSender, SaveMark, SavedRequest,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use time::UtcDateTime;
 
 use crate::database_copier::Problem;
@@ -210,20 +210,33 @@ fn add_good_changes(
 }
 
 pub(crate) fn request_after_join() -> Result<SavedRequest, Problem> {
+    own_request(RequestSender::Join, BTreeMap::new())
+}
+
+// Dispatch-R can save facts that it found out by itself. This function makes a
+// request with such facts.
+pub(crate) fn own_request(
+    sender: RequestSender,
+    facts: BTreeMap<PermanentId, BTreeMap<String, Value>>,
+) -> Result<SavedRequest, Problem> {
     let now = UtcDateTime::now();
     let micros = (now - UtcDateTime::UNIX_EPOCH).whole_microseconds();
     let [first, second, ..] = getrandom::u64()?.to_le_bytes();
     let id = PermanentIdMaker::new(u16::from_le_bytes([first, second])).make(micros.try_into()?)?;
-    let mut mark = [0; 16];
-    getrandom::fill(&mut mark)?;
     Ok(SavedRequest {
         stamp: RequestStamp::of(&json!({ "id": id }))?,
-        sender: RequestSender::Join,
+        sender,
         saved_at: now,
-        save_mark: SaveMark(mark),
+        save_mark: new_save_mark()?,
         changes: vec![],
-        facts: BTreeMap::new(),
+        facts,
     })
+}
+
+fn new_save_mark() -> io::Result<SaveMark> {
+    let mut mark = [0; 16];
+    getrandom::fill(&mut mark)?;
+    Ok(SaveMark(mark))
 }
 
 fn check_layout_folder(access: &LayoutAccess) -> Result<(), AccessError> {

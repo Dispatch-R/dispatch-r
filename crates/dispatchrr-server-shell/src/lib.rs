@@ -14,8 +14,9 @@
 //! [`known_layouts`] finds the database that belongs to a layout's folder.
 //! [`open_layout`] opens the layout's database and compares it with the copy in
 //! the layout's folder. [`layout_saver`] has a thread that opens that database
-//! and copies its changes into the layout's folder. [`backups`] names the
-//! folders of the backups and chooses which old versions to delete.
+//! and copies its changes into the layout's folder. [`shared_database`] gives
+//! the open database to the rest of the server. [`backups`] names the folders
+//! of the backups and chooses which old versions to delete.
 //!
 //! [`prepared_answer`] sends the browser an answer that a module prepared.
 //! [`web_page`] finds the file that a browser asks for. [`web_server`] sends
@@ -50,6 +51,7 @@ pub mod open_layout;
 pub mod password;
 pub mod prepared_answer;
 pub mod running_mark;
+pub mod shared_database;
 pub mod sign_ins;
 pub mod web_page;
 pub mod web_server;

@@ -211,3 +211,19 @@ fn a_fact_that_becomes_null_is_gone() -> TestResult {
     assert_eq!(database.facts(CAR.parse()?)?, left);
     Ok(())
 }
+
+#[test]
+fn a_name_finds_every_record_that_has_the_fact() -> TestResult {
+    let folder = tempdir()?;
+    let mut database = database(&folder)?;
+    let hopper = "3m2vhd6pcfs2f".parse()?;
+    let mut request = move_car(FIRST, "shelf 3", 1)?;
+    let place = BTreeMap::from([("place".to_owned(), json!("yard"))]);
+    request.facts.insert(hopper, place);
+    database.save(&request)?;
+
+    let places = BTreeMap::from([(CAR.parse()?, json!("shelf 3")), (hopper, json!("yard"))]);
+    assert_eq!(database.facts_named("place")?, places);
+    assert_eq!(database.facts_named("price")?, BTreeMap::new());
+    Ok(())
+}

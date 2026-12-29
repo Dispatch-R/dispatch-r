@@ -69,6 +69,21 @@ impl LayoutDatabase {
             .collect()
     }
 
+    /// Finds each record that has a fact named `name`. The map holds the value
+    /// of that fact for each record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `SQLite` cannot read the database.
+    pub fn facts_named(&self, name: &str) -> rusqlite::Result<BTreeMap<PermanentId, Value>> {
+        self.connection
+            .prepare_cached("SELECT record, value FROM fact WHERE name = ?1 AND value IS NOT NULL")?
+            .query_map([name], |row| {
+                Ok((read_id(row, "record")?, row.get("value")?))
+            })?
+            .collect()
+    }
+
     /// Returns the mark of the newest save. A new layout has no mark.
     ///
     /// # Errors
