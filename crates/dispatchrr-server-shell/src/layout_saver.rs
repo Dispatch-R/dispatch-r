@@ -1057,10 +1057,17 @@ mod tests {
         saver.times.copier.after_failure = Duration::from_secs(3600);
         let saver = saver.start()?;
         let first = computer.wait_for_failure(|_| true)?;
-        assert_eq!(
-            (first.reason, first.failed_tries),
-            (BackupProblem::Other, 1)
-        );
+
+        // Dispatch-R first removes unfinished files of earlier copies. The
+        // folder has the name of such a file. Linux reports that it is a
+        // folder. Windows and Macs report a missing permission.
+        let first_reason = if cfg!(target_os = "linux") {
+            BackupProblem::Other
+        } else {
+            BackupProblem::NoPermission
+        };
+
+        assert_eq!((first.reason, first.failed_tries), (first_reason, 1));
 
         // On a Mac or on Linux, the folder of a drive can stay when the drive
         // is gone. The folder is then empty.
