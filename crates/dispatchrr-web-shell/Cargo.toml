@@ -1,6 +1,6 @@
 [package]
 name = "dispatchrr-web-shell"
-description = "The frame that Dispatch-R puts around every screen."
+description = "The frame that Dispatch-R puts around every screen. The crate also has the parts of a form."
 version.workspace = true
 edition.workspace = true
 rust-version = "1.88"

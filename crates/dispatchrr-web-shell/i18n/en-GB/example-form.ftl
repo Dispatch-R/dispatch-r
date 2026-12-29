@@ -14,6 +14,19 @@ example-form-number-hint = 48210…
 example-form-description-hint = Heritage unit…
 example-form-length-hint = 50…
 
+# A person picks the unit of the length. Only screen readers read the word
+# "Unit".
+example-form-unit = Unit
+example-form-scale-feet = Scale feet
+example-form-inches = Inches
+example-form-cm = cm
+
+# A person picks whether a car gets a label. After the words "Give it label", the
+# page shows the code of the label, such as 0048.
+example-form-label = Label
+example-form-new-label = Give it label
+example-form-no-label = No label yet
+
 # If a person clicks Save while the road or the number is empty, the form shows
 # the message for each empty field.
 example-form-needs-road = Fill in the road.
