@@ -237,14 +237,19 @@ impl OpenLayout {
     /// settings yet. Returns `None` until the places, cars, and locomotives are
     /// read. Until the DCC records are read, it lists only equipment records.
     pub fn inventory_items(&self, settings: Option<&LayoutSettings>) -> Option<Vec<InventoryItem>> {
-        let records = InventoryRecords {
+        Some(self.inventory_records()?.items(settings))
+    }
+
+    /// Copies the records that the list of cars and locomotives is built from.
+    /// Returns `None` until the places, cars, and locomotives are read.
+    pub fn inventory_records(&self) -> Option<InventoryRecords> {
+        Some(InventoryRecords {
             places: self.places().contents()?.clone(),
             cars: self.cars().contents()?.clone(),
             locomotives: self.locomotives().contents()?.clone(),
             dcc: self.dcc().contents().cloned(),
             dcc_was_read: self.dcc_was_read(),
-        };
-        Some(records.items(settings))
+        })
     }
 
     /// Lists the parts of the layout that the last refresh could not read. If

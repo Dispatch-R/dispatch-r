@@ -2,6 +2,8 @@
 //! test puts the layout's folder in the data folder.
 
 mod common;
+#[path = "common/layout_database.rs"]
+mod layout_database;
 #[path = "common/server.rs"]
 mod server;
 
@@ -12,6 +14,9 @@ use std::time::Duration;
 use common::copy_layout;
 use dispatchrr_equipment::ItemKeys;
 use dispatchrr_inventory::{ItemList, LayoutPart, UnreadablePart};
+use dispatchrr_layout_data::SavedChange;
+use layout_database::set_up_layout;
+use serde_json::json;
 use server::{LONGEST_WAIT, Server, TestResult, start, write_install_settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -258,6 +263,44 @@ async fn the_server_checks_the_layouts_settings_and_uses_them() -> TestResult {
     let needs_code = items.iter().filter(|item| item.needs_label_code);
     assert_eq!(needs_code.count(), items.len() - 2);
 
+    Ok(())
+}
+
+// The second change is about a car that the layout does not have. The log names
+// that car after the list has every saved change.
+#[tokio::test]
+async fn the_list_has_a_car_that_only_the_database_has() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    write_install_settings(folder.path())?;
+    copy_layout("sample.jmri", &folder.path().join("layout"))?;
+    let new_car = SavedChange {
+        type_name: "equipment/add_car".to_owned(),
+        record: "3m2vhd6pcfs2e".parse()?,
+        was: None,
+        now: Some(json!({ "road_name": "ATSF", "road_number": "12345" })),
+        is_waiting: true,
+    };
+    let missing_car = SavedChange {
+        type_name: "equipment/change_item".to_owned(),
+        record: "3m2vhd6pcfs2f".parse()?,
+        was: Some(json!({ "color": "Red" })),
+        now: Some(json!({ "color": "Blue" })),
+        is_waiting: true,
+    };
+    set_up_layout(folder.path(), vec![new_car, missing_car])?;
+
+    let mut server = start(folder.path())?;
+    let port = server.port().await?;
+    let line = "a saved change of the car 3m2vhd6pcfs2f";
+    server
+        .wait_at_most(TIME_BETWEEN_READS + LONGEST_WAIT, line)
+        .await?;
+    let items = item_list(port).await?.items;
+    let items = items.ok_or("the server has no list")?;
+    assert_eq!(items.len(), 6 + 1 + 7);
+    let is_new = |number: &str| number == "12345";
+    let mut numbers = items.iter().map(|item| item.road_number.base.as_str());
+    assert!(numbers.any(is_new));
     Ok(())
 }
 

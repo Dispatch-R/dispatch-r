@@ -1,17 +1,16 @@
 //! While the server runs, this module keeps reading the layout's files. After
-//! each read, it gets the list of cars and locomotives ready for the browser.
-//! It logs how many records it read. If a problem starts or goes away, it logs
-//! the problem. The module uses a separate thread because a network drive can
-//! take a long time to answer.
+//! each read, it gives the records to the [`Inventory`]. It writes the number
+//! of records to the log. It also writes a message when a problem starts and
+//! when the problem is solved. The module uses a separate thread because a
+//! network drive can take a long time to answer.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 use std::{io, thread};
 
 use dispatchrr_equipment::{LayoutSettings, PlaceLookup};
-use dispatchrr_inventory::ItemList;
-use dispatchrr_server_shell::prepared_answer::AnswerSource;
 
+use crate::inventory::Inventory;
 use crate::open_layout::OpenLayout;
 
 const TIME_BETWEEN_READS: Duration = Duration::from_secs(10);
@@ -63,19 +62,14 @@ impl Logged {
 }
 
 /// Starts a thread that reads the layout every ten seconds. After each read,
-/// the thread puts the cars and locomotives in `items`. If nobody has confirmed
-/// the layout's settings yet, pass `None`.
+/// the thread puts the cars and locomotives in `inventory`.
 ///
 /// # Errors
 ///
 /// Returns an error if the thread cannot be started.
-pub fn start_refreshing(
-    layout: OpenLayout,
-    settings: Option<LayoutSettings>,
-    items: AnswerSource,
-) -> io::Result<()> {
+pub fn start_refreshing(layout: OpenLayout, inventory: Inventory) -> io::Result<()> {
     let thread = thread::Builder::new().name("layout".to_owned());
-    thread.spawn(move || refresh_forever(layout, settings.as_ref(), &items))?;
+    thread.spawn(move || refresh_forever(layout, &inventory))?;
     Ok(())
 }
 
@@ -83,17 +77,13 @@ pub fn start_refreshing(
     clippy::disallowed_methods,
     reason = "another program can change a file at any time, and a network share does not always report the change"
 )]
-fn refresh_forever(
-    mut layout: OpenLayout,
-    settings: Option<&LayoutSettings>,
-    items: &AnswerSource,
-) -> ! {
+fn refresh_forever(mut layout: OpenLayout, inventory: &Inventory) -> ! {
     let mut logged = Logged::default();
 
     loop {
         layout.refresh();
-        prepare_items(items, &layout, settings);
-        let problems = problems(&layout, settings);
+        let mut problems = problems(&layout, inventory.settings());
+        problems.extend(prepare_items(inventory, &layout));
 
         for problem in logged.solved_problems(&problems) {
             tracing::info!("solved: {problem}");
@@ -113,15 +103,8 @@ fn refresh_forever(
 
 // Replaces the list that the browser gets.
 #[tracing::instrument(level = "trace", skip_all)]
-fn prepare_items(items: &AnswerSource, layout: &OpenLayout, settings: Option<&LayoutSettings>) {
-    let list = ItemList {
-        items: layout.inventory_items(settings),
-        unreadable: layout.unreadable_parts(),
-    };
-
-    if let Err(error) = items.replace(&list) {
-        tracing::error!("cannot make the list of cars and locomotives: {error}");
-    }
+fn prepare_items(inventory: &Inventory, layout: &OpenLayout) -> Vec<String> {
+    inventory.replace(layout.inventory_records(), layout.unreadable_parts())
 }
 
 // Lists each reason why the server could not read the places, the cars, the
@@ -155,14 +138,16 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
+    use dispatchrr_core::PermanentIdMaker;
     use dispatchrr_equipment::{
         EquipmentFolders, EquipmentResults, EquipmentStorage, LayoutFiles, ReadError, RecordType,
     };
     use dispatchrr_equipment_server::read_settings;
-    use dispatchrr_inventory::LayoutPart;
+    use dispatchrr_inventory::{ItemList, LayoutPart};
     use dispatchrr_jmri_storage::JmriStorage;
     use dispatchrr_server_shell::layout_access::LayoutAccess;
-    use dispatchrr_server_shell::prepared_answer::prepared_answer;
+    use dispatchrr_server_shell::prepared_answer::{AnswerSource, prepared_answer};
+    use dispatchrr_server_shell::shared_database::SharedDatabase;
     use http::{Request, StatusCode};
     use http_body_util::BodyExt;
     use tokio::time::timeout;
@@ -174,6 +159,12 @@ mod tests {
     const SAMPLE: &str = "../jmri-records/tests/layouts/sample.jmri";
     const CARS: &str = "operations/OperationsCarRoster.xml";
     const LONGEST_WAIT: Duration = Duration::from_secs(15);
+
+    fn inventory(items: AnswerSource) -> Inventory {
+        let limits = Box::new(JmriStorage::default());
+        let database = SharedDatabase::default();
+        Inventory::new(None, limits, database, items, PermanentIdMaker::new(1))
+    }
 
     fn make_layout_without_records(profile: &Path) {
         fs::create_dir_all(profile.join("operations")).unwrap();
@@ -244,9 +235,10 @@ mod tests {
         let access = LayoutAccess::new(folder.path().to_owned(), vec![]);
         let mut layout = OpenLayout::new(Box::new(JmriStorage::default()), access);
         let (items, pages) = prepared_answer("/items");
+        let inventory = inventory(items);
         let mut read_and_ask = async || {
             layout.refresh();
-            prepare_items(&items, &layout, None);
+            assert_eq!(prepare_items(&inventory, &layout), Vec::<String>::new());
             let request = Request::get("/items").body(String::new()).unwrap();
             let answer = pages.clone().oneshot(request).await.unwrap();
             assert_eq!(answer.status(), StatusCode::OK);
@@ -305,7 +297,7 @@ mod tests {
         let (items, pages) = prepared_answer("/items");
         let access = LayoutAccess::new(PathBuf::from("layout"), vec![]);
         let layout = OpenLayout::new(Box::new(SilentDrive), access);
-        start_refreshing(layout, None, items).unwrap();
+        start_refreshing(layout, inventory(items)).unwrap();
 
         let request = Request::get("/items").body(String::new()).unwrap();
         let answer = timeout(LONGEST_WAIT, pages.oneshot(request));

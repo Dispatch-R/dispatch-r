@@ -272,7 +272,12 @@ impl DatabaseCopier {
     }
 }
 
-pub(crate) fn new_id(ids: &mut PermanentIdMaker, now: UtcDateTime) -> Result<PermanentId, Problem> {
+/// Makes the next permanent ID.
+///
+/// # Errors
+///
+/// Returns an error if the clock of the computer shows an impossible time.
+pub fn new_id(ids: &mut PermanentIdMaker, now: UtcDateTime) -> Result<PermanentId, Problem> {
     let micros = (now - UtcDateTime::UNIX_EPOCH).whole_microseconds();
     Ok(ids.make(micros.try_into()?)?)
 }
