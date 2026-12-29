@@ -10,12 +10,16 @@ repository.workspace = true
 categories.workspace = true
 
 [dependencies]
+dispatchrr-core = { path = "../dispatchrr-core" }
 dispatchrr-equipment = { path = "../dispatchrr-equipment" }
 dispatchrr-equipment-server = { path = "../dispatchrr-equipment-server" }
 dispatchrr-inventory = { path = "../dispatchrr-inventory" }
 dispatchrr-jmri-storage = { path = "../dispatchrr-jmri-storage" }
+dispatchrr-layout-data = { path = "../dispatchrr-layout-data" }
 dispatchrr-server-shell = { path = "../dispatchrr-server-shell" }
 rust-embed = { version = "8.14", features = ["debug-embed"] }
+serde_json = "1"
+time = { version = "0.3.55", default-features = false }
 tokio = { version = "1", features = [
   "macros",
   "rt-multi-thread",
@@ -31,15 +35,12 @@ tracing-subscriber = "0.3"
 markers = []
 
 [dev-dependencies]
-dispatchrr-core = { path = "../dispatchrr-core" }
-dispatchrr-layout-data = { path = "../dispatchrr-layout-data" }
 dispatchrr-layout-save = { path = "../dispatchrr-layout-save" }
 http = "1"
 http-body-util = "0.1"
 jmri-records = { path = "../jmri-records" }
 omrif = { path = "../omrif" }
 proptest = "1.12"
-serde_json = "1"
 tempfile = "3"
 time = { version = "0.3.55", default-features = false, features = ["macros"] }
 tokio = { version = "1", features = ["io-util", "net", "process", "time"] }
