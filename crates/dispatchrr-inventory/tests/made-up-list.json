@@ -8,17 +8,19 @@
       },
       "dcc_unreadable": false,
       "details": {
-        "road_name": "ATSF",
-        "full_road_number": "12345-0042",
+        "common": {
+          "road_name": "ATSF",
+          "full_road_number": "12345-0042",
+          "model": "",
+          "owner": "",
+          "comment": ""
+        },
         "type_name": "Boxcar",
         "common_type": "boxcar",
-        "model": "",
-        "owner": "",
         "color": "Red",
         "length": 40,
         "weight": "2.5",
         "built": "1957",
-        "comment": "",
         "location_unknown": false,
         "out_of_service": false
       },
@@ -57,17 +59,19 @@
       },
       "dcc_unreadable": false,
       "details": {
-        "road_name": "SP",
-        "full_road_number": "4567",
+        "common": {
+          "road_name": "SP",
+          "full_road_number": "4567",
+          "model": "",
+          "owner": "",
+          "comment": ""
+        },
         "type_name": "Hopper",
         "common_type": "hopper",
-        "model": "",
-        "owner": "",
         "color": "Gray",
         "length": 40,
         "weight": "2.5",
         "built": "1957",
-        "comment": "",
         "location_unknown": false,
         "out_of_service": false
       },
@@ -105,17 +109,19 @@
       },
       "dcc_unreadable": false,
       "details": {
-        "road_name": "SP",
-        "full_road_number": "9010-0043",
+        "common": {
+          "road_name": "SP",
+          "full_road_number": "9010-0043",
+          "model": "",
+          "owner": "",
+          "comment": ""
+        },
         "type_name": "Diesel",
         "common_type": "diesel",
-        "model": "",
-        "owner": "",
         "color": "Gray",
         "length": 40,
         "weight": "2.5",
         "built": "1957",
-        "comment": "",
         "location_unknown": false,
         "out_of_service": false
       },
