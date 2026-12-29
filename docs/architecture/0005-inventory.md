@@ -44,11 +44,11 @@
 7. **A load is an item whose place may be a car.** It moves with that car.
    The load field that JMRI keeps on the car belongs to operations, and
    inventory does not change it.
-8. **An entry that changes in JMRI keeps its ID.** If someone relabels an item
-   in JMRI, a rule matches the old entry with the new entry. If the rule cannot
-   settle a change, Dispatch-R lists the entries, and the person pairs them.
-   Only a thing whose entries have all gone, with nothing new to pair it with,
-   goes to the trash.
+8. **A car that only gets a new label code in JMRI keeps its ID.** The rule in
+   section 8 matches the old entry with the new entry. If the rule finds no
+   match, the old thing goes to the trash with its history. The new entry gets
+   an ID at once, and nobody is asked. If the new thing turns out to be the old
+   thing, a person can join the two later.
 
 The requirements this answers are INV-8 to INV-10, INV-12 to INV-15, INV-18, INV-23, INV-24,
 INV-26, INV-38, INV-40, INV-48, and INV-53, within records
@@ -393,33 +393,32 @@ proposal already filled in, costs the person a minute.
   without its code and copy number. If several entries fit, Dispatch-R compares
   their item numbers first. Next, it compares everything else JMRI keeps for a
   car (such as color, length, owner, date built, weight, comment, and where the
-  car stands). Only entries alike in all these are listed for the person to
-  pair.
-- **In any other case where an entry disappears as new entries appear,**
-  Dispatch-R lists the old and new entries together, and the person pairs them.
-  For example, someone may have changed the road number or corrected the road
-  name. See section 5 of 0001.
-- **If all the entries of an item disappear and there is no new entry to pair
-  the item with, the item goes to the trash** (INV-48). The trash keeps the
-  item's history, its extras, and its last JMRI entries as Dispatch-R read them.
-  If a person restores the item, Dispatch-R writes those entries back. A
-  locomotive or a car can have both an Operations entry and a roster entry. If
-  both entries are gone, the item goes to the trash. If only one entry is gone,
-  Dispatch-R keeps the item with the entry that is left. While an item is in the
-  trash, Dispatch-R marks its [Home Assistant](https://www.home-assistant.io/)
-  entity unavailable instead of deleting it. If the entry comes back in JMRI
-  under the same road and number, it is the same thing and leaves the trash
-  (0001 section 5). A record deleted in Dispatch-R never comes back this way.
+  car stands). If entries are alike in all these, the rule settles nothing.
+- **If the rule finds no match for a new entry, the entry is a new item with its
+  own ID.** For example, someone may have changed the road number or corrected
+  the road name. Nobody is asked, and a person can change or label the new item
+  at once. If the new item turns out to be the old item in the trash, a person
+  can join the two later. The new item then has the history and the extras of
+  the old item.
+- **If all the entries of an item disappear and the rule finds no match, the
+  item goes to the trash** (INV-48). The trash keeps the item's history, its
+  extras, and its last JMRI entries as Dispatch-R read them. If a person
+  restores the item, Dispatch-R writes those entries back. A locomotive or a car
+  can have both an Operations entry and a roster entry. If both entries are
+  gone, the item goes to the trash. If only one entry is gone, Dispatch-R keeps
+  the item with the entry that is left. While an item is in the trash,
+  Dispatch-R marks its [Home Assistant](https://www.home-assistant.io/) entity
+  unavailable instead of deleting it. If the entry comes back in JMRI under the
+  same road and number, it is the same thing and leaves the trash (0001 section
+  5). A record deleted in Dispatch-R never comes back this way.
 - **Places follow the same rules.** Dispatch-R matches a JMRI location or track
   by the ID that JMRI gave it. If someone renames a location or track in JMRI,
   Dispatch-R still treats it as the same location or track. If the entry of a
-  location or track is gone, Dispatch-R lists it beside any new locations and
-  tracks that appeared in the same reading of the files. The person then pairs
-  the old entry with a new one. If nothing new appeared in that reading, the
-  missing location or track goes to the trash. The places and the record of the
-  items that Dispatch-R keeps under the location or track go with it, so that
-  restoring the location or track puts them back. The location or track is gone
-  for good only when the person empties the trash.
+  location or track is gone, the location or track goes to the trash. The places
+  and the record of the items that Dispatch-R keeps under the location or track
+  go with it, so that restoring the location or track puts them back. The
+  location or track is gone for good only when the person empties the trash. A
+  new location or track in the same reading of the files gets its own ID.
 
 ## What the read-only screen shows
 

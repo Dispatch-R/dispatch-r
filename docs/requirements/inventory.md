@@ -142,8 +142,11 @@ this file" there covers this file too.
   categorized and placed.
 - **INV-18.** A car whose label code is changed in JMRI is recognized as the
   same car, and its record is updated without asking. The match has to work
-  although road numbers repeat. The user is asked only where two cars are alike
-  in everything JMRI records, so that nothing can tell which one changed.
+  although road numbers repeat. If nothing in JMRI's files can tell which car
+  changed, Dispatch-R does not ask either. If someone changed more than the
+  label code, Dispatch-R asks nobody. In both cases, the old car goes to the
+  trash with its history (INV-48), and the new car can be used at once. A person
+  can join the two later.
 - **INV-19.** A place can have a short name as well as its full one, for
   wherever space is tight: an arrivals board, a column of printed paperwork, a
   phone screen. The short name is optional, and is offered already filled in

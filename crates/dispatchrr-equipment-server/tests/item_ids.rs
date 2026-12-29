@@ -78,21 +78,20 @@ fn an_item_with_an_id_is_not_new() -> TestResult {
     Ok(())
 }
 
-// The car PHW 1 is gone, and two new items appear. A person may have changed
-// the number of the car from 1 to 2 in the other program. The person may also
-// have turned the car into the locomotive. The test checks that both new items
-// wait for a person.
+// The car PHW 1 is gone, and 20 new cars appear. One of them may be PHW 1 under
+// a new number. The test checks that no new car has to wait for a person.
 #[test]
-fn a_new_item_may_be_the_item_that_is_gone() -> TestResult {
+fn every_new_car_is_new_when_another_car_goes_away() -> TestResult {
     let ids = known(&[key(RecordType::Car, "PHW1")])?;
-    let items = [car("PHW2"), dcc("Old 13")];
+    let [gone, _] = first_two()?;
+    let numbers = 2..22;
+    let items: Vec<_> = numbers.clone().map(|n| car(&format!("PHW{n}"))).collect();
     let found = compare_items(items.iter(), &ids, &BTreeSet::new(), true);
+    let keys = numbers.map(|n| vec![key(RecordType::Car, &format!("PHW{n}"))]);
     let expected = ItemDifferences {
         ids,
-        unpaired: vec![
-            vec![key(RecordType::Car, "PHW2")],
-            vec![key(RecordType::Dcc, "Old 13")],
-        ],
+        new: keys.collect(),
+        gone: vec![gone],
         ..ItemDifferences::default()
     };
     assert_eq!(found, expected);
@@ -133,48 +132,44 @@ fn a_locomotive_keeps_its_id_while_it_has_one_record() -> TestResult {
 }
 
 // PHW 10 has two records. A person changes the number in one of the records to
-// 11, and the records are then no longer linked. PHW 11 may be the same
-// locomotive. The test checks that PHW 11 waits for a person.
+// 11. No link connects the two records anymore. PHW 10 still has the other
+// record and keeps its ID. PHW 11 is new.
 #[test]
-fn a_new_item_may_be_a_locomotive_that_lost_a_record() -> TestResult {
+fn a_locomotive_that_loses_a_record_keeps_its_id_beside_a_new_one() -> TestResult {
     let [id, _] = first_two()?;
     let equipment = key(RecordType::Locomotive, "PHW10");
-    let ids = ItemIds::from([(equipment, id), (key(RecordType::Dcc, "Old 10"), id)]);
+    let dcc_record = key(RecordType::Dcc, "Old 10");
+    let ids = ItemIds::from([(equipment.clone(), id), (dcc_record.clone(), id)]);
+    let only_equipment = ItemIds::from([(equipment, id)]);
+    let only_dcc = ItemIds::from([(dcc_record, id)]);
     let engine = |key: &str| ItemKeys::Locomotive(RecordKeys::Equipment(key.to_owned()));
     let new_equipment = vec![vec![key(RecordType::Locomotive, "PHW11")]];
     let new_dcc = vec![vec![key(RecordType::Dcc, "Old 11")]];
 
-    for (items, dcc_was_read, unpaired) in [
-        (vec![engine("PHW11"), dcc("Old 10")], true, &new_equipment),
-        (vec![engine("PHW11")], false, &new_equipment),
-        (vec![engine("PHW10"), dcc("Old 11")], true, &new_dcc),
+    for (items, dcc_was_read, left, new) in [
+        (
+            vec![engine("PHW11"), dcc("Old 10")],
+            true,
+            &only_dcc,
+            &new_equipment,
+        ),
+        (vec![engine("PHW11")], false, &only_dcc, &new_equipment),
+        (
+            vec![engine("PHW10"), dcc("Old 11")],
+            true,
+            &only_equipment,
+            &new_dcc,
+        ),
     ] {
         let found = compare_items(items.iter(), &ids, &BTreeSet::new(), dcc_was_read);
         let expected = ItemDifferences {
-            ids: ids.clone(),
-            unpaired: unpaired.clone(),
+            ids: left.clone(),
+            new: new.clone(),
             ..ItemDifferences::default()
         };
         assert_eq!(found, expected);
     }
 
-    Ok(())
-}
-
-// The equipment record of PHW 10 is deleted, and the DCC record stays. PHW 11
-// is bought later.
-#[test]
-fn a_lost_record_does_not_keep_later_items_waiting() -> TestResult {
-    let [id, _] = first_two()?;
-    let ids = ItemIds::from([
-        (key(RecordType::Locomotive, "PHW10"), id),
-        (key(RecordType::Dcc, "Old 10"), id),
-    ]);
-    let mut items = vec![dcc("Old 10")];
-    let deleted = compare_items(items.iter(), &ids, &BTreeSet::new(), true);
-    items.push(car("PHW11"));
-    let bought = compare_items(items.iter(), &deleted.ids, &BTreeSet::new(), true);
-    assert_eq!(bought.new, [vec![key(RecordType::Car, "PHW11")]]);
     Ok(())
 }
 
@@ -347,7 +342,7 @@ type Saved = (ItemIds, BTreeSet<PermanentId>);
 //
 // - No key of an item leads to the ID of another item.
 // - An equipment record that stays on the layout keeps its ID.
-// - If no item waits, every ID without a record on the layout is gone.
+// - Every ID without a record on the layout is gone.
 // - The order of the items makes no difference.
 fn read_and_check(
     layout: &[ItemKeys],
@@ -390,11 +385,7 @@ fn read_and_check(
     }
 
     let mut absent = ids.values().filter(|id| !item_of.contains_key(*id));
-    let waits = !found.unpaired.is_empty();
-    assert!(
-        waits || absent.all(|id| gone.contains(id)),
-        "{layout:?} {before:?}"
-    );
+    assert!(absent.all(|id| gone.contains(id)), "{layout:?} {before:?}");
     Ok((ids, gone))
 }
 
