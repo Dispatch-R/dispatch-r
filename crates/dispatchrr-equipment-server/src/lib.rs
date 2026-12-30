@@ -14,7 +14,7 @@ mod item_ids;
 mod saved_values;
 mod settings_file;
 
-pub use apply_changes::{ChangesResult, ListedItem, apply_changes};
+pub use apply_changes::{ChangesResult, ListedItem, apply_changes, fields};
 pub use inventory_items::InventoryRecords;
 pub use item_ids::{ItemDifferences, ItemIds, ItemKey, add_keys, compare_items, item_key};
 pub use saved_values::SavedValues;

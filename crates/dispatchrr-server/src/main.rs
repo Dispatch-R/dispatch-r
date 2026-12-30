@@ -19,6 +19,7 @@ use std::{env, fs, io};
 use dispatchrr_equipment::LayoutSettings;
 use dispatchrr_equipment_server::read_settings;
 use dispatchrr_jmri_storage::JmriStorage;
+use dispatchrr_server::answers::answer_to;
 use dispatchrr_server::inventory::Inventory;
 use dispatchrr_server::layout_refresh::start_refreshing;
 use dispatchrr_server::open_layout::OpenLayout;
@@ -30,6 +31,7 @@ use dispatchrr_server_shell::layout_access::LayoutAccess;
 use dispatchrr_server_shell::layout_saver::{LayoutSaver, new_id_maker};
 use dispatchrr_server_shell::open_layout::DatabaseFolders;
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
+use dispatchrr_server_shell::request_address::request_address;
 use dispatchrr_server_shell::running_mark::{RunningMark, RunningMarkError};
 use dispatchrr_server_shell::shared_database::SharedDatabase;
 use dispatchrr_server_shell::web_page::web_page;
@@ -99,18 +101,19 @@ async fn run() -> Result<(), Box<dyn Error>> {
         data_folder: data_folder.clone(),
         access: access.clone(),
     };
-    let inventory = Inventory::new(
-        layout_settings,
-        limits,
-        folders,
-        database.clone(),
-        items,
-        ids,
-    );
-    start_refreshing(layout, inventory)?;
+    let shared = database.clone();
+    let inventory = Inventory::new(layout_settings, limits, folders, shared, items, ids);
+    let inventory = Arc::new(inventory);
+    start_refreshing(layout, Arc::clone(&inventory))?;
     let (backups, backups_router) = prepared_answer("/api/v0/layout/backup");
     let report = BackupReport::new(backups);
-    let pages = web_page::<Page>().merge(items_router).merge(backups_router);
+    let requests = request_address("/api/v0/requests", move |request| {
+        answer_to(&inventory, request)
+    });
+    let pages = web_page::<Page>()
+        .merge(items_router)
+        .merge(backups_router)
+        .merge(requests);
 
     let saver = running_mark
         .map(|mark| LayoutSaver::new(data_folder, access, mark, database, report)?.start())

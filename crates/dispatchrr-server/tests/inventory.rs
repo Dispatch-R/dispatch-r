@@ -8,7 +8,7 @@ mod layout_database;
 #[path = "common/open_database.rs"]
 mod open_database;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs;
 use std::num::NonZeroU8;
@@ -775,7 +775,7 @@ async fn a_save_that_fails_changes_nothing() -> TestResult {
     Ok(())
 }
 
-// The new car gets a copy number, because PHW 100 is already on the layout.
+// Both cars are PHW 100. The second car gets a copy number.
 #[tokio::test]
 async fn a_copy_number_is_saved() -> TestResult {
     let folder = tempfile::tempdir()?;
@@ -800,8 +800,33 @@ async fn a_copy_number_is_saved() -> TestResult {
     Ok(())
 }
 
+// The request changes the first car and changes it back.
 #[test]
-fn a_new_label_code_waits_for_the_dcc_records() -> TestResult {
+fn the_answer_has_only_the_cars_that_changed() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &[])?;
+    let red = json!({ "color": "Red" });
+    let blue = json!({ "color": "Blue" });
+    let changes = json!([add(NEW_CAR, &red), add(OTHER_CAR, &red)]);
+    server.send(&request(FIRST, &changes))?;
+
+    let changes = [
+        change(NEW_CAR, &red, &blue),
+        change(NEW_CAR, &blue, &red),
+        change(OTHER_CAR, &red, &blue),
+    ];
+    let answer = server.send(&request(SECOND, &json!(changes)))?;
+    let Answer::Saved(saved) = answer else {
+        return Err(format!("{answer:?}").into());
+    };
+    let expected = (OTHER_CAR.parse()?, serde_json::from_value(blue)?);
+    assert_eq!(saved, BTreeMap::from([expected]));
+    server.saver.finish()?;
+    Ok(())
+}
+
+#[test]
+fn no_car_gets_a_label_code_before_the_dcc_records_are_read() -> TestResult {
     let folder = tempfile::tempdir()?;
     layout(folder.path(), vec![])?;
     let server = Server::start(folder.path())?;
@@ -809,12 +834,33 @@ fn a_new_label_code_waits_for_the_dcc_records() -> TestResult {
     records.dcc = None;
     server.inventory.replace(Some(records), vec![]);
     let with_code = json!({ "road_number": "300", "label_code": "0042" });
-    let sent = request(FIRST, &json!([add(NEW_CAR, &with_code)]));
-    assert_eq!(server.send(&sent)?, Answer::Refused(Refusal::CodesNotRead));
+    let without_code = json!({ "road_number": "301" });
+    let changes = [add(OTHER_CAR, &without_code), add(NEW_CAR, &with_code)];
+    let refusal = Refusal::CodesNotRead(BTreeSet::from([1]));
+    let answer = server.send(&request(FIRST, &json!(changes)))?;
+    assert_eq!(answer, Answer::Refused(refusal));
     assert_eq!(server.change_count()?, 0);
 
     let without_code = json!({ "road_number": "300" });
     let sent = request(FIRST, &json!([add(NEW_CAR, &without_code)]));
+    assert!(matches!(server.send(&sent)?, Answer::Saved(_)));
+    server.saver.finish()?;
+    Ok(())
+}
+
+// The car got its label code while the DCC records could be read.
+#[test]
+fn a_car_with_a_label_code_can_change_without_the_dcc_records() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &[])?;
+    let car = json!({ "road_number": "300", "label_code": "0042", "color": "Red" });
+    server.send(&request(FIRST, &json!([add(NEW_CAR, &car)])))?;
+
+    let mut records = cars(&[]);
+    records.dcc = None;
+    server.inventory.replace(Some(records), vec![]);
+    let (red, blue) = (json!({ "color": "Red" }), json!({ "color": "Blue" }));
+    let sent = request(SECOND, &json!([change(NEW_CAR, &red, &blue)]));
     assert!(matches!(server.send(&sent)?, Answer::Saved(_)));
     server.saver.finish()?;
     Ok(())

@@ -5,6 +5,7 @@
 //! network drive can take a long time to answer.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::time::Duration;
 use std::{io, thread};
 
@@ -66,7 +67,7 @@ impl Logged {
 /// # Errors
 ///
 /// Returns an error if the thread cannot be started.
-pub fn start_refreshing(layout: OpenLayout, inventory: Inventory) -> io::Result<()> {
+pub fn start_refreshing(layout: OpenLayout, inventory: Arc<Inventory>) -> io::Result<()> {
     let thread = thread::Builder::new().name("layout".to_owned());
     thread.spawn(move || refresh_forever(layout, &inventory))?;
     Ok(())
@@ -301,7 +302,7 @@ mod tests {
         let (items, pages) = prepared_answer("/items");
         let access = LayoutAccess::new(PathBuf::from("layout"), vec![]);
         let layout = OpenLayout::new(Box::new(SilentDrive), access);
-        start_refreshing(layout, inventory(items)).unwrap();
+        start_refreshing(layout, Arc::new(inventory(items))).unwrap();
 
         let request = Request::get("/items").body(String::new()).unwrap();
         let answer = timeout(LONGEST_WAIT, pages.oneshot(request));

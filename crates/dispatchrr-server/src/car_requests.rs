@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use dispatchrr_core::{PermanentId, RequestError, RequestStamp};
 use dispatchrr_equipment::{CarChange, CarValues, ChangeProblem};
-use dispatchrr_equipment_server::{ItemKey, ListedItem};
+use dispatchrr_equipment_server::{ItemKey, ListedItem, fields};
 use dispatchrr_layout_data::SavedChange;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -54,9 +54,10 @@ pub enum Refusal {
         /// Explains the mistake to the author of the sending program.
         message: String,
     },
-    /// The request gives a car a label code. The DCC records could not be read
-    /// since the server started, and one of them may already have the code.
-    CodesNotRead,
+    /// Has the numbers of the changes to each car that gets a new label code.
+    /// The DCC records were not read, and one may already have the code. The
+    /// first change in the request has the number 0.
+    CodesNotRead(BTreeSet<usize>),
     /// The request has a change that cannot be made.
     Changes {
         /// Has an entry for each problem. The key is the number of the change
@@ -141,17 +142,23 @@ pub(crate) fn answer_to_problems(
     Answer::Refused(Refusal::Changes { problems, keys })
 }
 
-/// Returns true if a request gives a car a label code that the car did not
-/// have.
-pub(crate) fn has_new_code(
+/// Returns the numbers of the changes to each car that gets a new label code.
+/// The first change in the request has the number 0.
+pub(crate) fn changes_with_new_codes(
     before: &BTreeMap<PermanentId, ListedItem>,
     after: &BTreeMap<PermanentId, ListedItem>,
-) -> bool {
-    after.iter().any(|(id, item)| {
-        let code = &item.values.label_code;
+    requested: &[CarChange],
+) -> BTreeSet<usize> {
+    let has_new_code = |id: &PermanentId| {
+        let code = after.get(id).map(|new| &new.values.label_code);
         let old = before.get(id).map(|old| &old.values.label_code);
-        !code.is_empty() && old != Some(code)
-    })
+        code.is_some_and(|code| !code.is_empty()) && old != code
+    };
+    let changes = requested.iter().enumerate();
+    changes
+        .filter(|(_, change)| has_new_code(&change.record()))
+        .map(|(number, _)| number)
+        .collect()
 }
 
 /// Compares the cars before and after a request. Returns at most one change for
@@ -203,8 +210,8 @@ fn changed_fields(
     old: &CarValues,
     new: &CarValues,
 ) -> serde_json::Result<(FieldValues, FieldValues)> {
-    let mut was: FieldValues = serde_json::from_value(serde_json::to_value(old)?)?;
-    let mut now: FieldValues = serde_json::from_value(serde_json::to_value(new)?)?;
+    let mut was = fields(old)?;
+    let mut now = fields(new)?;
     // Both maps have the same names.
     now.retain(|name, value| was.get(name) != Some(value));
     was.retain(|name, _| now.contains_key(name));

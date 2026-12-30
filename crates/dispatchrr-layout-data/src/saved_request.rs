@@ -57,6 +57,9 @@ pub enum RequestSender {
     /// Dispatch-R saved which cars and locomotives are new or gone in the home
     /// program's files. The request saves these facts. It changes no values.
     NewItems,
+    /// The request came from the home network. The database has no name for the
+    /// sender, because Dispatch-R has no sign-in yet.
+    HomeNetwork,
 }
 
 /// One of the changes in a request. See section 2 of

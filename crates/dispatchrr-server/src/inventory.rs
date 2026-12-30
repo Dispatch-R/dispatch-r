@@ -30,7 +30,7 @@ use serde_json::{Map, Value, json};
 use time::UtcDateTime;
 
 use crate::car_requests::{
-    Answer, CarRequest, Refusal, answer_to_problems, has_new_code, saved_changes,
+    Answer, CarRequest, Refusal, answer_to_problems, changes_with_new_codes, saved_changes,
 };
 
 // The home program gives each car, locomotive, and DCC record a key. The
@@ -147,9 +147,9 @@ impl Inventory {
     /// Carries out a request to add cars or to change cars. `request` is the
     /// JSON as the sender sent it. The list has the new values at once.
     //
-    // TODO: Before any address calls this function, check the sender's
-    // permission for each change. The function does not check it. A request
-    // from the computer that runs the server needs the check too.
+    // TODO: Once people can sign in, check the sender's permission for each
+    // change. A request from the computer that runs the server needs the check
+    // too.
     pub fn carry_out(&self, request: &Value, sender: RequestSender) -> Answer {
         let request = match CarRequest::read(request) {
             Ok(request) => request,
@@ -201,6 +201,9 @@ impl Inventory {
         let Some(settings) = self.settings() else {
             return Ok(Answer::Refused(Refusal::NoSettings));
         };
+        // TODO: Let people change the cars that the database has, even if the
+        // layout's drive is missing after a restart. See section 7 of
+        // `docs/architecture/0007-saving-changes-to-a-layout.md`.
         let Some(records) = state.files.records.clone() else {
             return Ok(Answer::Refused(Refusal::LayoutNotOpen));
         };
@@ -223,8 +226,10 @@ impl Inventory {
         };
 
         // Some label codes are only in the DCC records.
-        if !has_dcc_records && has_new_code(&before.items, &after) {
-            return Ok(Answer::Refused(Refusal::CodesNotRead));
+        let new_codes = changes_with_new_codes(&before.items, &after, &request.changes);
+
+        if !has_dcc_records && !new_codes.is_empty() {
+            return Ok(Answer::Refused(Refusal::CodesNotRead(new_codes)));
         }
 
         let changes = saved_changes(&before.items, &after, &request.changes)?;
@@ -234,6 +239,7 @@ impl Inventory {
             return Ok(Answer::Done);
         }
 
+        let saved_cars: BTreeSet<_> = changes.iter().map(|change| change.record).collect();
         database.save_changes(request.stamp, sender, changes)?;
 
         // The changes are on disk, even if the database cannot be read now.
@@ -246,7 +252,8 @@ impl Inventory {
             }
         }
 
-        let after = after.into_iter().map(|(id, item)| (id, item.values));
+        let after = after.into_iter().filter(|(id, _)| saved_cars.contains(id));
+        let after = after.map(|(id, item)| (id, item.values));
         Ok(Answer::Saved(after.collect()))
     }
 

@@ -17,6 +17,7 @@ dispatchrr-inventory = { path = "../dispatchrr-inventory" }
 dispatchrr-jmri-storage = { path = "../dispatchrr-jmri-storage" }
 dispatchrr-layout-data = { path = "../dispatchrr-layout-data" }
 dispatchrr-server-shell = { path = "../dispatchrr-server-shell" }
+http = "1"
 rust-embed = { version = "8.14", features = ["debug-embed"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -37,7 +38,6 @@ markers = []
 
 [dev-dependencies]
 dispatchrr-layout-save = { path = "../dispatchrr-layout-save" }
-http = "1"
 http-body-util = "0.1"
 jmri-records = { path = "../jmri-records" }
 omrif = { path = "../omrif" }

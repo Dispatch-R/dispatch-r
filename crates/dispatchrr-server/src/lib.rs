@@ -10,6 +10,7 @@
 // Cargo.toml stops using the workspace lints.
 #![forbid(unsafe_code)]
 
+pub mod answers;
 pub mod car_requests;
 pub mod inventory;
 pub mod layout_refresh;
