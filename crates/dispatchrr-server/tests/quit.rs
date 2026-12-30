@@ -50,7 +50,7 @@ async fn wait_for_end(mut server: Server) -> TestResult {
 }
 
 #[tokio::test]
-async fn a_folder_that_nobody_set_up_stays_the_same_byte_for_byte() -> TestResult {
+async fn a_new_layout_opens_and_its_own_files_stay_the_same() -> TestResult {
     let folder = tempfile::tempdir()?;
     write_install_settings(folder.path())?;
     let layout = folder.path().join("layout");
@@ -58,10 +58,14 @@ async fn a_folder_that_nobody_set_up_stays_the_same_byte_for_byte() -> TestResul
     let before = contents(&layout)?;
 
     let mut server = start(folder.path())?;
-    wait_while_running(&mut server, "nobody has set up its folder").await?;
+    wait_while_running(&mut server, "the layout is open for changes").await?;
+    assert!(layout.join("dispatch-r/in-use.json").exists());
     send("TERM", &mut server).await?;
     wait_for_end(server).await?;
-    assert_eq!(contents(&layout)?, before);
+
+    let mut after = contents(&layout)?;
+    after.retain(|path, _| !path.starts_with(layout.join("dispatch-r")));
+    assert_eq!(after, before);
     Ok(())
 }
 

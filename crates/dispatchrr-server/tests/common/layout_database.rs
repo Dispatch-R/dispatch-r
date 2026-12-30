@@ -1,5 +1,5 @@
-//! Makes the database of a made-up layout in a data folder. Dispatch-R cannot
-//! set up a layout's folder yet. The tests make the database here instead.
+//! Makes the database of a made-up layout in a data folder. A test can then
+//! start with saved changes.
 
 use std::collections::BTreeMap;
 use std::error::Error;

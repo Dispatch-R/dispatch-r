@@ -321,6 +321,37 @@ async fn the_server_answers_if_the_layouts_folder_is_missing() -> TestResult {
     Ok(())
 }
 
+// A write-protected folder does not stop the user root, who may run this test.
+// A link stops every user, because Dispatch-R never writes through a link.
+#[cfg(unix)]
+#[tokio::test]
+async fn the_server_shows_the_cars_if_it_cannot_write_in_the_folder() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    write_install_settings(folder.path())?;
+    let layout = folder.path().join("layout");
+    copy_layout("sample.jmri", &layout)?;
+    let elsewhere = folder.path().join("elsewhere");
+    fs::create_dir(&elsewhere)?;
+    std::os::unix::fs::symlink(&elsewhere, layout.join("dispatch-r"))?;
+    let mut server = start(folder.path())?;
+    let port = server.port().await?;
+    // Either line can come first.
+    let mut lines = vec!["dispatch-r is a link", "read 6 cars"];
+
+    while !lines.is_empty() {
+        let line = server.next_line(LONGEST_WAIT).await?;
+        lines.retain(|words| !line.contains(words));
+    }
+
+    let items = item_list(port).await?.items;
+    let items = items.ok_or("the server has no list")?;
+    assert_eq!(items.len(), 13);
+    let backup = answer_to(port, "/api/v0/layout/backup", "trains.example").await?;
+    assert!(!backup.contains("failed_tries"), "{backup}");
+    assert!(!folder.path().join("layouts").exists());
+    Ok(())
+}
+
 #[tokio::test]
 async fn the_list_names_the_part_that_cannot_be_read() -> TestResult {
     let folder = tempfile::tempdir()?;
