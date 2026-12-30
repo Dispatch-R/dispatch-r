@@ -1,5 +1,5 @@
-//! Waits until a person or the computer asks Dispatch-R to quit, and then
-//! copies the last changes into the layout's folder.
+//! Waits until Dispatch-R gets a quit signal, and then copies all changes into
+//! the layout's folder.
 
 use std::io;
 use std::thread;
@@ -48,25 +48,37 @@ async fn asked_by_a_program() -> io::Result<()> {
 /// thread cannot be started, or if the operating system does not pass the
 /// signal on.
 pub async fn finish_saving(saver: RunningSaver) -> io::Result<()> {
-    tracing::info!("Dispatch-R quits after the last copy. To quit now, press Ctrl+C again");
+    tokio::select! {
+        // The signal comes first, so that Dispatch-R already listens for a
+        // second Ctrl+C when the log mentions it.
+        biased;
+        answer = asked_to_quit() => {
+            answer?;
+            tracing::warn!(
+                "Dispatch-R quit before it finished copying its data into the layout's folder. \
+                 Any changes that were not copied are saved on this computer, \
+                 and Dispatch-R will copy them the next time it starts"
+            );
+            Ok(())
+        }
+        answer = copy_last_changes(saver) => answer,
+    }
+}
+
+async fn copy_last_changes(saver: RunningSaver) -> io::Result<()> {
+    tracing::info!(
+        "Dispatch-R will quit after it copies the last changes into the layout's folder. \
+         To quit without waiting, press Ctrl+C again"
+    );
     let (finished, answer) = oneshot::channel();
-    // Tokio waits for its own threads before the program ends. It does not wait
-    // for this thread.
+    // Tokio waits for its own threads before the program ends, but it will not
+    // wait for this thread.
     let thread = thread::Builder::new().name("quit".to_owned());
     thread.spawn(move || finished.send(saver.finish()))?;
 
-    tokio::select! {
-        answer = answer => {
-            if let Err(problem) = answer.map_err(io::Error::other)? {
-                let reason = format!("the last changes have no copy in the layout's folder: {problem}");
-                return Err(io::Error::other(reason));
-            }
-        }
-        answer = asked_to_quit() => {
-            answer?;
-            tracing::warn!("Dispatch-R did not wait for the last copy. The next start makes the copy");
-        }
-    }
-
-    Ok(())
+    answer.await.map_err(io::Error::other)?.map_err(|problem| {
+        io::Error::other(format!(
+            "could not copy the last changes into the layout's folder: {problem}"
+        ))
+    })
 }

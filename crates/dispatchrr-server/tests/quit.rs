@@ -26,7 +26,7 @@ use tokio::time::timeout;
 async fn wait_while_running(server: &mut Server, words: &str) -> TestResult {
     loop {
         let line = server.next_line(LONGEST_WAIT).await?;
-        assert!(!line.contains("quits after the last copy"), "{line}");
+        assert!(!line.contains("will quit after it copies"), "{line}");
 
         if line.contains(words) {
             return Ok(());
@@ -109,7 +109,7 @@ async fn a_last_copy_that_fails_ends_the_server_with_an_error() -> TestResult {
     let mut server = start(folder.path())?;
     wait_while_running(&mut server, "the layout is open for changes").await?;
     send("INT", &mut server).await?;
-    server.wait_for("the last changes have no copy").await?;
+    server.wait_for("could not copy the last changes").await?;
     let status = timeout(LONGEST_WAIT, server.program.wait()).await??;
     assert_eq!(status.code(), Some(1));
     Ok(())
@@ -131,9 +131,9 @@ async fn a_second_signal_ends_the_wait() -> TestResult {
     let mut server = start(folder.path())?;
     wait_while_running(&mut server, "read 6 cars").await?;
     send("TERM", &mut server).await?;
-    server.wait_for("quits after the last copy").await?;
+    server.wait_for("will quit after it copies").await?;
     send("INT", &mut server).await?;
-    server.wait_for("did not wait for the last copy").await?;
+    server.wait_for("quit before it finished copying").await?;
     wait_for_end(server).await?;
     assert_eq!(contents(&layout)?, before);
     Ok(())
