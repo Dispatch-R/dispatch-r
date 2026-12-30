@@ -30,6 +30,7 @@ fn shop_track(name: &str) -> ItemPlace {
 
 fn locomotive(record_keys: RecordKeys) -> InventoryItem {
     InventoryItem {
+        id: None,
         keys: ItemKeys::Locomotive(record_keys),
         ..boxcar()
     }

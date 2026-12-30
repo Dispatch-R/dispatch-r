@@ -4,12 +4,12 @@
 //! `docs/architecture/0006-reading-and-saving-a-layout.md`.
 
 use std::collections::HashSet;
-use std::mem;
+use std::{iter, mem};
 
 use dispatchrr_equipment::{
     DccRecord, EquipmentRecord, InventoryItem, ItemEntry, ItemKeys, ItemPlace, ItemReading,
     LabelCodes, LayoutSettings, LinkEntry, ModelDetails, Place, PlaceLookup, RecordKeys,
-    RecordLinks, RoadNumber, SuggestedCodes, link_records, suggest_codes,
+    RecordLinks, RoadNumber, SavedCodes, SuggestedCodes, link_records, suggest_codes,
 };
 
 /// The records that the list of cars and locomotives is built from.
@@ -65,6 +65,28 @@ impl InventoryRecords {
 
         items.extend(only_dcc);
         items
+    }
+
+    /// Returns the next label code for the layout. If only some places use
+    /// label codes, the next code has the form of the first of these places in
+    /// the settings.
+    pub fn next_label_code(&self, settings: &LayoutSettings, saved: &SavedCodes) -> Option<String> {
+        let dcc = self.dcc.iter().flatten();
+        let named: Vec<_> = dcc.clone().map(with_number_from_key).collect();
+        let equipment = self.cars.iter().chain(&self.locomotives);
+        let items: Vec<_> = equipment
+            .map(ItemEntry::from)
+            .chain(dcc.chain(&named).map(ItemEntry::from))
+            .collect();
+        let of_places = settings
+            .places
+            .values()
+            .filter_map(|place| place.label_codes);
+        let label_codes = iter::once(settings.label_codes)
+            .chain(of_places)
+            .find(|codes| *codes != LabelCodes::Unused)?;
+        let places = PlaceLookup::new(&self.places);
+        settings.next_label_code(&items, &places, label_codes, saved)
     }
 
     /// Suggests where this layout keeps its label codes and how it numbers
@@ -259,6 +281,7 @@ fn equipment_item(
     let shop = key.and_then(|key| settings?.shop_state(key, places));
 
     InventoryItem {
+        id: None,
         keys: keys(RecordKeys::Equipment(record.key)),
         dcc_unreadable: false,
         needs_label_code: reading.needs_label_code(),
@@ -273,6 +296,7 @@ fn equipment_item(
 
 fn dcc_item((record, reading): (DccRecord, ItemReading)) -> InventoryItem {
     InventoryItem {
+        id: None,
         keys: ItemKeys::Locomotive(RecordKeys::Dcc(record.key)),
         dcc_unreadable: false,
         needs_label_code: reading.needs_label_code(),

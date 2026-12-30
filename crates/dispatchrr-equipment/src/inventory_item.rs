@@ -2,6 +2,7 @@
 //! server builds this list from the layout's files, and the browser reads it.
 //! The rules are in `docs/architecture/0005-inventory.md`.
 
+use dispatchrr_core::PermanentId;
 use serde::{Deserialize, Serialize};
 
 use crate::{ModelDetails, RoadNumber, Role};
@@ -9,6 +10,11 @@ use crate::{ModelDetails, RoadNumber, Role};
 /// A car or locomotive on the Find screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InventoryItem {
+    /// The permanent ID of the item. If the layout has no database, or if
+    /// Dispatch-R has not read the DCC records, a new item has no ID. If the
+    /// roster repeats an entry, the repeated entry has no ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<PermanentId>,
     /// The type of the item and the keys of its records.
     pub keys: ItemKeys,
     /// True if Dispatch-R could not read the item's DCC record and has no

@@ -11,6 +11,7 @@ use dispatchrr_inventory::{ItemList, LayoutPart, UnreadablePart};
 const LIST_JSON: &str = r#"{
   "items": [
     {
+      "id": "3m2vhd6pcfs2e",
       "keys": {
         "locomotive": {
           "equipment_and_dcc": {
@@ -89,7 +90,9 @@ const LIST_JSON: &str = r#"{
       "file": null,
       "has_older_copy": false
     }
-  ]
+  ],
+  "layout": "3lzy4tq2wsk2b",
+  "next_code": "0043"
 }"#;
 
 fn named(key: &str, name: &str) -> NamedPlace {
@@ -117,6 +120,7 @@ fn both_records() -> RecordKeys {
 // JSON keeps every field. To do that, it fills in these two as well.
 fn switcher() -> InventoryItem {
     InventoryItem {
+        id: "3m2vhd6pcfs2e".parse().ok(),
         keys: ItemKeys::Locomotive(both_records()),
         dcc_unreadable: true,
         road_number: RoadNumber {
@@ -170,6 +174,8 @@ fn list(items: Vec<InventoryItem>) -> ItemList {
     ItemList {
         items: Some(items),
         unreadable: unreadable.to_vec(),
+        layout: "3lzy4tq2wsk2b".parse().ok(),
+        next_code: Some("0043".to_owned()),
     }
 }
 

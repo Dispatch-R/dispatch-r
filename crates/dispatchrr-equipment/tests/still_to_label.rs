@@ -4,18 +4,25 @@
 
 mod common;
 
+use std::collections::BTreeSet;
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
 use common::place;
 use dispatchrr_equipment::{
     CopyForm, ItemEntry, LabelCodes, LayoutSettings, Place, PlaceLookup, PlaceSettings, Role,
+    SavedCodes,
 };
 
 const THREE: NonZeroU8 = NonZeroU8::MIN.saturating_add(2);
 const FOUR: NonZeroU8 = NonZeroU8::MIN.saturating_add(3);
 const FIVE: NonZeroU8 = NonZeroU8::MIN.saturating_add(4);
 const AFTER_NUMBER: LabelCodes = LabelCodes::AfterRoadNumber(FOUR);
+
+const NO_SAVED_CODES: SavedCodes = SavedCodes {
+    in_use: BTreeSet::new(),
+    earlier: BTreeSet::new(),
+};
 
 const SHOP: Option<&str> = Some("2");
 const NO_CODES: Option<&str> = Some("3");
@@ -140,7 +147,7 @@ fn a_code_after_the_road_number_counts_when_the_item_shows_another_code() {
         item(IN_COMMENT, "3151-0050", "100 ton hopper"),
         item(NO_CODES, "ATSF-2650", ""),
     ];
-    let next = settings().next_label_code(&items, &places(), AFTER_NUMBER);
+    let next = settings().next_label_code(&items, &places(), AFTER_NUMBER, &NO_SAVED_CODES);
     assert_eq!(next.as_deref(), Some("0051"));
 
     let mut only_comments = LayoutSettings {
@@ -150,14 +157,19 @@ fn a_code_after_the_road_number_counts_when_the_item_shows_another_code() {
     only_comments
         .places
         .retain(|_, place| !matches!(place.label_codes, Some(LabelCodes::AfterRoadNumber(_))));
-    let next = only_comments.next_label_code(&items, &places(), AFTER_NUMBER);
+    let next = only_comments.next_label_code(&items, &places(), AFTER_NUMBER, &NO_SAVED_CODES);
     assert_eq!(next.as_deref(), Some("0001"));
 }
 
 #[test]
 fn a_code_in_the_form_of_one_track_counts_after_the_item_moves() {
     let moved = item(None, "3150-00042", "");
-    let next = settings().next_label_code(&[moved], &places(), LabelCodes::AfterRoadNumber(FIVE));
+    let next = settings().next_label_code(
+        &[moved],
+        &places(),
+        LabelCodes::AfterRoadNumber(FIVE),
+        &NO_SAVED_CODES,
+    );
 
     assert!(!settings().read_item(&moved, &places()).needs_label_code());
     assert_eq!(next.as_deref(), Some("00043"));
@@ -166,7 +178,7 @@ fn a_code_in_the_form_of_one_track_counts_after_the_item_moves() {
 #[test]
 fn a_number_in_a_comment_does_not_count_if_the_item_shows_another_code() {
     let repainted = item(None, "3150-0042", "1978 repaint");
-    let next = settings().next_label_code(&[repainted], &places(), AFTER_NUMBER);
+    let next = settings().next_label_code(&[repainted], &places(), AFTER_NUMBER, &NO_SAVED_CODES);
     assert_eq!(next.as_deref(), Some("0043"));
 }
 
@@ -179,7 +191,7 @@ fn a_year_in_a_comment_is_not_a_code_if_no_comment_has_codes() {
     let repainted = item(None, "3150", "1978 repaint");
 
     assert!(layout.read_item(&repainted, &places()).needs_label_code());
-    let next = layout.next_label_code(&[repainted], &places(), AFTER_NUMBER);
+    let next = layout.next_label_code(&[repainted], &places(), AFTER_NUMBER, &NO_SAVED_CODES);
     assert_eq!(next.as_deref(), Some("0001"));
 }
 
@@ -195,7 +207,7 @@ fn the_next_code_is_one_past_the_highest_until_none_are_left() {
 
     for (road_numbers, expected) in cases {
         let items = road_numbers.map(|road_number| item(None, road_number, ""));
-        let next = settings().next_label_code(&items, &places(), AFTER_NUMBER);
+        let next = settings().next_label_code(&items, &places(), AFTER_NUMBER, &NO_SAVED_CODES);
         assert_eq!(next.as_deref(), expected);
     }
 }
@@ -215,7 +227,12 @@ fn a_code_written_on_any_item_is_never_the_next_code() {
             item(None, "3151-0042", in_comment),
             item(IN_COMMENT, road_number, "042 red"),
         ];
-        let next = settings().next_label_code(&items, &places(), LabelCodes::InComment(THREE));
+        let next = settings().next_label_code(
+            &items,
+            &places(),
+            LabelCodes::InComment(THREE),
+            &NO_SAVED_CODES,
+        );
         assert_eq!(next.as_deref(), expected);
     }
 }
@@ -223,10 +240,37 @@ fn a_code_written_on_any_item_is_never_the_next_code() {
 #[test]
 fn codes_with_a_different_number_of_digits_are_counted_apart() {
     let items = [item(None, "3150-0042", ""), item(IN_COMMENT, "3151", "107")];
-    let next = |label_codes| settings().next_label_code(&items, &places(), label_codes);
+    let next =
+        |label_codes| settings().next_label_code(&items, &places(), label_codes, &NO_SAVED_CODES);
 
     assert_eq!(next(AFTER_NUMBER).as_deref(), Some("0043"));
     assert_eq!(next(LabelCodes::InComment(FOUR)).as_deref(), Some("0043"));
     assert_eq!(next(LabelCodes::InComment(THREE)).as_deref(), Some("108"));
     assert_eq!(next(LabelCodes::Unused), None);
+}
+
+// A saved code counts in the same way for both types of label codes. An earlier
+// code does not raise the next code, but it is never used again.
+#[test]
+fn a_saved_code_is_never_the_next_code() {
+    let codes = |codes: &[&str]| codes.iter().map(|code| (*code).to_owned()).collect();
+    let items = [item(None, "3150-0042", ""), item(IN_COMMENT, "3151", "107")];
+    let cases = [
+        (AFTER_NUMBER, ["0050", "0044"], ["0051", "9999"], "0052"),
+        (
+            LabelCodes::InComment(THREE),
+            ["110", "0050"],
+            ["111", "990"],
+            "112",
+        ),
+    ];
+
+    for (label_codes, in_use, earlier, expected) in cases {
+        let saved = SavedCodes {
+            in_use: codes(&in_use),
+            earlier: codes(&earlier),
+        };
+        let next = settings().next_label_code(&items, &places(), label_codes, &saved);
+        assert_eq!(next.as_deref(), Some(expected));
+    }
 }

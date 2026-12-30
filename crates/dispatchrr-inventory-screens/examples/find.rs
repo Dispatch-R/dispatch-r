@@ -81,6 +81,7 @@ fn make_up_item(road: &str, car_type: (&str, CommonType), index: usize) -> Inven
     let code = (index % 7 != 6).then(|| format!("{index:04}"));
 
     InventoryItem {
+        id: None,
         keys: ItemKeys::Car(RecordKeys::Equipment(index.to_string())),
         dcc_unreadable: false,
         road_number: RoadNumber {

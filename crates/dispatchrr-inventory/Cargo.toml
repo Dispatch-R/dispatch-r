@@ -11,6 +11,7 @@ categories.workspace = true
 
 [dependencies]
 alias-search = { path = "../alias-search" }
+dispatchrr-core = { path = "../dispatchrr-core" }
 dispatchrr-equipment = { path = "../dispatchrr-equipment" }
 railroad-names = { path = "../railroad-names" }
 serde = { version = "1", default-features = false, features = [

@@ -191,7 +191,13 @@ fn reply_with(
     items: Option<Vec<InventoryItem>>,
     unreadable: Vec<UnreadablePart>,
 ) {
-    let json = serde_json::to_string(&ItemList { items, unreadable }).unwrap_or_default();
+    let list = ItemList {
+        items,
+        unreadable,
+        layout: None,
+        next_code: None,
+    };
+    let json = serde_json::to_string(&list).unwrap_or_default();
     reply(Reply::File { etag, json });
 }
 

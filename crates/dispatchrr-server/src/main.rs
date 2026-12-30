@@ -28,6 +28,7 @@ use dispatchrr_server_shell::data_folder::{DataFolderPlace, data_folder_warning}
 use dispatchrr_server_shell::install_settings::read_install_settings;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
 use dispatchrr_server_shell::layout_saver::{LayoutSaver, new_id_maker};
+use dispatchrr_server_shell::open_layout::DatabaseFolders;
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use dispatchrr_server_shell::running_mark::{RunningMark, RunningMarkError};
 use dispatchrr_server_shell::shared_database::SharedDatabase;
@@ -94,7 +95,18 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let limits = Box::new(JmriStorage::default());
     let database = SharedDatabase::default();
     let ids = new_id_maker()?;
-    let inventory = Inventory::new(layout_settings, limits, database.clone(), items, ids);
+    let folders = DatabaseFolders {
+        data_folder: data_folder.clone(),
+        access: access.clone(),
+    };
+    let inventory = Inventory::new(
+        layout_settings,
+        limits,
+        folders,
+        database.clone(),
+        items,
+        ids,
+    );
     start_refreshing(layout, inventory)?;
     let (backups, backups_router) = prepared_answer("/api/v0/layout/backup");
     let report = BackupReport::new(backups);

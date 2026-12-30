@@ -11,6 +11,7 @@ use dispatchrr_inventory::{ITEMS_PER_PAGE, ItemSearch};
 
 fn item(road: &str, number: &str) -> InventoryItem {
     InventoryItem {
+        id: None,
         keys: ItemKeys::Car(RecordKeys::Equipment(String::new())),
         dcc_unreadable: false,
         road_number: RoadNumber::with_base(number),

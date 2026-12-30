@@ -49,6 +49,7 @@ fn pick<const N: usize>(words: [&str; N], number: usize) -> String {
 fn made_up_item(number: usize, keys: fn(RecordKeys) -> ItemKeys) -> InventoryItem {
     let full_road_number = format!("{}-{:04}", 1000 + number, number % 10_000);
     InventoryItem {
+        id: None,
         keys: keys(RecordKeys::Equipment(number.to_string())),
         dcc_unreadable: false,
         road_number: RoadNumber::with_base(&full_road_number),
@@ -139,6 +140,8 @@ fn made_up_list() -> String {
     let list = ItemList {
         items: Some(made_up_items()),
         unreadable: Vec::new(),
+        layout: None,
+        next_code: None,
     };
     let answer = serde_json::to_string(&list).unwrap_or_default();
     let read = serde_json::from_str::<ItemList>(&answer).ok();

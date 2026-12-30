@@ -9,7 +9,7 @@ use common::{dcc, equipment};
 use dispatchrr_equipment::{
     CommonDetails, CopyForm, DccRecord, EquipmentRecord, InventoryItem, ItemKeys, ItemPlace,
     LabelCodes, LayoutSettings, ModelDetails, NamedPlace, Place, PlaceSettings, RecordKeys,
-    RoadNumber, Role, ShopState,
+    RoadNumber, Role, SavedCodes, ShopState,
 };
 use dispatchrr_equipment_server::InventoryRecords;
 
@@ -160,6 +160,7 @@ fn place(location: (&str, &str), track: Option<(&str, &str)>) -> ItemPlace {
 
 fn boxcar() -> InventoryItem {
     InventoryItem {
+        id: None,
         keys: ItemKeys::Car(RecordKeys::Equipment("PHW100-0042-1".to_owned())),
         dcc_unreadable: false,
         road_number: RoadNumber {
@@ -587,4 +588,53 @@ fn cars_and_locomotives_count_together() {
     let after_number = Some(LabelCodes::AfterRoadNumber(four));
     assert_eq!(both.suggest_codes().label_codes, after_number);
     assert_eq!(only_cars.suggest_codes().label_codes, None);
+}
+
+// Each step in this test adds a record with a higher code. The last DCC record
+// has no road number. Its code is only in its key.
+#[test]
+fn the_next_code_counts_every_record_and_every_saved_code() {
+    let four = NonZeroU8::new(4).unwrap();
+    let settings = settings(LabelCodes::AfterRoadNumber(four), &[]);
+    let next = |records: &InventoryRecords, saved: &[&str]| {
+        let saved = SavedCodes {
+            in_use: saved.iter().map(|code| (*code).to_owned()).collect(),
+            ..SavedCodes::default()
+        };
+        records.next_label_code(&settings, &saved)
+    };
+    let mut layout = records(vec![equipment("PHW1", "PHW", "1-0041")], vec![], vec![]);
+    assert_eq!(next(&layout, &[]).as_deref(), Some("0042"));
+    layout.locomotives.push(equipment("PHW2", "PHW", "2-0043"));
+    assert_eq!(next(&layout, &[]).as_deref(), Some("0044"));
+    let records = [dcc("Old 5", "PHW", "5-0045"), dcc("PHW 7-0046", "", "")];
+    layout.dcc = Some(records[..1].to_vec());
+    assert_eq!(next(&layout, &[]).as_deref(), Some("0046"));
+    layout.dcc = Some(records.to_vec());
+    assert_eq!(next(&layout, &[]).as_deref(), Some("0047"));
+    assert_eq!(next(&layout, &["0050", "0048"]).as_deref(), Some("0051"));
+    assert_eq!(next(&layout, &["9999"]), None);
+}
+
+#[test]
+fn a_layout_has_a_next_code_if_only_one_place_uses_codes() {
+    let four = NonZeroU8::new(4).unwrap();
+    let mut settings = settings(
+        LabelCodes::Unused,
+        &[("1", Role::Storage), ("2", Role::Storage)],
+    );
+    let car = at("2", equipment("PHW1", "PHW", "1-0041"));
+    let layout = records(vec![car], vec![], vec![]);
+    let next = |settings: &LayoutSettings| layout.next_label_code(settings, &SavedCodes::default());
+    assert_eq!(next(&settings), None);
+
+    for (id, label_codes) in [
+        ("1", LabelCodes::Unused),
+        ("2", LabelCodes::AfterRoadNumber(four)),
+    ] {
+        let place = settings.places.get_mut(id).unwrap();
+        place.label_codes = Some(label_codes);
+    }
+
+    assert_eq!(next(&settings).as_deref(), Some("0042"));
 }

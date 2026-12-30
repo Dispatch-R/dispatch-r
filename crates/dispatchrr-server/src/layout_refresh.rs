@@ -53,7 +53,6 @@ impl Logged {
         self.problems.difference(problems).cloned().collect()
     }
 
-    // Returns the problems that are new since the last call.
     fn new_problems(&mut self, problems: BTreeSet<String>) -> Vec<String> {
         let new = problems.difference(&self.problems).cloned().collect();
         self.problems = problems;
@@ -101,7 +100,6 @@ fn refresh_forever(mut layout: OpenLayout, inventory: &Inventory) -> ! {
     }
 }
 
-// Replaces the list that the browser gets.
 #[tracing::instrument(level = "trace", skip_all)]
 fn prepare_items(inventory: &Inventory, layout: &OpenLayout) -> Vec<String> {
     inventory.replace(layout.inventory_records(), layout.unreadable_parts())
@@ -146,6 +144,7 @@ mod tests {
     use dispatchrr_inventory::{ItemList, LayoutPart};
     use dispatchrr_jmri_storage::JmriStorage;
     use dispatchrr_server_shell::layout_access::LayoutAccess;
+    use dispatchrr_server_shell::open_layout::DatabaseFolders;
     use dispatchrr_server_shell::prepared_answer::{AnswerSource, prepared_answer};
     use dispatchrr_server_shell::shared_database::SharedDatabase;
     use http::{Request, StatusCode};
@@ -162,8 +161,13 @@ mod tests {
 
     fn inventory(items: AnswerSource) -> Inventory {
         let limits = Box::new(JmriStorage::default());
+        let folders = DatabaseFolders {
+            data_folder: PathBuf::from("no data"),
+            access: LayoutAccess::new(PathBuf::from("no layout"), vec![]),
+        };
         let database = SharedDatabase::default();
-        Inventory::new(None, limits, database, items, PermanentIdMaker::new(1))
+        let ids = PermanentIdMaker::new(1);
+        Inventory::new(None, limits, folders, database, items, ids)
     }
 
     fn make_layout_without_records(profile: &Path) {
