@@ -253,7 +253,12 @@ pub(crate) fn with_changes(
     serde_json::from_value(Value::Object(fields))
 }
 
-fn fields(values: &CarValues) -> serde_json::Result<Map<String, Value>> {
+/// Returns the name and the value of each field.
+///
+/// # Errors
+///
+/// Returns an error if the values cannot be turned into JSON.
+pub fn fields(values: &CarValues) -> serde_json::Result<Map<String, Value>> {
     serde_json::from_value(serde_json::to_value(values)?)
 }
 

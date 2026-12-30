@@ -1,6 +1,8 @@
 //! Runs the real server program and sends requests to it over the network. Each
 //! test puts the layout's folder in the data folder.
 
+#[path = "common/browser.rs"]
+mod browser;
 mod common;
 #[path = "common/layout_database.rs"]
 mod layout_database;
@@ -12,67 +14,23 @@ use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
 use std::time::Duration;
 
+use browser::{item_list, list_with_ids, port, send};
 use common::copy_layout;
 use dispatchrr_equipment::ItemKeys;
-use dispatchrr_inventory::{ItemList, LayoutPart, UnreadablePart};
+use dispatchrr_inventory::{LayoutPart, UnreadablePart};
 use dispatchrr_layout_data::SavedChange;
 use layout_database::set_up_layout;
 use serde_json::json;
-use server::{LONGEST_WAIT, Server, TestResult, start, write_install_settings};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
-use tokio::time::{sleep, timeout};
+use server::{LONGEST_WAIT, TestResult, start, write_install_settings};
+use tokio::time::timeout;
 
 // The server reads the layout again after this time.
 const TIME_BETWEEN_READS: Duration = Duration::from_secs(10);
 
 const ITEMS: &str = "/api/v0/equipment/items";
 
-impl Server {
-    // The server prints its address before it reads the layout.
-    async fn port(&mut self) -> TestResult<u16> {
-        let prefix = "http://trains.example:";
-        let line = self.wait_for(prefix).await?;
-        let (_, end) = line.split_once(prefix).ok_or("the address is missing")?;
-        let (port, _) = end.split_once(' ').ok_or("the port is missing")?;
-        Ok(port.parse()?)
-    }
-}
-
 async fn answer_to(port: u16, path: &str, host: &str) -> TestResult<String> {
-    let mut browser = TcpStream::connect(("127.0.0.1", port)).await?;
-    let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
-    browser.write_all(request.as_bytes()).await?;
-    let mut answer = String::new();
-    timeout(LONGEST_WAIT, browser.read_to_string(&mut answer)).await??;
-    Ok(answer)
-}
-
-async fn item_list(port: u16) -> TestResult<ItemList> {
-    let answer = answer_to(port, ITEMS, "trains.example").await?;
-    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-    let (_, json) = answer.split_once("\r\n\r\n").ok_or("the list is missing")?;
-    Ok(serde_json::from_str(json)?)
-}
-
-// Waits until the server has given the layout and every item an ID.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the server does not tell the browser when the list has the IDs"
-)]
-async fn list_with_ids(port: u16) -> TestResult<ItemList> {
-    let wait = async {
-        loop {
-            let list = item_list(port).await?;
-
-            if list.layout.is_some() {
-                return Ok(list);
-            }
-
-            sleep(LONGEST_WAIT / 100).await;
-        }
-    };
-    timeout(TIME_BETWEEN_READS + LONGEST_WAIT, wait).await?
+    send(port, &format!("GET {path}"), host, "").await
 }
 
 // TODO: Build the web page in the automatic checks, then test the words on the
@@ -103,7 +61,7 @@ async fn the_server_answers_at_its_own_address_only() -> TestResult {
     let folder = tempfile::tempdir()?;
     write_install_settings(folder.path())?;
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     check_first_page(port).await?;
 
     for path in ["/", ITEMS] {
@@ -158,7 +116,7 @@ async fn a_second_server_with_the_same_data_folder_stops() -> TestResult {
     let folder = tempfile::tempdir()?;
     write_install_settings(folder.path())?;
     let mut server = start(folder.path())?;
-    server.port().await?;
+    port(&mut server).await?;
 
     let mut second = start(folder.path())?;
     second
@@ -182,7 +140,7 @@ async fn the_server_starts_and_warns_if_its_data_is_on_a_network_share() -> Test
 
     let mut server = start(share.as_ref())?;
     server.wait_for("that folder is on a network share").await?;
-    server.port().await?;
+    port(&mut server).await?;
 
     let mut second = start(share.as_ref())?;
     second
@@ -198,7 +156,7 @@ async fn the_server_logs_and_sends_the_records_of_the_largest_layout() -> TestRe
     write_install_settings(folder.path())?;
     copy_layout("mega.jmri", &folder.path().join("layout"))?;
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     server.wait_for("read 13000 cars").await?;
     server.wait_for("read 5000 locomotives").await?;
     server.wait_for("read 5000 DCC records").await?;
@@ -266,7 +224,7 @@ async fn the_server_checks_the_layouts_settings_and_uses_them() -> TestResult {
     let settings = "label_codes = { after_road_number = 4 }\ncopy_numbers = 'plain'\n[places.9s9]";
     fs::write(folder.path().join("layout.toml"), settings)?;
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     server
         .wait_for("check layout.toml: the layout has no place with the ID 9s9")
         .await?;
@@ -294,7 +252,7 @@ async fn a_new_layout_gets_ids_and_the_list_has_them() -> TestResult {
     write_install_settings(folder.path())?;
     copy_layout("sample.jmri", &folder.path().join("layout"))?;
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     server.wait_for("read 6 cars").await?;
     let items = list_with_ids(port).await?.items;
     let items = items.ok_or("the server has no list")?;
@@ -311,7 +269,7 @@ async fn next_code_without_saving(data_folder: &Path) -> TestResult<Option<Strin
     let settings = "label_codes = { after_road_number = 4 }\ncopy_numbers = 'plain'";
     fs::write(data_folder.join("layout.toml"), settings)?;
     let mut server = start(data_folder)?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     server.wait_for("read 6 cars").await?;
     Ok(item_list(port).await?.next_code)
 }
@@ -360,7 +318,7 @@ async fn the_list_has_a_car_that_only_the_database_has() -> TestResult {
     set_up_layout(folder.path(), vec![new_car, missing_car])?;
 
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     let line = "a saved change of the car 3m2vhd6pcfs2f";
     server
         .wait_at_most(TIME_BETWEEN_READS + LONGEST_WAIT, line)
@@ -380,7 +338,7 @@ async fn the_server_answers_if_the_layouts_folder_is_missing() -> TestResult {
     let folder = tempfile::tempdir()?;
     write_install_settings(folder.path())?;
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     server.wait_for("layout is missing").await?;
     check_first_page(port).await?;
 
@@ -404,7 +362,7 @@ async fn the_server_shows_the_cars_if_it_cannot_write_in_the_folder() -> TestRes
     fs::create_dir(&elsewhere)?;
     std::os::unix::fs::symlink(&elsewhere, layout.join("dispatch-r"))?;
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     // Either line can come first.
     let mut lines = vec!["dispatch-r is a link", "read 6 cars"];
 
@@ -430,7 +388,7 @@ async fn the_list_names_the_part_that_cannot_be_read() -> TestResult {
     copy_layout("sample.jmri", &layout)?;
     fs::write(layout.join("drive").join(common::FILES[3]), "")?;
     let mut server = start(folder.path())?;
-    let port = server.port().await?;
+    let port = port(&mut server).await?;
     server.wait_for("read 6 cars").await?;
 
     let list = item_list(port).await?;

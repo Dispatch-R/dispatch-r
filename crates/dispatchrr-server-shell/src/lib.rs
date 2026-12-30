@@ -19,6 +19,7 @@
 //! of the backups and chooses which old versions to delete.
 //!
 //! [`prepared_answer`] sends the browser an answer that a module prepared.
+//! [`request_address`] takes a request as JSON and sends back the answer.
 //! [`web_page`] finds the file that a browser asks for. [`web_server`] sends
 //! Dispatch-R's web pages to browsers. [`entry_point`] refuses requests that
 //! come from outside the local network. [`install_settings`] reads the server's
@@ -50,6 +51,7 @@ pub mod network_share;
 pub mod open_layout;
 pub mod password;
 pub mod prepared_answer;
+pub mod request_address;
 pub mod running_mark;
 pub mod shared_database;
 pub mod sign_ins;
