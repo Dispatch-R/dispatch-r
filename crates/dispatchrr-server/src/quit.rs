@@ -1,7 +1,10 @@
 //! Waits until a person or the computer asks Dispatch-R to quit, and then
 //! copies the last changes into the layout's folder.
 
+use std::future::poll_fn;
 use std::io;
+use std::pin::pin;
+use std::task::Poll;
 use std::thread;
 
 use dispatchrr_server_shell::layout_saver::RunningSaver;
@@ -48,6 +51,16 @@ async fn asked_by_a_program() -> io::Result<()> {
 /// thread cannot be started, or if the operating system does not pass the
 /// signal on.
 pub async fn finish_saving(saver: RunningSaver) -> io::Result<()> {
+    let mut asked_again = pin!(asked_to_quit());
+
+    // The first poll starts to listen for the second signal. It has to come
+    // before the line in the log, because a signal is lost if nobody listens.
+    let first_poll = poll_fn(|context| Poll::Ready(asked_again.as_mut().poll(context)));
+
+    if let Poll::Ready(answer) = first_poll.await {
+        return answer;
+    }
+
     tracing::info!("Dispatch-R quits after the last copy. To quit now, press Ctrl+C again");
     let (finished, answer) = oneshot::channel();
     // Tokio waits for its own threads before the program ends. It does not wait
@@ -62,7 +75,7 @@ pub async fn finish_saving(saver: RunningSaver) -> io::Result<()> {
                 return Err(io::Error::other(reason));
             }
         }
-        answer = asked_to_quit() => {
+        answer = asked_again => {
             answer?;
             tracing::warn!("Dispatch-R did not wait for the last copy. The next start makes the copy");
         }
