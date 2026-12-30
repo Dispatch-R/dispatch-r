@@ -9,6 +9,7 @@ mod server;
 
 use std::fs;
 use std::net::{Ipv4Addr, TcpListener};
+use std::path::Path;
 use std::time::Duration;
 
 use common::copy_layout;
@@ -20,7 +21,7 @@ use serde_json::json;
 use server::{LONGEST_WAIT, Server, TestResult, start, write_install_settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 // The server reads the layout again after this time.
 const TIME_BETWEEN_READS: Duration = Duration::from_secs(10);
@@ -52,6 +53,26 @@ async fn item_list(port: u16) -> TestResult<ItemList> {
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     let (_, json) = answer.split_once("\r\n\r\n").ok_or("the list is missing")?;
     Ok(serde_json::from_str(json)?)
+}
+
+// Waits until the server has given the layout and every item an ID.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the server does not tell the browser when the list has the IDs"
+)]
+async fn list_with_ids(port: u16) -> TestResult<ItemList> {
+    let wait = async {
+        loop {
+            let list = item_list(port).await?;
+
+            if list.layout.is_some() {
+                return Ok(list);
+            }
+
+            sleep(LONGEST_WAIT / 100).await;
+        }
+    };
+    timeout(TIME_BETWEEN_READS + LONGEST_WAIT, wait).await?
 }
 
 // TODO: Build the web page in the automatic checks, then test the words on the
@@ -253,8 +274,9 @@ async fn the_server_checks_the_layouts_settings_and_uses_them() -> TestResult {
 
     // In these settings, each road number ends with a label code. The road
     // numbers in the sample layout have no label codes.
-    let items = item_list(port).await?.items;
-    let items = items.ok_or("the server has no list")?;
+    let list = list_with_ids(port).await?;
+    assert_eq!(list.next_code.as_deref(), Some("0001"));
+    let items = list.items.ok_or("the server has no list")?;
     // One locomotive has both an equipment record and a DCC record. The list
     // has that locomotive only once.
     assert_eq!(items.len(), 6 + 7);
@@ -263,6 +285,54 @@ async fn the_server_checks_the_layouts_settings_and_uses_them() -> TestResult {
     let needs_code = items.iter().filter(|item| item.needs_label_code);
     assert_eq!(needs_code.count(), items.len() - 2);
 
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_new_layout_gets_ids_and_the_list_has_them() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    write_install_settings(folder.path())?;
+    copy_layout("sample.jmri", &folder.path().join("layout"))?;
+    let mut server = start(folder.path())?;
+    let port = server.port().await?;
+    server.wait_for("read 6 cars").await?;
+    let items = list_with_ids(port).await?.items;
+    let items = items.ok_or("the server has no list")?;
+    assert!(items.iter().all(|item| item.id.is_some()));
+    Ok(())
+}
+
+// Returns the next label code in the first list of a server that cannot write
+// in its data folder. At its start, the server writes a file named
+// `running.json`. The data folder already has a folder with that name.
+async fn next_code_without_saving(data_folder: &Path) -> TestResult<Option<String>> {
+    write_install_settings(data_folder)?;
+    fs::create_dir(data_folder.join("running.json"))?;
+    let settings = "label_codes = { after_road_number = 4 }\ncopy_numbers = 'plain'";
+    fs::write(data_folder.join("layout.toml"), settings)?;
+    let mut server = start(data_folder)?;
+    let port = server.port().await?;
+    server.wait_for("read 6 cars").await?;
+    Ok(item_list(port).await?.next_code)
+}
+
+#[tokio::test]
+async fn a_server_that_cannot_save_still_offers_a_code() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    copy_layout("sample.jmri", &folder.path().join("layout"))?;
+    let code = next_code_without_saving(folder.path()).await?;
+    assert_eq!(code.as_deref(), Some("0001"));
+    Ok(())
+}
+
+// The database may have saved changes. The server cannot open it, and cannot
+// tell which codes these changes have.
+#[tokio::test]
+async fn no_code_is_offered_if_the_server_cannot_open_the_database() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    copy_layout("sample.jmri", &folder.path().join("layout"))?;
+    set_up_layout(folder.path(), vec![])?;
+    assert_eq!(next_code_without_saving(folder.path()).await?, None);
     Ok(())
 }
 

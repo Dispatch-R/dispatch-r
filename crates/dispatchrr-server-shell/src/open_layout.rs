@@ -4,7 +4,7 @@
 //! `docs/architecture/0007-saving-changes-to-a-layout.md` for the rules.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use dispatchrr_core::PermanentId;
 use dispatchrr_layout_data::{CopyState, LayoutDatabase, OpenError};
@@ -137,6 +137,31 @@ pub fn set_up_layout(
     LayoutDatabase::create(&new_file, layout_id)?.close()?;
     move_and_flush(&new_file, &known.database_file())?;
     Ok(())
+}
+
+/// The folders that can hold a layout's database or a copy of the database.
+#[derive(Debug, Clone)]
+pub struct DatabaseFolders {
+    /// The data folder of this install.
+    pub data_folder: PathBuf,
+    /// The layout's folder. Another install puts a copy of its database there.
+    pub access: LayoutAccess,
+}
+
+impl DatabaseFolders {
+    /// Returns false if the layout has no database and no copy of one. If a
+    /// folder cannot be read, or if the layout's folder is empty, the answer is
+    /// true.
+    pub fn may_have_database(&self) -> bool {
+        // A drive that is not connected can look like an empty folder.
+        let layout_folder = self.access.layout_folder();
+        let contents = self.access.list(layout_folder).ok().flatten();
+        let has_files = contents.is_some_and(|contents| !contents.is_empty());
+        let known = find_known(&self.data_folder, layout_folder);
+        let copies = copies_in_folder(&self.access);
+        let has_no_copy = copies.is_ok_and(|copies| copies.is_empty());
+        !(has_files && matches!(known, Ok(None)) && has_no_copy)
+    }
 }
 
 // Dispatch-R writes the note before it makes the database. If Dispatch-R stops

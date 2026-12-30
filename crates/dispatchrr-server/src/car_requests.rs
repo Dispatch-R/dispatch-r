@@ -89,8 +89,7 @@ struct Fields {
 }
 
 impl CarRequest {
-    // If the request has a mistake, the function returns the answer for the
-    // sender.
+    // If the request has a mistake, the error is the answer for the sender.
     pub(crate) fn read(request: &Value) -> Result<Self, Answer> {
         let stamp = RequestStamp::of(request).map_err(|error| match error {
             RequestError::NoId => Answer::Unreadable,
@@ -200,7 +199,6 @@ fn saved_change(name: &str, record: PermanentId, was: Option<Value>, now: Value)
 
 type FieldValues = Map<String, Value>;
 
-// Returns the old values and the new values of the fields that differ.
 fn changed_fields(
     old: &CarValues,
     new: &CarValues,

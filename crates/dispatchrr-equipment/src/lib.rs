@@ -50,6 +50,7 @@ pub use place_settings::{
 pub use places::{Place, PlaceLookup, TrackType};
 pub use records::{CommonDetails, DccRecord, EquipmentRecord, ModelDetails};
 pub use road_number::{CopyForm, RoadNumber, RoadNumberSettings, code_in_comment};
+pub use still_to_label::SavedCodes;
 pub use storage::{
     CarLimits, EquipmentFolders, EquipmentResults, EquipmentStorage, LayoutFiles, ReadError,
     ReadResult, RecordType,

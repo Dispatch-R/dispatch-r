@@ -3,9 +3,20 @@
 //! `docs/architecture/0003-label-codes-layouts-and-licenses.md` and in section
 //! 1 of `docs/architecture/0005-inventory.md`.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use crate::{ItemEntry, ItemReading, LabelCodes, LayoutSettings, PlaceLookup, code_in_comment};
+
+/// Label codes that the list of cars and locomotives may not have. Some of
+/// these codes belong to cars that the layout's files no longer have.
+#[derive(Debug, Default)]
+pub struct SavedCodes {
+    /// The newest saved code of each car.
+    pub in_use: BTreeSet<String>,
+    /// Codes that a newer code replaced or hides. They can still be on a
+    /// printed label.
+    pub earlier: BTreeSet<String>,
+}
 
 impl ItemReading {
     /// Returns true if the item's place uses label codes and the item has no
@@ -24,6 +35,7 @@ impl LayoutSettings {
         items: &[ItemEntry<'_>],
         places: &PlaceLookup<'_>,
         label_codes: LabelCodes,
+        saved: &SavedCodes,
     ) -> Option<String> {
         let (LabelCodes::AfterRoadNumber(digits) | LabelCodes::InComment(digits)) = label_codes
         else {
@@ -32,6 +44,7 @@ impl LayoutSettings {
 
         let readings = self.read_items(items, places).into_iter();
         let mut codes: Vec<_> = readings.filter_map(|item| item.label_code).collect();
+        codes.extend(saved.in_use.iter().cloned());
 
         // Some cars have a code in the comment and a different code after the
         // road number. Count both codes.
@@ -43,7 +56,7 @@ impl LayoutSettings {
         }
 
         // Never suggest a code that is already written on a car or locomotive.
-        let mut written = HashSet::new();
+        let mut written: HashSet<_> = saved.earlier.iter().map(String::as_str).collect();
 
         for item in items {
             let (_, after_hyphen) = item.road_number.split_once('-').unwrap_or_default();

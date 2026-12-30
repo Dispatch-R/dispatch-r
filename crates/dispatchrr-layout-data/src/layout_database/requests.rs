@@ -136,7 +136,9 @@ impl LayoutDatabase {
     ///
     /// TODO: take a change off this list once the home program's files have it.
     /// Until then, every change stays on the list. `join` must then also remove
-    /// each change that the other database no longer lists.
+    /// each change that the other database no longer lists. If the change
+    /// replaced a label code, keep the old code somewhere else. No other car
+    /// may get this code, because it may still be on a printed label.
     ///
     /// # Errors
     ///

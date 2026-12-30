@@ -1340,6 +1340,7 @@ name = "dispatchrr-inventory"
 version = "0.0.1"
 dependencies = [
  "alias-search",
+ "dispatchrr-core",
  "dispatchrr-equipment",
  "gungraun",
  "railroad-names",

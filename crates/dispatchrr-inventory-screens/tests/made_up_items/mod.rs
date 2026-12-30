@@ -7,6 +7,7 @@ use dispatchrr_equipment::{
 
 pub fn boxcar() -> InventoryItem {
     InventoryItem {
+        id: None,
         keys: ItemKeys::Car(RecordKeys::Equipment("ATSF12345-0042".to_owned())),
         dcc_unreadable: false,
         road_number: RoadNumber {

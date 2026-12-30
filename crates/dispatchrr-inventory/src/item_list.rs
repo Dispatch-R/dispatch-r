@@ -1,6 +1,7 @@
 //! The server sends the browser the whole list of cars and locomotives. The
 //! browser searches the list itself.
 
+use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::InventoryItem;
 use serde::{Deserialize, Serialize};
 
@@ -9,9 +10,10 @@ use crate::LayoutPart;
 /// The server sends this list if a browser asks for `equipment/items`. If the
 /// JSON has an unknown field, the browser ignores the field. A newer server can
 /// add fields.
-// TODO: Add the layout's ID and the other facts that a program needs to change
-// the layout or to follow its events. Section 5 of
-// `docs/architecture/0012-the-public-interface.md` lists these facts.
+//
+// TODO: Add the facts that are still missing here, such as the number of the
+// newest event. Section 5 of `docs/architecture/0012-the-public-interface.md`
+// lists what a program needs to change the layout or to follow its events.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemList {
     /// This list has every car and locomotive of the layout. If the server has
@@ -20,6 +22,15 @@ pub struct ItemList {
     pub items: Option<Vec<InventoryItem>>,
     /// When the server last read the layout, it could not read these parts.
     pub unreadable: Vec<UnreadablePart>,
+    /// The ID of the layout. A request to change the layout has to name this
+    /// ID. If the layout has no database yet, there is no ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<PermanentId>,
+    /// A new label can get this code, such as `0044`. The value is `None` if no
+    /// higher code is possible or if the server has not yet read every record
+    /// that can have a code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_code: Option<String>,
 }
 
 /// The server could not read this part of the layout.

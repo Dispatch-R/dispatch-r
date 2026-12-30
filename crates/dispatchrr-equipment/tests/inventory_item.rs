@@ -5,6 +5,7 @@ use dispatchrr_equipment::{InventoryItem, ItemKeys, ModelDetails, RecordKeys, Ro
 
 fn item(keys: ItemKeys) -> InventoryItem {
     InventoryItem {
+        id: None,
         keys,
         dcc_unreadable: false,
         road_number: RoadNumber::with_base(""),

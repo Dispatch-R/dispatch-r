@@ -11,7 +11,7 @@ use dispatchrr_layout_data::{LayoutDatabase, RequestSender, RequestState, SaveMa
 use dispatchrr_server_shell::database_copier::Problem;
 use dispatchrr_server_shell::known_layouts::KnownLayout;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
-use dispatchrr_server_shell::open_layout::{LayoutState, OpenLayout, open_layout};
+use dispatchrr_server_shell::open_layout::{DatabaseFolders, LayoutState, OpenLayout, open_layout};
 use serde_json::json;
 use tempfile::{TempDir, tempdir};
 use time::Duration;
@@ -141,6 +141,13 @@ impl Computer {
         Ok(())
     }
 
+    fn folders(&self) -> DatabaseFolders {
+        DatabaseFolders {
+            data_folder: self.path("data"),
+            access: LayoutAccess::new(self.path("Club.jmri"), vec![]),
+        }
+    }
+
     fn open(&self) -> Result<LayoutState, Problem> {
         let access = LayoutAccess::new(self.path("Club.jmri"), vec![]);
         let state = open_layout(&self.path("data"), &access, &self.path("data/old"))?;
@@ -218,8 +225,13 @@ fn a_new_folder_that_is_missing_is_reported_as_missing() -> TestResult {
 fn a_note_without_a_database_does_not_count() -> TestResult {
     let computer = Computer::new()?;
     computer.known()?;
+    fs::write(computer.path("Club.jmri/cars.xml"), "")?;
     let state = computer.open()?;
     assert!(matches!(state, LayoutState::NotSetUp), "{state:?}");
+    assert!(!computer.folders().may_have_database());
+
+    LayoutDatabase::create(&computer.known()?.database_file(), LAYOUT.parse()?)?.close()?;
+    assert!(computer.folders().may_have_database());
     Ok(())
 }
 
@@ -230,6 +242,13 @@ fn a_copy_that_this_install_does_not_know_needs_an_answer() -> TestResult {
     let state = computer.open()?;
     assert!(matches!(state, LayoutState::Unanswered), "{state:?}");
     assert!(!computer.path("data/layouts").exists());
+    assert!(computer.folders().may_have_database());
+
+    // The drive is not connected. The layout's folder is missing or empty.
+    fs::rename(computer.path("Club.jmri"), computer.path("away"))?;
+    assert!(computer.folders().may_have_database());
+    fs::create_dir(computer.path("Club.jmri"))?;
+    assert!(computer.folders().may_have_database());
     Ok(())
 }
 

@@ -13,7 +13,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use dispatchrr_core::{PermanentId, PermanentIdMaker};
 use dispatchrr_equipment::{
-    CarChange, CarLimits, CopyForm, LabelCodes, LayoutSettings, RecordType,
+    CarChange, CarLimits, CopyForm, InventoryItem, LabelCodes, LayoutSettings, RecordType,
+    SavedCodes,
 };
 use dispatchrr_equipment_server::{
     ChangesResult, InventoryRecords, ItemDifferences, ItemIds, ItemKey, add_keys, apply_changes,
@@ -22,9 +23,10 @@ use dispatchrr_equipment_server::{
 use dispatchrr_inventory::{ItemList, UnreadablePart};
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, RequestState, WaitingChange};
 use dispatchrr_server_shell::database_copier::{Problem, new_id};
+use dispatchrr_server_shell::open_layout::DatabaseFolders;
 use dispatchrr_server_shell::prepared_answer::AnswerSource;
 use dispatchrr_server_shell::shared_database::{OpenDatabase, SharedDatabase};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use time::UtcDateTime;
 
 use crate::car_requests::{
@@ -53,6 +55,7 @@ const GONE: &str = "equipment/is_gone";
 pub struct Inventory {
     settings: Option<LayoutSettings>,
     limits: Box<dyn CarLimits>,
+    folders: DatabaseFolders,
     database: SharedDatabase,
     list: AnswerSource,
     state: Mutex<State>,
@@ -65,7 +68,6 @@ struct State {
     saved: Saved,
 }
 
-// Holds the records that the server read from the layout's files the last time.
 #[derive(Debug, Default)]
 struct Files {
     records: Option<InventoryRecords>,
@@ -79,17 +81,19 @@ struct Files {
 // 7 of `docs/architecture/0007-saving-changes-to-a-layout.md`.
 #[derive(Debug, Default)]
 struct Saved {
+    layout: Option<PermanentId>,
     ids: ItemIds,
     gone: BTreeSet<PermanentId>,
     changes: Vec<CarChange>,
 }
 
 impl Inventory {
-    /// Makes an empty inventory. If nobody has confirmed the layout's settings
-    /// yet, pass `None`. The browser gets the list from `list`.
+    /// Makes an empty inventory. `settings` is `None` until a person confirms
+    /// the layout's settings.
     pub fn new(
         settings: Option<LayoutSettings>,
         limits: Box<dyn CarLimits>,
+        folders: DatabaseFolders,
         database: SharedDatabase,
         list: AnswerSource,
         id_maker: PermanentIdMaker,
@@ -102,6 +106,7 @@ impl Inventory {
         Self {
             settings,
             limits,
+            folders,
             database,
             list,
             state: Mutex::new(state),
@@ -200,7 +205,7 @@ impl Inventory {
             return Ok(Answer::Refused(Refusal::LayoutNotOpen));
         };
 
-        state.saved = database.read(Saved::read)?;
+        state.saved = Saved::of(database)?;
         let ids = state.ids_for_every_item(&records, settings)?;
         let limits = self.limits.as_ref();
         let has_dcc_records = records.dcc.is_some();
@@ -232,13 +237,34 @@ impl Inventory {
         database.save_changes(request.stamp, sender, changes)?;
 
         // The changes are on disk, even if the database cannot be read now.
-        match database.read(Saved::read) {
+        match Saved::of(database) {
             Ok(saved) => state.saved = saved,
-            Err(error) => tracing::error!("cannot read the saved cars: {error}"),
+            Err(error) => {
+                tracing::error!("cannot read the saved cars: {error}");
+                // The list must not offer the label code that was just saved.
+                state.saved.layout = None;
+            }
         }
 
         let after = after.into_iter().map(|(id, item)| (id, item.values));
         Ok(Answer::Saved(after.collect()))
+    }
+
+    fn items_with_ids(&self, records: InventoryRecords, saved: &Saved) -> Vec<InventoryItem> {
+        let mut items = records.items(self.settings());
+        let added = saved.added_cars();
+        let mut used = BTreeSet::new();
+
+        for item in &mut items {
+            let key = item_key(&item.keys);
+            let id = saved.ids.get(&key).copied();
+            // If a car is only in the database, the key of the car is its ID.
+            let id = id.or_else(|| key.1.parse().ok().filter(|id| added.contains(id)));
+            // A repeated roster entry never gets the ID of the original entry.
+            item.id = id.filter(|id| used.insert(*id));
+        }
+
+        items
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -261,8 +287,7 @@ impl Inventory {
             .with(|database| state.update(&records, &settings, database))
     }
 
-    // Replaces the list that the browser gets. Returns a message for each
-    // problem.
+    // Returns a message for each problem.
     fn show(&self, state: &State) -> Vec<String> {
         let saved = &state.saved;
         let settings = self.settings_or_defaults();
@@ -275,9 +300,22 @@ impl Inventory {
         let mut problems: Vec<_> = not_shown.map(|id| {
             format!("a saved change of the car {id} is not shown. The layout's files may no longer have the car.")
         }).collect();
+        let next_code = records
+            .as_ref()
+            .filter(|records| records.dcc.is_some() && self.has_every_change(saved))
+            .and_then(|records| {
+                let mut codes = saved.label_codes();
+                // A saved code can hide a different code in the files.
+                let in_files = state.files.records.clone()?.items(Some(&settings));
+                let in_files = in_files.into_iter().filter_map(|item| item.label_code);
+                codes.earlier.extend(in_files);
+                records.next_label_code(&settings, &codes)
+            });
         let list = ItemList {
-            items: records.map(|records: InventoryRecords| records.items(self.settings())),
+            items: records.map(|records| self.items_with_ids(records, saved)),
             unreadable: state.files.unreadable.clone(),
+            layout: saved.layout,
+            next_code,
         };
 
         if let Err(error) = self.list.replace(&list) {
@@ -288,17 +326,24 @@ impl Inventory {
 
         problems
     }
+
+    // Returns false if a saved change can have a label code that `saved` does
+    // not have. While the database is closed, another install may use the
+    // layout. A layout without a database has no saved changes.
+    fn has_every_change(&self, saved: &Saved) -> bool {
+        let is_open = self.database.with(|_| ()).is_some();
+        (is_open && saved.layout.is_some()) || !self.folders.may_have_database()
+    }
 }
 
 impl State {
-    // Reads the database, and gives an ID to each new item.
     fn update(
         &mut self,
         records: &InventoryRecords,
         settings: &LayoutSettings,
         database: &OpenDatabase,
     ) -> Result<(), Problem> {
-        self.saved = database.read(Saved::read)?;
+        self.saved = Saved::of(database)?;
 
         // A locomotive or a car can have a DCC record that could not be read.
         // Its ID is not gone, and the locomotive or the car is not new.
@@ -326,9 +371,8 @@ impl State {
         Ok(())
     }
 
-    // No two items may have the same label code. The check for this rule finds
-    // each item by its ID. An item without a saved ID gets a temporary ID here.
-    // The check then finds the item too.
+    // To check that no two items have the same label code, every item needs an
+    // ID. An item without a saved ID gets a temporary one here.
     fn ids_for_every_item(
         &mut self,
         records: &InventoryRecords,
@@ -351,6 +395,44 @@ impl State {
 }
 
 impl Saved {
+    fn added_cars(&self) -> BTreeSet<PermanentId> {
+        let added = self.changes.iter();
+        added
+            .filter(|change| matches!(change, CarChange::Add { .. }))
+            .map(CarChange::record)
+            .collect()
+    }
+
+    fn label_codes(&self) -> SavedCodes {
+        let mut newest = BTreeMap::new();
+        let mut earlier = BTreeSet::new();
+
+        for change in &self.changes {
+            let (was, now) = match change {
+                CarChange::Add { now, .. } => (None, Some(now.label_code.clone())),
+                CarChange::Change { was, now, .. } => (code_in(was), code_in(now)),
+            };
+
+            earlier.extend(was);
+
+            if let Some(now) = now {
+                earlier.extend(newest.insert(change.record(), now));
+            }
+        }
+
+        SavedCodes {
+            in_use: newest.into_values().collect(),
+            earlier,
+        }
+    }
+
+    fn of(database: &OpenDatabase) -> Result<Self, Problem> {
+        Ok(Self {
+            layout: Some(database.layout_id()),
+            ..database.read(Self::read)?
+        })
+    }
+
     fn compare(&self, records: &InventoryRecords, settings: &LayoutSettings) -> ItemDifferences {
         let items = records.clone().items(Some(settings));
         // The roster can have two entries with the same name. The server cannot
@@ -368,7 +450,7 @@ impl Saved {
         for (record_type, name) in KEY_NAMES {
             for (id, key) in database.facts_named(name)? {
                 let key = serde_json::from_value(key)?;
-                // TODO: Each install can give the same item another ID. Keep
+                // TODO: Another install can give the same item another ID. Keep
                 // the ID that reached the layout's folder first. See section 5
                 // of record 0001. The database does not save which ID was
                 // first. For now, the older ID stays.
@@ -382,11 +464,16 @@ impl Saved {
             .into_iter()
             .filter(|waiting| waiting.change.type_name.starts_with("equipment/"));
         Ok(Self {
+            layout: None,
             ids,
             gone,
             changes: changes.map(car_change).collect::<Result<_, _>>()?,
         })
     }
+}
+
+fn code_in(fields: &Map<String, Value>) -> Option<String> {
+    fields.get("label_code")?.as_str().map(str::to_owned)
 }
 
 fn car_change(waiting: WaitingChange) -> serde_json::Result<CarChange> {

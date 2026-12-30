@@ -27,7 +27,9 @@ use dispatchrr_jmri_storage::JmriStorage;
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SavedChange};
 use dispatchrr_server::car_requests::{Answer, Refusal};
 use dispatchrr_server::inventory::Inventory;
+use dispatchrr_server_shell::layout_access::LayoutAccess;
 use dispatchrr_server_shell::layout_saver::{RunningSaver, new_id_maker};
+use dispatchrr_server_shell::open_layout::DatabaseFolders;
 use dispatchrr_server_shell::prepared_answer::prepared_answer;
 use dispatchrr_server_shell::shared_database::SharedDatabase;
 use http::Request;
@@ -87,17 +89,8 @@ impl Server {
 
     fn with_settings(data_folder: &Path, settings: Option<LayoutSettings>) -> TestResult<Self> {
         let (saver, database) = open_database(data_folder)?;
-        let (list, pages) = prepared_answer("/items");
-        let ask_for_list = Box::new(move || -> ListJson {
-            let pages = pages.clone();
-            Box::pin(async move {
-                let request = Request::get("/items").body(String::new())?;
-                let answer = pages.oneshot(request).await?;
-                Ok(answer.into_body().collect().await?.to_bytes().to_vec())
-            })
-        });
-        let limits = Box::new(JmriStorage::default());
-        let inventory = Inventory::new(settings, limits, database.clone(), list, new_id_maker()?);
+        let (inventory, ask_for_list) =
+            inventory_and_list(data_folder, settings, database.clone())?;
         Ok(Self {
             saver,
             inventory,
@@ -130,11 +123,38 @@ impl Server {
     }
 }
 
+fn inventory_and_list(
+    data_folder: &Path,
+    settings: Option<LayoutSettings>,
+    database: SharedDatabase,
+) -> TestResult<(Inventory, AskForList)> {
+    let (list, pages) = prepared_answer("/items");
+    let ask_for_list = Box::new(move || -> ListJson {
+        let pages = pages.clone();
+        Box::pin(async move {
+            let request = Request::get("/items").body(String::new())?;
+            let answer = pages.oneshot(request).await?;
+            Ok(answer.into_body().collect().await?.to_bytes().to_vec())
+        })
+    });
+    let limits = Box::new(JmriStorage::default());
+    let folders = DatabaseFolders {
+        data_folder: data_folder.to_owned(),
+        access: LayoutAccess::new(data_folder.join("layout"), vec![]),
+    };
+    let ids = new_id_maker()?;
+    let inventory = Inventory::new(settings, limits, folders, database, list, ids);
+    Ok((inventory, ask_for_list))
+}
+
+async fn list(ask_for_list: &AskForList) -> TestResult<ItemList> {
+    Ok(serde_json::from_slice(&ask_for_list().await?)?)
+}
+
 // Returns the key and the road number of each car in the list.
 async fn listed(ask_for_list: &AskForList) -> TestResult<Vec<(String, String)>> {
-    let json = ask_for_list().await?;
-    let list: ItemList = serde_json::from_slice(&json)?;
-    let items = list.items.ok_or("the server has no list")?;
+    let items = list(ask_for_list).await?.items;
+    let items = items.ok_or("the server has no list")?;
     let cars = items.iter().map(|item| {
         let (_, key) = item_key(&item.keys);
         (key, item.details.common.full_road_number.clone())
@@ -216,6 +236,111 @@ async fn a_saved_car_is_in_the_list_after_every_start() -> TestResult {
     Ok(())
 }
 
+#[tokio::test]
+async fn the_list_has_the_ids_that_a_request_needs() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let mut added = new_car()?;
+    added.record = OTHER_CAR.parse()?;
+    layout(folder.path(), vec![added])?;
+    let server = Server::start(folder.path())?;
+    let problems = server.inventory.replace(Some(cars(&["100"])), vec![]);
+    assert_eq!(problems, Vec::<String>::new());
+
+    let list = list(&server.ask_for_list).await?;
+    assert_eq!(list.layout, Some(LAYOUT_ID.parse()?));
+    let saved = server.car_ids()?;
+    let items = list.items.ok_or("the server has no list")?;
+    let ids: Vec<_> = items.iter().map(|item| item.id).collect();
+    let expected = [saved.keys().next().copied(), Some(OTHER_CAR.parse()?)];
+    assert_eq!(ids, expected);
+    server.saver.finish()?;
+    Ok(())
+}
+
+fn new_code(record: &str, was: &str, now: &str) -> TestResult<SavedChange> {
+    Ok(SavedChange {
+        type_name: "equipment/change_item".to_owned(),
+        record: record.parse()?,
+        was: Some(json!({ "label_code": was })),
+        now: Some(json!({ "label_code": now })),
+        is_waiting: true,
+    })
+}
+
+// Car 200 has the code 0051 in its comment. The files no longer have the car
+// with the saved code 0052. That car had the codes 0053, 0054, and 0090 before.
+// One of them may still be on a printed label. While one computer replaced 0053
+// with 0054, another computer replaced 0053 with 0090.
+#[tokio::test]
+async fn the_next_code_is_on_no_other_car() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let changes = vec![
+        new_code(NEW_CAR, "0053", "0054")?,
+        new_code(NEW_CAR, "0053", "0090")?,
+        new_code(NEW_CAR, "0090", "0052")?,
+    ];
+    layout(folder.path(), changes)?;
+    let server = Server::start(folder.path())?;
+    let mut records = cars(&["100-0050", "200"]);
+    "0051".clone_into(&mut records.cars[1].details.common.comment);
+    server.inventory.replace(Some(records.clone()), vec![]);
+    let next = list(&server.ask_for_list).await?.next_code;
+    assert_eq!(next.as_deref(), Some("0055"));
+
+    // A DCC record that nobody can read may have the code 0055.
+    records.dcc = None;
+    let problems = server.inventory.replace(Some(records), vec![]);
+    assert_eq!(problems.len(), 1);
+    assert_eq!(list(&server.ask_for_list).await?.next_code, None);
+    server.saver.finish()?;
+    Ok(())
+}
+
+// Dispatch-R gave the car a code, and the change waits. Then somebody wrote
+// another code on the car in the other program.
+#[tokio::test]
+async fn a_code_in_the_files_is_not_offered_if_a_saved_code_hides_it() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &["200-0042"])?;
+    let id = *server.car_ids()?.keys().next().ok_or("no car")?;
+    let change = json!({
+        "type": "equipment/change_item",
+        "record": id,
+        "was": { "label_code": "0042" },
+        "now": { "label_code": "0043" },
+    });
+    let answer = server.send(&request(FIRST, &json!([change])))?;
+    assert!(matches!(answer, Answer::Saved(_)), "{answer:?}");
+
+    let mut records = cars(&["200-0044"]);
+    "PHW200-0042".clone_into(&mut records.cars[0].key);
+    server.inventory.replace(Some(records), vec![]);
+    let list = list(&server.ask_for_list).await?;
+    let items = list.items.ok_or("the server has no list")?;
+    assert_eq!(items[0].label_code.as_deref(), Some("0043"));
+    assert_eq!(list.next_code.as_deref(), Some("0045"));
+    server.saver.finish()?;
+    Ok(())
+}
+
+// A saved change may have a code that is not in the layout's files.
+#[tokio::test]
+async fn no_code_is_offered_if_a_database_exists_and_is_closed() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    fs::create_dir(folder.path().join("layout"))?;
+    fs::write(folder.path().join("layout/cars.xml"), "")?;
+    let closed = SharedDatabase::default();
+    let (inventory, ask_for_list) = inventory_and_list(folder.path(), Some(settings()), closed)?;
+    inventory.replace(Some(cars(&["100-0050"])), vec![]);
+    let next = list(&ask_for_list).await?.next_code;
+    assert_eq!(next.as_deref(), Some("0051"));
+
+    set_up_layout(folder.path(), vec![]).map_err(|error| error.to_string())?;
+    inventory.replace(Some(cars(&["100-0050"])), vec![]);
+    assert_eq!(list(&ask_for_list).await?.next_code, None);
+    Ok(())
+}
+
 // A person changes the number of a car from 200 to 201 in the other program and
 // adds PHW 202. The server cannot tell if PHW 201 is the old car. The test
 // checks that both cars get an ID and that the old car is gone.
@@ -281,8 +406,8 @@ fn a_locomotive_keeps_its_id_when_a_record_goes_away() -> TestResult {
 
 // A copied locomotive file can put a second entry with the same name in the
 // roster. Another locomotive can also use the entry.
-#[test]
-fn a_repeated_roster_entry_keeps_its_id() -> TestResult {
+#[tokio::test]
+async fn a_repeated_roster_entry_keeps_its_id() -> TestResult {
     let entry = DccRecord {
         key: "Old 10".to_owned(),
         common: CommonDetails::default(),
@@ -293,7 +418,9 @@ fn a_repeated_roster_entry_keeps_its_id() -> TestResult {
     linked.locomotives = cars(&["10"]).cars;
     linked.locomotives[0].dcc_key = Some("Old 10".to_owned());
 
-    for records in [only_entries, linked] {
+    let cases = [(only_entries, [true, false]), (linked, [true, true])];
+
+    for (records, expected) in cases {
         let folder = tempfile::tempdir()?;
         layout(folder.path(), vec![])?;
         let server = Server::start(folder.path())?;
@@ -309,6 +436,11 @@ fn a_repeated_roster_entry_keeps_its_id() -> TestResult {
         assert_eq!(saved[0].0.len(), 1);
         assert_eq!(saved[0], saved[1]);
         assert_eq!(saved[1], saved[2]);
+        let items = list(&server.ask_for_list).await?.items;
+        let items = items.ok_or("the server has no list")?;
+        let has_id: Vec<_> = items.iter().map(|item| item.id.is_some()).collect();
+        assert_eq!(has_id, expected);
+        assert_ne!(items[0].id, items[1].id);
         server.saver.finish()?;
     }
 
@@ -411,16 +543,12 @@ fn a_locomotive_with_another_dcc_record_keeps_its_id() -> TestResult {
 // Nobody has set the layout up. The browser still gets the cars.
 #[tokio::test]
 async fn a_layout_without_a_database_has_a_list() -> TestResult {
-    let (list, pages) = prepared_answer("/items");
-    let limits = Box::new(JmriStorage::default());
-    let database = SharedDatabase::default();
-    let inventory = Inventory::new(None, limits, database, list, new_id_maker()?);
+    let folder = tempfile::tempdir()?;
+    let (inventory, ask_for_list) =
+        inventory_and_list(folder.path(), None, SharedDatabase::default())?;
     let problems = inventory.replace(Some(cars(&["100"])), vec![]);
     assert_eq!(problems, Vec::<String>::new());
-    let request = Request::get("/items").body(String::new())?;
-    let answer = pages.oneshot(request).await?;
-    let json = answer.into_body().collect().await?.to_bytes();
-    let list: ItemList = serde_json::from_slice(&json)?;
+    let list = list(&ask_for_list).await?;
     assert_eq!(list.items.map(|items| items.len()), Some(1));
     Ok(())
 }
@@ -431,13 +559,18 @@ async fn the_list_keeps_a_saved_car_while_the_database_is_closed() -> TestResult
     let folder = tempfile::tempdir()?;
     layout(folder.path(), vec![new_car()?])?;
     let server = Server::start(folder.path())?;
-    server.inventory.replace(Some(cars(&["100"])), vec![]);
+    let records = cars(&["100-0050"]);
+    server.inventory.replace(Some(records.clone()), vec![]);
+    let next = list(&server.ask_for_list).await?.next_code;
+    assert_eq!(next.as_deref(), Some("0051"));
     server.saver.finish()?;
     assert!(server.database.with(|_| ()).is_none());
 
-    server.inventory.replace(Some(cars(&["100"])), vec![]);
-    let expected = [pair("PHW100", "100"), pair(NEW_CAR, "300")];
+    server.inventory.replace(Some(records), vec![]);
+    let expected = [pair("PHW100-0050", "100-0050"), pair(NEW_CAR, "300")];
     assert_eq!(listed(&server.ask_for_list).await?, expected);
+    // Another install may use the layout now and give a car the code 0051.
+    assert_eq!(list(&server.ask_for_list).await?.next_code, None);
     Ok(())
 }
 
