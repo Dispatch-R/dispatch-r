@@ -17,7 +17,9 @@ use crate::database_restore::{
     request_after_join, restore_database,
 };
 use crate::known_layouts::KnownLayout;
-use crate::layout_access::{AccessError, LayoutAccess, make_folders, write_new_file};
+use crate::layout_access::{
+    AccessError, LayoutAccess, make_folders, move_and_flush, write_new_file,
+};
 
 /// The result of opening a layout.
 #[derive(Debug)]
@@ -99,6 +101,42 @@ pub fn open_layout(
         Err(OpenError::NewerProgram) => Ok(LayoutState::NewerProgram),
         Err(error) => Err(error.into()),
     }
+}
+
+/// Makes an empty database for the layout in `access`. Call this function only
+/// if [`open_layout`] returned [`LayoutState::NotSetUp`]. This function also
+/// makes the folder `dispatch-r` in the layout's folder.
+///
+/// # Errors
+///
+/// Returns an error if the layout's folder is empty or cannot be read. A drive
+/// that is not connected can look like an empty folder. Also returns an error
+/// if the folder `dispatch-r` or the database cannot be made.
+pub fn set_up_layout(
+    data_folder: &Path,
+    access: &LayoutAccess,
+    new_id: PermanentId,
+) -> Result<(), Problem> {
+    let location = access.layout_folder();
+    let contents = access.list(location)?.unwrap_or_default();
+
+    if contents.is_empty() {
+        return Err("its folder is empty. Its drive may not be connected".into());
+    }
+
+    // A layout that cannot be changed needs no database and no backup.
+    access.make_extras_folder()?;
+    // If an earlier call stopped partway, the layout keeps the ID of that call.
+    let earlier = KnownLayout::all(data_folder)?
+        .into_iter()
+        .find(|layout| layout.was_at(location));
+    let layout_id = earlier.map_or(new_id, |layout| layout.id());
+    let known = KnownLayout::open_at(data_folder, layout_id, location)?;
+    // If Dispatch-R stops partway, `find_known` must not find half a database.
+    let new_file = beside(&known.database_file(), ".new");
+    LayoutDatabase::create(&new_file, layout_id)?.close()?;
+    move_and_flush(&new_file, &known.database_file())?;
+    Ok(())
 }
 
 // Dispatch-R writes the note before it makes the database. If Dispatch-R stops
