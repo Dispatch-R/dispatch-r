@@ -764,9 +764,9 @@ jobs:
         with:
           valgrind-strategy: system
       # If the owner of the repository thinks a change is worth the extra
-      # instructions, the owner adds the label "slower is fine" to the pull
-      # request. To run this job again after that, choose "Re-run jobs" on
-      # GitHub (https://github.com/).
+      # instructions, the owner allows the label "slower is fine" for that pull
+      # request. The owner or an LLM agent then adds the label. To run this job
+      # again after that, choose "Re-run jobs" on GitHub (https://github.com/).
       - name: Find the commit to compare with
         id: main
         if: github.event_name == 'pull_request'
