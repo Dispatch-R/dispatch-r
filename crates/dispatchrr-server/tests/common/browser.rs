@@ -21,13 +21,18 @@ pub async fn port(server: &mut Server) -> TestResult<u16> {
 /// Sends a request, and returns the whole answer. `line` has the method and the
 /// path, such as `GET /`.
 pub async fn send(port: u16, line: &str, host: &str, body: &str) -> TestResult<String> {
-    let mut browser = TcpStream::connect(("127.0.0.1", port)).await?;
     let length = body.len();
     let request = format!(
         "{line} HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\n\
          Content-Type: application/json\r\nContent-Length: {length}\r\n\
          Connection: close\r\n\r\n{body}"
     );
+    send_lines(port, &request).await
+}
+
+/// Sends the exact text of a request, and returns the whole answer.
+pub async fn send_lines(port: u16, request: &str) -> TestResult<String> {
+    let mut browser = TcpStream::connect(("127.0.0.1", port)).await?;
     browser.write_all(request.as_bytes()).await?;
     let mut answer = String::new();
     timeout(LONGEST_WAIT, browser.read_to_string(&mut answer)).await??;

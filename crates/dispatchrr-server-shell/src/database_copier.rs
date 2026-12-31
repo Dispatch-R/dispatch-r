@@ -59,7 +59,7 @@ pub struct Pauses {
     /// The time after a change. Changes that follow in this time go into the
     /// same copy.
     pub after_change: Duration,
-    /// The time after a copy failed.
+    /// The time after a failed copy, or after the folder could not be reached.
     pub after_failure: Duration,
     /// If nobody changes the layout, the copier waits this long before it
     /// updates the time of the last contact.
@@ -100,18 +100,35 @@ pub struct DatabaseCopier {
     pub report: BackupReport,
 }
 
+// What the server asks of a running copier.
+#[derive(Debug, Clone, Copy)]
+enum Request {
+    CopyChange,
+    TryAgainNow,
+}
+
 /// A copier that is at work. Before Dispatch-R quits, call
 /// [`finish`](Self::finish).
 #[derive(Debug)]
 pub struct RunningCopier {
-    changes: Sender<()>,
+    requests: Sender<Request>,
     thread: JoinHandle<Result<(), Problem>>,
 }
 
 impl RunningCopier {
     /// Asks for a copy. Call this function after each save. It returns at once.
     pub fn database_changed(&self) {
-        if self.changes.send(()).is_err() {
+        self.send(Request::CopyChange);
+    }
+
+    /// Asks for a new try at once if the last copy failed. If every change has
+    /// a copy, the copier makes no new copy. This function returns at once.
+    pub fn try_again_now(&self) {
+        self.send(Request::TryAgainNow);
+    }
+
+    fn send(&self, request: Request) {
+        if self.requests.send(request).is_err() {
             tracing::error!("{THREAD_STOPPED}");
         }
     }
@@ -124,7 +141,7 @@ impl RunningCopier {
     /// Returns an error if the last copy failed. The changes are still in the
     /// database on this computer.
     pub fn finish(self) -> Result<(), Problem> {
-        drop(self.changes);
+        drop(self.requests);
         let answer = self.thread.join();
         answer.unwrap_or_else(|_| Err(THREAD_STOPPED.into()))
     }
@@ -142,22 +159,24 @@ impl DatabaseCopier {
         self,
         check: impl Fn() -> Result<(), Problem> + Send + 'static,
     ) -> io::Result<RunningCopier> {
-        let (changes, new_changes) = channel();
+        let (requests, new_requests) = channel();
         let thread = thread::Builder::new().name("database copy".to_owned());
-        let thread = thread.spawn(move || self.copy_until_finished(&new_changes, check))?;
-        Ok(RunningCopier { changes, thread })
+        let thread = thread.spawn(move || self.copy_until_finished(&new_requests, check))?;
+        Ok(RunningCopier { requests, thread })
     }
 
     fn copy_until_finished(
         mut self,
-        changes: &Receiver<()>,
+        requests: &Receiver<Request>,
         check: impl Fn() -> Result<(), Problem>,
     ) -> Result<(), Problem> {
         let mut pause = self.pauses.after_change;
         let mut logged = Logged::Nothing;
 
         loop {
-            let is_last = finishes_within(changes, pause);
+            let is_last = finishes_within(requests, pause);
+            // This try answers every request that has already arrived.
+            requests.try_iter().for_each(drop);
             let answer = check().and_then(|()| self.make_copy());
 
             log_answer(&answer, &mut logged);
@@ -178,28 +197,40 @@ impl DatabaseCopier {
                 continue;
             }
 
-            if !self.wait_for_change(changes, &check, &mut logged) {
-                return Ok(());
-            }
-
-            pause = self.pauses.after_change;
+            pause = match self.wait_for_change(requests, &check, &mut logged) {
+                Some(Request::CopyChange) => self.pauses.after_change,
+                Some(Request::TryAgainNow) => Duration::ZERO,
+                None => return Ok(()),
+            };
         }
     }
 
-    // Returns false if someone calls `finish`.
+    // Returns the request that needs a new copy. Returns `None` if someone
+    // calls `finish`.
     fn wait_for_change(
         &mut self,
-        changes: &Receiver<()>,
+        requests: &Receiver<Request>,
         check: impl Fn() -> Result<(), Problem>,
         logged: &mut Logged,
-    ) -> bool {
+    ) -> Option<Request> {
         let last_copy = newest_copy_number(&self.access).ok();
 
         loop {
-            match changes.recv_timeout(self.pauses.between_contacts) {
-                Ok(()) => return true,
-                Err(RecvTimeoutError::Disconnected) => return false,
-                Err(RecvTimeoutError::Timeout) => {}
+            // After a failure, the next check is also the next try.
+            let pause = if self.report.has_failure() {
+                self.pauses.between_contacts.min(self.pauses.after_failure)
+            } else {
+                self.pauses.between_contacts
+            };
+
+            match requests.recv_timeout(pause) {
+                Ok(Request::CopyChange) => return Some(Request::CopyChange),
+                // The last copy may be lost. A new copy replaces it.
+                Ok(Request::TryAgainNow) if self.report.has_failure() => {
+                    return Some(Request::TryAgainNow);
+                }
+                Err(RecvTimeoutError::Disconnected) => return None,
+                Ok(Request::TryAgainNow) | Err(RecvTimeoutError::Timeout) => {}
             }
 
             let answer = check().and_then(|()| self.update_last_contact(last_copy));
@@ -208,7 +239,8 @@ impl DatabaseCopier {
                 Ok(_) => self.report.worked(),
                 Err(problem) => {
                     let last_contact = self.known.last_contact();
-                    self.report.has_problem(problem, &self.access, last_contact);
+                    self.report
+                        .report_problem(problem, &self.access, last_contact);
                 }
             }
 
@@ -282,14 +314,15 @@ pub fn new_id(ids: &mut PermanentIdMaker, now: UtcDateTime) -> Result<PermanentI
     Ok(ids.make(micros.try_into()?)?)
 }
 
-// Returns true if someone calls `finish` before the pause ends.
-fn finishes_within(changes: &Receiver<()>, pause: Duration) -> bool {
+// Returns true if someone calls `finish` before the pause ends. A request for a
+// new try ends the pause early.
+fn finishes_within(requests: &Receiver<Request>, pause: Duration) -> bool {
     let start = Instant::now();
 
     loop {
-        match changes.recv_timeout(pause.saturating_sub(start.elapsed())) {
-            Ok(()) => {}
-            Err(RecvTimeoutError::Timeout) => return false,
+        match requests.recv_timeout(pause.saturating_sub(start.elapsed())) {
+            Ok(Request::CopyChange) => {}
+            Ok(Request::TryAgainNow) | Err(RecvTimeoutError::Timeout) => return false,
             Err(RecvTimeoutError::Disconnected) => return true,
         }
     }

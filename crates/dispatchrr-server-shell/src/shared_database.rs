@@ -87,6 +87,11 @@ impl OpenDatabase {
         })
     }
 
+    // Asks for a new copy at once if the last copy failed.
+    pub(crate) fn try_again_now(&self) {
+        self.copier.try_again_now();
+    }
+
     fn save(&self, request: &SavedRequest) -> Result<(), Problem> {
         self.running_mark.check()?;
         self.lock().save(request)?;

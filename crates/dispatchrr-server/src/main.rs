@@ -24,7 +24,7 @@ use dispatchrr_server::inventory::Inventory;
 use dispatchrr_server::layout_refresh::start_refreshing;
 use dispatchrr_server::open_layout::OpenLayout;
 use dispatchrr_server::quit::{asked_to_quit, finish_saving};
-use dispatchrr_server_shell::backup_report::BackupReport;
+use dispatchrr_server_shell::backup_report::{BackupReport, back_up_now};
 use dispatchrr_server_shell::data_folder::{DataFolderPlace, data_folder_warning};
 use dispatchrr_server_shell::install_settings::read_install_settings;
 use dispatchrr_server_shell::layout_access::LayoutAccess;
@@ -110,7 +110,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let requests = request_address("/api/v0/requests", move |request| {
         answer_to(&inventory, request)
     });
-    let pages = web_page::<Page>()
+    let mut pages = web_page::<Page>()
         .merge(items_router)
         .merge(backups_router)
         .merge(requests);
@@ -118,6 +118,11 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let saver = running_mark
         .map(|mark| LayoutSaver::new(data_folder, access, mark, database, report)?.start())
         .transpose()?;
+
+    if let Some(saver) = &saver {
+        let button = back_up_now("/api/v0/layout/back_up_now", saver.back_up_now());
+        pages = pages.merge(button);
+    }
 
     let served = tokio::select! {
         served = serve(listener, settings.plain_http, pages) => served,

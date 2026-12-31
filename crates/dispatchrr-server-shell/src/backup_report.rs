@@ -1,6 +1,7 @@
 //! Reports to the web page whether Dispatch-R can copy the layout's database
 //! into the layout's folder. If a copy fails, the page can show the reason and
-//! the last time when the folder had a copy of every change.
+//! the last time when the folder had a copy of every change. A person can then
+//! ask for a new try at once.
 //!
 //! The log has the full text of each problem. The page gets only a
 //! [`BackupProblem`]. It then shows a message for that problem in the reader's
@@ -8,10 +9,17 @@
 
 use std::error::Error;
 use std::io::{self, ErrorKind};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::mpsc::{SyncSender, TrySendError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
+use axum::Router;
+use axum::extract::State;
+use axum::response::{IntoResponse, Response};
+use axum::routing::post;
 use dispatchrr_core::backup::{BackupFailure, BackupProblem, BackupState};
 use dispatchrr_layout_data::CopyError;
+use headers::{ContentType, HeaderMapExt};
+use http::StatusCode;
 use time::UtcDateTime;
 
 use crate::database_copier::Problem;
@@ -37,7 +45,7 @@ struct Shared {
 }
 
 impl BackupReport {
-    /// Starts with the answer that no backup has failed.
+    /// Starts with the answer that Dispatch-R has not tried a backup yet.
     pub fn new(answer: AnswerSource) -> Self {
         let state = Mutex::default();
         let report = Self(Arc::new(Shared { state, answer }));
@@ -46,12 +54,18 @@ impl BackupReport {
     }
 
     pub(crate) fn worked(&self) {
-        self.change(|state| state.failure = None);
+        self.change(|state| {
+            *state = BackupState {
+                was_tried: true,
+                failure: None,
+            };
+        });
     }
 
     pub(crate) fn failed(&self, reason: BackupProblem, last_backup: Option<UtcDateTime>) {
         self.change(|state| {
             let earlier_tries = state.failure.as_ref().map_or(0, |last| last.failed_tries);
+            state.was_tried = true;
             state.failure = Some(BackupFailure {
                 reason,
                 failed_tries: earlier_tries.saturating_add(1),
@@ -61,7 +75,7 @@ impl BackupReport {
     }
 
     /// Reports a problem that Dispatch-R found when it was not making a copy.
-    pub(crate) fn has_problem(
+    pub(crate) fn report_problem(
         &self,
         problem: &Problem,
         access: &LayoutAccess,
@@ -78,7 +92,7 @@ impl BackupReport {
         }
     }
 
-    fn has_failure(&self) -> bool {
+    pub(crate) fn has_failure(&self) -> bool {
         let state = self.0.state.lock();
         state
             .unwrap_or_else(PoisonError::into_inner)
@@ -171,15 +185,67 @@ fn folder_reason(error: &AccessError) -> BackupProblem {
     }
 }
 
+/// Asks the layout's saver for a new try when a person presses "Back up now".
+/// If the saver has stopped, a press does nothing.
+#[derive(Debug, Clone)]
+pub struct BackUpNow(pub(crate) Weak<SyncSender<()>>);
+
+impl BackUpNow {
+    // Returns false if the saver has stopped.
+    pub(crate) fn press(&self) -> bool {
+        let Some(saver) = self.0.upgrade() else {
+            return false;
+        };
+
+        // If the channel is full, the saver has not read the last press yet. A
+        // second press then changes nothing.
+        !matches!(saver.try_send(()), Err(TrySendError::Disconnected(())))
+    }
+}
+
+/// Sets up the address that the page uses when a person presses "Back up now".
+/// The server answers the press at once, before the try ends. The page finds
+/// the result in the next [`BackupState`] that it asks for.
+///
+/// # Panics
+///
+/// Panics if `address` does not start with `/`.
+// TODO: Refuse a press from anyone who may not change the layout. Dispatch-R
+// first needs a sign-in.
+pub fn back_up_now(address: &str, button: BackUpNow) -> Router {
+    Router::new()
+        .route(address, post(answer_press))
+        .with_state(button)
+}
+
+// Section 3 of `docs/architecture/0012-the-public-interface.md` lists these
+// names.
+async fn answer_press(State(button): State<BackUpNow>) -> Response {
+    let (status, answer) = if button.press() {
+        (StatusCode::ACCEPTED, r#"{"answer":"trying"}"#)
+    } else {
+        (StatusCode::SERVICE_UNAVAILABLE, r#"{"answer":"stopped"}"#)
+    };
+
+    let mut response = (status, answer).into_response();
+    response.headers_mut().typed_insert(ContentType::json());
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use std::io;
     use std::path::PathBuf;
+    use std::sync::Arc;
+    use std::sync::mpsc::sync_channel;
 
+    use axum::body::{Body, to_bytes};
     use dispatchrr_core::backup::BackupProblem;
     use dispatchrr_layout_data::CopyError;
+    use http::{Request, StatusCode};
+    use tower::ServiceExt;
 
-    use super::reason_for;
+    use super::{BackUpNow, back_up_now, reason_for};
     use crate::database_copier::Problem;
     use crate::database_copy::DatabaseCopyError;
     use crate::in_use_mark::{InUseMarkError, Install};
@@ -304,5 +370,44 @@ mod tests {
             let reason = reason_for(&problem, &access);
             assert_eq!(reason, BackupProblem::FolderNotFound);
         }
+    }
+
+    // A program can only ask for a try with POST, because a GET never changes
+    // anything.
+    #[tokio::test]
+    async fn a_get_starts_no_try() {
+        let (sender, presses) = sync_channel(1);
+        let sender = Arc::new(sender);
+        let pages = back_up_now("/now", BackUpNow(Arc::downgrade(&sender)));
+        let request = Request::get("/now").body(Body::empty()).unwrap();
+        let status = pages.oneshot(request).await.unwrap().status();
+        assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(presses.try_iter().count(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_press_reaches_the_saver_until_the_saver_stops() {
+        let (sender, presses) = sync_channel(1);
+        let sender = Arc::new(sender);
+        let pages = back_up_now("/now", BackUpNow(Arc::downgrade(&sender)));
+        let press = async || {
+            let request = Request::post("/now").body(Body::empty()).unwrap();
+            let answer = pages.clone().oneshot(request).await.unwrap();
+            let status = answer.status();
+            let text = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+            (status, String::from_utf8(text.to_vec()).unwrap())
+        };
+        let trying = (StatusCode::ACCEPTED, r#"{"answer":"trying"}"#.to_owned());
+        let stopped = (
+            StatusCode::SERVICE_UNAVAILABLE,
+            r#"{"answer":"stopped"}"#.to_owned(),
+        );
+
+        assert_eq!(press().await, trying);
+        assert_eq!(press().await, trying);
+        assert_eq!(presses.try_iter().count(), 1);
+
+        drop(sender);
+        assert_eq!(press().await, stopped);
     }
 }

@@ -14,7 +14,7 @@ use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
 use std::time::Duration;
 
-use browser::{item_list, list_with_ids, port, send};
+use browser::{item_list, list_with_ids, port, send, send_lines};
 use common::copy_layout;
 use dispatchrr_equipment::ItemKeys;
 use dispatchrr_inventory::{LayoutPart, UnreadablePart};
@@ -68,6 +68,27 @@ async fn the_server_answers_at_its_own_address_only() -> TestResult {
         let refusal = answer_to(port, path, "attacker.example").await?;
         assert!(refusal.starts_with("HTTP/1.1 403"), "{refusal}");
     }
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_page_of_another_website_cannot_ask_for_a_backup() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    write_install_settings(folder.path())?;
+    let mut server = start(folder.path())?;
+    let port = port(&mut server).await?;
+    let request =
+        "POST /api/v0/layout/back_up_now HTTP/1.1\r\nConnection: close\r\nHost: trains.example";
+
+    for sender in ["", "\r\nOrigin: http://attacker.example"] {
+        let refusal = send_lines(port, &format!("{request}{sender}\r\n\r\n")).await?;
+        assert!(refusal.starts_with("HTTP/1.1 403"), "{refusal}");
+    }
+
+    let own_page = format!("{request}\r\nOrigin: http://trains.example\r\n\r\n");
+    let answer = send_lines(port, &own_page).await?;
+    assert!(answer.starts_with("HTTP/1.1 202"), "{answer}");
 
     Ok(())
 }

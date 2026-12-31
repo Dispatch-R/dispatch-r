@@ -648,7 +648,9 @@ detail:
   Which names and addresses belong to this server is a setting that the person
   installing it fills in. Nothing is taken from the request. It ships with an
   install guide, which warns whoever runs it not to forward that port, and not
-  to put a proxy or a tunnel in front of it on that computer or any other. The
+  to put a proxy or a tunnel in front of it on that computer or any other. Until
+  sign-in is built, the same entry point also shows without sign-in whether the
+  last backup worked, and it lets a person ask for a backup at once. The
   exception ends when sign-in is built. Until then, anyone on that network,
   guests included, can see where every item is kept. Nothing outside Dispatch-R
   may rely on what the screen serves. Until things have permanent IDs, the
