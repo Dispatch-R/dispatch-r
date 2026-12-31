@@ -113,6 +113,20 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r tools/requirements-dev.txt
+      # The hooks below use wording rules from other projects. GitHub's cache keeps
+      # the downloaded rules for later runs. The cached folder also has our own
+      # rules in it. If someone changes one of our rules or the script that
+      # downloads the others, the `key` below changes too. GitHub then does not use
+      # the old copy of the folder.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vale
+          key: wording-rules-${{ hashFiles('.vale.ini', '.pre-commit-config.yaml', 'scripts/vale-sync.sh', '.vale/**') }}
+      # If someone only renames one of our rules, the key can stay the same. The
+      # cache then brings back the file with the old name, and this step deletes
+      # that file. The step keeps the downloaded rules, because .gitignore lists
+      # them.
+      - run: git clean --force -d .vale
       # The hooks in .pre-commit-config.yaml run here as they do before a
       # commit. They check formatting and spelling, lint the scripts, and refuse
       # large files. The checks written for this project run too, with their

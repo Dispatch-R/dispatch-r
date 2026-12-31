@@ -4,7 +4,8 @@
 # itself "master" and cannot pick the release on its own. The script reads the
 # release from the "# frozen:" comment beside the pinned commit. Dependabot
 # updates the two together. The commit hooks run it from the repository root,
-# with Vale on the path.
+# with Vale on the path. If `vale sync` fails, the script tries again. If the
+# third try fails, the script fails.
 
 set -u
 release=$(grep -A1 'repo: https://github.com/vale-cli/vale$' .pre-commit-config.yaml |
@@ -13,5 +14,12 @@ if [ -z "$release" ]; then
     echo "vale-sync: the Vale hook's rev in .pre-commit-config.yaml has no '# frozen: vX.Y.Z' comment" >&2
     exit 1
 fi
-VALE_GRAMMARS_URL="https://github.com/vale-cli/vale/releases/download/$release" \
-    exec vale sync --if-needed --plain-progress
+export VALE_GRAMMARS_URL="https://github.com/vale-cli/vale/releases/download/$release"
+
+# If a download fails, the same download often works a few seconds later.
+for try in 1 2 3; do
+    vale sync --if-needed --plain-progress && exit 0
+    echo "vale-sync: try $try of 3 failed" >&2
+    [ "$try" -eq 3 ] || sleep 10
+done
+exit 1
