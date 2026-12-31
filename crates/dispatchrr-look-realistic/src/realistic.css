@@ -18,7 +18,10 @@
   --page-shade: light-dark(#cbc2aa, #1b2125);
   --card: light-dark(#f1ecdf, #ecdcb4);
   --card-shade: light-dark(#ddd3bb, #d3bd88);
+  --card-edge: rgb(60 40 10 / 0.35);
   --ink: #2a2214;
+  --faint-ink: #4a4536;
+  --form-ink: light-dark(#2f4f78, #2d4860);
   --wood: light-dark(#94643a, #4d3622);
   --wood-shade: light-dark(#5a3a1c, #26190e);
   --felt: #1a1b1d;
@@ -28,6 +31,7 @@
   --letter: #f4f4ee;
   --brass-letter: #f2d27a;
   --letter-font: "Arial Narrow", "Roboto Condensed", var(--font);
+  --typewriter: "Courier Prime", "Courier New", Courier, "Nimbus Mono PS", "Liberation Mono", monospace;
 }
 
 :root[data-contrast="more"] {
@@ -43,7 +47,10 @@
   --page-shade: var(--page);
   --card: #ffffff;
   --card-shade: #e0e0e0;
+  --card-edge: #000000;
   --ink: #000000;
+  --faint-ink: #000000;
+  --form-ink: #000000;
   --wood: var(--text);
   --wood-shade: var(--text);
   --felt: #000000;
