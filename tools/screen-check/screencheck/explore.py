@@ -5,6 +5,7 @@ import time
 
 from .axe import analyze
 from .pixel import check_pixel_contrast
+from .saves import check_refused_save
 from .session import bool_js, click, js
 
 CLICK_WAIT_MS = 100
@@ -89,6 +90,8 @@ class Explorer:
                 page = self.check_announcement(page, control)
             for control in js(page, "submitters()"):
                 page = self.check_double_tap(page, control)
+                check_refused_save(self.report, self.place, page, control)
+                page = self.fresh(page)
         for control in js(page, "toggleControls()")[:MAX_TOGGLES]:
             page = self.check_toggle(page, control)
         for control in js(page, "textFields()")[:MAX_TYPED_FIELDS]:

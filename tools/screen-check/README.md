@@ -321,6 +321,7 @@ criterion the check covers.
 | `swipe-scroll` | on a phone, a swipe that starts over the content and does not scroll the page, or a sideways swipe near a sideways scroller that does not move it (touch-action none on a panel); areas that are dragged on purpose are marked data-drag | (project rule) |
 | `focus-kept` | a text field that loses the focus or the caret after a typed character | (project rule) |
 | `double-tap` | two quick clicks on a `data-submits` control give a different result than one | 3.3.4 (project rule) |
+| `refused-save` | a page that refuses to save a form and fails to show the person why. The check reports a page that loads again, and a field that is marked as wrong without a list of errors. It also reports a list of errors that does not get the focus, is not in view, is not above the form, has no link to a wrong field, or does not change after a second press. If a page marks no field as wrong and its list has no link to a field, the check can't tell that the page refused to save | 3.3.1, 4.1.3 |
 | `states` | a declared state (empty, error, offline, ...) that renders nothing distinct, or breaks the layout | (project rule) |
 | `own-title` | two views with the same page title, which look alike in browser tabs and sound alike in a screen reader | 2.4.2 |
 | `nav-consistency` | the job list (`data-nav-level="job"`) differs between pages given together: jobs, labels, order, icons, or enabled and disabled state | 3.2.3 (UX foundation) |
@@ -620,6 +621,10 @@ attribute or a storage key, so the real interface can follow them too.
   `data-opens="<id or css selector of what it opens>"`.
 - **Icons.** A control with only an icon has `data-icon-ok` and an `aria-label`.
 - **Submits.** `data-submits` on a control that records something (a move, an arrival, a save, a radio call, a route, a grant). Two clicks 50ms apart must leave the same announced text and element count as one.
+  The browser must not load the page again. If the page refuses to save, it must show a list of errors (`ul`, `ol`, or `role="list"`) inside the
+  `data-announce` region, scroll to the list, and move the focus into it. The list stands above the
+  form, and it has a link to each field that is marked with `aria-invalid="true"`. If a person presses the control again
+  before they correct the mistakes, the page must write the list again, so that a screen reader reads it again.
 - **States.** The contract may list, per view, the states the page can show: `"states": {"#places": ["empty", "error", "offline"]}`. The page shows a state when `localStorage` `dr-state` (`--state-key`) holds its name. Each state must read differently from the normal view and from the other states, and keep the layout checks clean. Pages and views without declared states are skipped.
 - **Parts.** `data-part-of="<selector>"` on a part of an object (a tab of a sheet, a stub of a tag, a pencil lying on a record); it must touch or overlap the box of the nearest ancestor or first element matching the selector, at every size. Tabs drawn differently are caught by `data-component="sheet-tab"` and `component-style`.
 - **Ruled surfaces.** `data-ruled="<pitch in px>"` on paper with ruled lines, and `data-ruled-offset="<px from the top edge>"` when the rules are not at the top padding plus the background position. Each line of text's baseline must be within 3px of a rule.

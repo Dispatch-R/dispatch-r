@@ -51,7 +51,14 @@ def perf_script():
 
 def js(page, expr):
     """Runs `expr` as a method call on the page-side checks, e.g. "scan(true)"."""
-    return page.evaluate(CALL + "." + expr)
+    try:
+        return page.evaluate(CALL + "." + expr)
+    except PlaywrightError as error:
+        # A click can load another page, and that page can arrive at any moment.
+        if "Execution context was destroyed" not in str(error):
+            raise
+        page.wait_for_load_state()
+        return page.evaluate(CALL + "." + expr)
 
 
 def click(page, x, y, estop=False):
