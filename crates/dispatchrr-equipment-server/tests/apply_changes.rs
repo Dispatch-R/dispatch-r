@@ -15,7 +15,9 @@ use dispatchrr_equipment::{
     CarChange, CarLimits, CarValues, ChangeProblem, CommonType, CopyForm, LabelCodes,
     LayoutSettings, PlaceSettings, RecordType,
 };
-use dispatchrr_equipment_server::{ChangesResult, ListedItem, apply_changes};
+use dispatchrr_equipment_server::{
+    ChangesResult, ItemIds, LayoutPlaces, ListedItem, apply_changes,
+};
 use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -123,12 +125,14 @@ fn settings(label_codes: LabelCodes) -> LayoutSettings {
 
 fn send(items: &Items, codes: LabelCodes, changes: Value) -> Result<ChangesResult, Box<dyn Error>> {
     let changes: Vec<CarChange> = serde_json::from_value(changes)?;
-    Ok(apply_changes(
-        items,
-        &settings(codes),
-        &MadeUpLimits,
-        &changes,
-    ))
+    Ok(apply(items, &settings(codes), &changes))
+}
+
+// The layout has no places.
+fn apply(items: &Items, settings: &LayoutSettings, changes: &[CarChange]) -> ChangesResult {
+    let ids = ItemIds::new();
+    let places = LayoutPlaces::new(&[], &ids, settings);
+    apply_changes(items, &places, &MadeUpLimits, changes)
 }
 
 fn refused(problem: ChangeProblem) -> ChangesResult {
@@ -179,6 +183,8 @@ fn a_new_car_gets_every_value() -> TestResult {
             built: "1957".into(),
             owner: "Kim".into(),
             comment: "Needs a coupler".into(),
+            place: None,
+            shop_track: None,
         },
     };
     assert_eq!(car.full_road_number(), "12345-0044");
@@ -238,6 +244,9 @@ fn every_value_can_change() -> TestResult {
         "road_name": "SP", "road_number": "7", "label_code": "0044",
         "type_name": "Boxcar", "length": 50, "color": "Brown", "weight": "3", "built": "1960",
         "owner": "Kim", "comment": "Runs well",
+        // This layout has no places. The tests in `place_of_a_car.rs` change
+        // these two fields.
+        "place": null, "shop_track": null,
     });
     let result = changed(send(&items, codes, json!([change(NEW, &was, &now)]))?)?;
     let car = result.get(&id).ok_or("the car did not change")?;
@@ -465,12 +474,7 @@ fn add_with_two_settings(
 ) -> Result<ChangesResult, Box<dyn Error>> {
     let settings = two_settings(layout_codes, place_codes);
     let changes: Vec<CarChange> = serde_json::from_value(json!([add(NEW, now)]))?;
-    Ok(apply_changes(
-        &BTreeMap::new(),
-        &settings,
-        &MadeUpLimits,
-        &changes,
-    ))
+    Ok(apply(&BTreeMap::new(), &settings, &changes))
 }
 
 fn two_settings(layout_codes: LabelCodes, place_codes: LabelCodes) -> LayoutSettings {
@@ -494,19 +498,19 @@ fn a_second_code_of_an_item_is_taken() -> TestResult {
     boxcar.values.comment = "0050 paint".into();
     let now = json!({ "road_name": "SP", "road_number": "1", "label_code": "0050" });
     let changes: Vec<CarChange> = serde_json::from_value(json!([add(NEW, &now)]))?;
-    let apply = |items: &Items, settings| apply_changes(items, &settings, &MadeUpLimits, &changes);
+    let send = |items: &Items, settings| apply(items, &settings, &changes);
 
-    let result = apply(&items, two_settings(codes, in_comment()));
+    let result = send(&items, two_settings(codes, in_comment()));
     assert_eq!(result, refused(ChangeProblem::CodeInUse { item: id }));
 
     // If no place on the layout keeps label codes in comments, `0050` is only a
     // number.
-    changed(apply(&items, settings(codes)))?;
+    changed(send(&items, settings(codes)))?;
 
     let mut items = layout(in_comment())?;
     let boxcar = items.get_mut(&id).ok_or("no boxcar")?;
     boxcar.values.road_number = "12345-0050".into();
-    let result = apply(&items, two_settings(in_comment(), codes));
+    let result = send(&items, two_settings(in_comment(), codes));
     assert_eq!(result, refused(ChangeProblem::CodeInUse { item: id }));
     Ok(())
 }
@@ -597,7 +601,7 @@ fn a_second_car_with_the_same_road_and_number_gets_a_copy_number() -> TestResult
         };
         let changes: Vec<CarChange> = serde_json::from_value(json!([alike(NEW), alike(NEWER)]))?;
         let items = layout(codes)?;
-        let result = changed(apply_changes(&items, &settings, &MadeUpLimits, &changes))?;
+        let result = changed(apply(&items, &settings, &changes))?;
         assert_eq!(new_numbers(&result), numbers);
     }
 
@@ -845,7 +849,7 @@ fn a_typed_number_that_ends_in_a_code_is_refused_even_if_it_is_in_use() -> TestR
         &json!({ "road_name": "ATSF", "road_number": "315-4207" })
     )]);
     let changes: Vec<CarChange> = serde_json::from_value(new_car)?;
-    let result = apply_changes(&items, &settings, &MadeUpLimits, &changes);
+    let result = apply(&items, &settings, &changes);
     assert_eq!(result, refused(ChangeProblem::ReadsAsLabelCode));
     Ok(())
 }

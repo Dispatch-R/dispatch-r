@@ -11,6 +11,7 @@ mod check_codes;
 mod copy_numbers;
 mod inventory_items;
 mod item_ids;
+mod layout_places;
 mod saved_values;
 mod settings_file;
 
@@ -19,5 +20,6 @@ pub use inventory_items::InventoryRecords;
 pub use item_ids::{
     ItemDifferences, ItemIds, ItemKey, add_keys, all_keys, compare_items, item_key,
 };
+pub use layout_places::LayoutPlaces;
 pub use saved_values::SavedValues;
 pub use settings_file::{SettingsError, read_settings};

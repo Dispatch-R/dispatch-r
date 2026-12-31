@@ -1,6 +1,6 @@
-//! These tests label a car and add a car. Each test runs the real server
-//! program, stops it without a warning, and looks for the change after the next
-//! start.
+//! These tests label a car, move a car, and add a car. Each test runs the real
+//! server program, stops it without a warning, and looks for the change after
+//! the next start.
 
 #[path = "common/browser.rs"]
 mod browser;
@@ -154,6 +154,39 @@ async fn a_label_is_still_there_after_a_sudden_stop() -> TestResult {
     let stamp = RequestStamp::of(&request)?;
     let state = database.state_of(&stamp, RequestSender::HomeNetwork)?;
     assert_eq!(state, RequestState::Repeat);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_moved_car_is_still_there_after_a_sudden_stop() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let layout = prepare(folder.path())?;
+    let before = contents(&layout)?;
+    let (server, port, first) = start_and_list(folder.path()).await?;
+    let id_of = |key: &str| first.places.iter().find(|place| place.key == key)?.id;
+    let mut items = first.items.iter().flatten();
+    let car = items.find(|item| item.id.is_some() && item.place.is_some());
+    let car = car.ok_or("no car has a place")?;
+    let id = car.id.ok_or("the car has no ID")?;
+    let old = car.place.as_ref().map(|found| found.place.key.as_str());
+    let old = old.ok_or("the car has no place")?;
+    let mut others = first.places.iter();
+    let new = others.find(|place| place.key != old && place.inside.is_some());
+    let new = new.ok_or("the layout has only one track")?;
+    let change = json!({
+        "type": "equipment/change_item",
+        "record": id,
+        "was": { "place": id_of(old), "shop_track": null },
+        "now": { "place": new.id },
+    });
+    save(port, "3m2vhd6pcfs2e", &first, &change).await?;
+
+    let (_server, _, second) = stop_and_start(server, folder.path()).await?;
+    let car = item(&second, id).ok_or("the car is gone")?;
+    let found = car.place.as_ref().ok_or("the car has no place")?;
+    assert_eq!(found.place.key, new.key);
+    assert_eq!(second.places, first.places);
+    assert_eq!(other_files(&layout)?, before);
     Ok(())
 }
 

@@ -10,7 +10,6 @@ use serde_json::{Map, Value};
 
 /// The values of a car that a person can enter. If a text is empty, nothing is
 /// recorded for that value.
-// TODO: Add the place of the car. A person needs the place to find the car.
 // TODO: Share the road name, owner, and comment with `CommonDetails`, and the
 // type, length, color, weight, and date with `ModelDetails`. A change to one of
 // these fields then needs only one edit.
@@ -38,6 +37,12 @@ pub struct CarValues {
     pub owner: String,
     /// The comment without the label code.
     pub comment: String,
+    /// The ID of the place where a person can find the car. If the car is on a
+    /// shop track, this is the place around the track.
+    pub place: Option<PermanentId>,
+    /// The ID of the shop track that the car is on. The value is `None` if the
+    /// car is not in the shop.
+    pub shop_track: Option<PermanentId>,
 }
 
 /// One change in a request.
@@ -96,7 +101,8 @@ pub enum ChangeProblem {
         /// Explains the mistake to the author of the sending program.
         message: String,
     },
-    /// The layout's program does not accept these values.
+    /// The layout's program does not accept these values, or the car cannot go
+    /// to the place.
     RefusedValues {
         /// The names of the fields in [`CarValues`].
         fields: Vec<String>,

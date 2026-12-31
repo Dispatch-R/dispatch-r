@@ -7,12 +7,13 @@ use std::num::NonZeroU8;
 
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
-    CarChange, CarLimits, CarValues, ChangeProblem, LabelCodes, LayoutSettings, RecordType,
+    CarChange, CarLimits, CarValues, ChangeProblem, LabelCodes, RecordType,
 };
 use serde_json::{Map, Value};
 
 use crate::check_codes::{check_codes, check_new_label_code};
 use crate::copy_numbers::{loses_copy_number, with_copy_number};
+use crate::layout_places::LayoutPlaces;
 
 /// A car or locomotive on the layout.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,14 +30,13 @@ pub struct ListedItem {
 }
 
 impl ListedItem {
-    pub(crate) fn new_car(values: CarValues, settings: &LayoutSettings) -> Self {
+    pub(crate) fn new_car(values: CarValues, label_codes: LabelCodes) -> Self {
         Self {
             item_type: RecordType::Car,
             values,
-            label_codes: settings.label_codes,
+            label_codes,
             item_number: String::new(),
         }
-        .with_place_for_code()
     }
 
     // If the layout does not use label codes any more, a saved code stays in
@@ -94,7 +94,7 @@ pub enum ChangesResult {
 /// changes are applied in order.
 pub fn apply_changes(
     items: &BTreeMap<PermanentId, ListedItem>,
-    settings: &LayoutSettings,
+    places: &LayoutPlaces<'_>,
     limits: &dyn CarLimits,
     changes: &[CarChange],
 ) -> ChangesResult {
@@ -103,7 +103,7 @@ pub fn apply_changes(
     let mut problems = BTreeMap::new();
 
     for (position, change) in changes.iter().enumerate() {
-        match apply_change(&items, settings, limits, change) {
+        match apply_change(&items, places, limits, change) {
             Ok(Some((id, item))) => {
                 items.insert(id, item.clone());
                 new_items.insert(id, item);
@@ -127,18 +127,15 @@ pub fn apply_changes(
 // If the item already has the values in the change, returns `None`.
 fn apply_change(
     items: &BTreeMap<PermanentId, ListedItem>,
-    settings: &LayoutSettings,
+    places: &LayoutPlaces<'_>,
     limits: &dyn CarLimits,
     change: &CarChange,
 ) -> Result<Option<(PermanentId, ListedItem)>, ChangeProblem> {
-    let (record, before, after) = match change {
+    let settings = places.settings;
+
+    let (record, before, mut after) = match change {
         CarChange::Add { record, now } => {
-            let car = ListedItem {
-                item_type: RecordType::Car,
-                values: (**now).clone(),
-                label_codes: settings.label_codes,
-                item_number: String::new(),
-            };
+            let car = ListedItem::new_car((**now).clone(), settings.label_codes);
             (record, items.get(record), car)
         }
         CarChange::Change { record, was, now } => {
@@ -154,6 +151,13 @@ fn apply_change(
             )
         }
     };
+
+    let names_place = match change {
+        CarChange::Add { now, .. } => now.place.is_some(),
+        CarChange::Change { now, .. } => now.contains_key("place"),
+    };
+
+    places.check_move(before, &mut after, names_place)?;
 
     // If a person types a label code as part of the road number, the change is
     // refused. An example is the `4207` in `3150-4207`. If the layout writes
@@ -238,7 +242,14 @@ fn new_values(
         return Ok(new);
     }
 
-    if let Some(field) = now.keys().find(|field| !was.contains_key(*field)) {
+    // A move also depends on the shop track that the car is on.
+    let shop_track = now.contains_key("place").then(|| "shop_track".to_owned());
+
+    if let Some(field) = now
+        .keys()
+        .chain(&shop_track)
+        .find(|field| !was.contains_key(*field))
+    {
         let message = format!("`was` has no old value for `{field}`");
         return Err(ChangeProblem::BadValues { message });
     }

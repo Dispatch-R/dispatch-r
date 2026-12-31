@@ -22,6 +22,7 @@ fn jmri_accepts_an_ordinary_car() {
         built: "1957".into(),
         owner: "Kim".into(),
         comment: "Needs a coupler\nand paint".into(),
+        ..CarValues::default()
     };
     assert_eq!(refused(&car, "12345-0042"), [""; 0]);
     assert_eq!(refused(&CarValues::default(), ""), [""; 0]);
@@ -66,6 +67,7 @@ fn no_text_can_have_a_character_that_xml_forbids() {
         built: bad.into(),
         owner: bad.into(),
         comment: bad.into(),
+        ..CarValues::default()
     };
     let mut fields = refused(&car, bad);
     fields.sort_unstable();

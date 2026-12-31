@@ -212,8 +212,13 @@ fn changed_fields(
 ) -> serde_json::Result<(FieldValues, FieldValues)> {
     let mut was = fields(old)?;
     let mut now = fields(new)?;
-    // Both maps have the same names.
-    now.retain(|name, value| was.get(name) != Some(value));
+    let is_move = (old.place, old.shop_track) != (new.place, new.shop_track);
+    // Both maps have the same names. A saved move always has the place and the
+    // shop track, because the two values together show where the car was.
+    now.retain(|name, value| {
+        let is_position = name == "place" || name == "shop_track";
+        (is_move && is_position) || was.get(name) != Some(value)
+    });
     was.retain(|name, _| now.contains_key(name));
     Ok((was, now))
 }
