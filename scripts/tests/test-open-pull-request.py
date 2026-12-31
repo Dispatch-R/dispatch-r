@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Tests scripts/open-pull-request.py on a throwaway repository with a pretend `gh` and a pretend `pre-commit`.
+
+To run the tests:
+
+    python3 scripts/tests/test-open-pull-request.py
+
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "open-pull-request.py"
+# The tests run without these variables. A git hook sets the GIT_ variables, and with
+# them the tests would use your own repository. Claude Code
+# (https://claude.com/product/claude-code) sets the last variable, and with it every
+# test would run with the rules for agents.
+LEFT_OUT = ("GIT_", "PRE_COMMIT_", "CLAUDE_CODE_CHILD_SESSION")
+ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith(LEFT_OUT)}
+IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
+# The pretend `gh` answers with the open pull requests, one on each line. If it is
+# asked to change something, it saves the request.
+GH = """#!/bin/sh
+case "$*" in
+    *"-X "*) echo "$*" >>"$TOOLS/sent"; cat >"$TOOLS/fields"; echo '{"html_url": "https://example.invalid/7"}' ;;
+    "api --paginate --jq .[] "*"/pulls?state=open"*) cat "$TOOLS/open" ;;
+    *) exit 1 ;;
+esac
+"""
+# The pretend `pre-commit` refuses the word "slop" if the setting for agents is on.
+# It stops with an error if the hook `vale-sync` did not run first.
+PRE_COMMIT = """#!/bin/sh
+if [ "$2" = vale-sync ]; then
+    touch "$TOOLS/synced"
+    ! cat "$TOOLS/sync-error" 2>/dev/null
+    exit
+fi
+if [ "$1 $2 $3" != "run vale --files" ] || ! [ -e "$TOOLS/synced" ]; then
+    echo "wrong use of pre-commit"
+    exit 1
+fi
+[ "$(git config dispatchr.agent)" = true ] || exit 0
+! grep -n slop "$4"
+"""
+MARK = "\n\nAssisted-by: LLM\n"
+
+
+@unittest.skipIf(os.name == "nt", "the pretend tools are shell scripts")
+class OpenPullRequest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.top = Path(folder.name).resolve()
+        self.clone = self.top / "clone"
+        self.tools = self.top / "tools"
+        self.tools.mkdir()
+        for name, text in (("gh", GH), ("pre-commit", PRE_COMMIT)):
+            (self.tools / name).write_text(text, encoding="utf-8")
+            (self.tools / name).chmod(0o755)
+
+        self.environment = ENVIRONMENT | {"PATH": f"{self.tools}:{ENVIRONMENT['PATH']}", "TOOLS": str(self.tools)}
+        self.clone.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.git("init", "-q", "--bare", "../origin")
+        self.git("remote", "add", "origin", "../origin")
+        self.commit("main", {"car.txt": "old\n", "engine.txt": "old\n", ".vale.ini": "old\n"})
+        self.others()
+        self.git("checkout", "-q", "-b", "mine")
+        self.commit("mine", {"car.txt": "mine\n"})
+
+    def git(self, *arguments):
+        command = ["git", *IDENTITY, *arguments]
+        return subprocess.check_output(command, cwd=self.clone, env=ENVIRONMENT, text=True).strip()
+
+    def commit(self, branch, files):
+        """Commits the files, pushes them to a branch of `origin`, and returns the commit."""
+        for name, text in files.items():
+            (self.clone / name).write_text(text, encoding="utf-8")
+
+        self.git("add", "--all")
+        self.git("commit", "-q", "-m", branch)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        return self.git("rev-parse", "HEAD")
+
+    def commit_from_main(self, branch, files):
+        """Makes a commit on top of the first commit of main, and then goes back to the branch `mine`."""
+        self.git("checkout", "-q", "main")
+        self.git("checkout", "-q", "--detach")
+        commit = self.commit(branch, files)
+        self.git("checkout", "-q", "mine")
+        return commit
+
+    def others(self, *found):
+        """Sets the open pull requests that the pretend `gh` lists."""
+        (self.tools / "open").write_text("\n".join(map(json.dumps, found)), encoding="utf-8")
+
+    def other(self, number, files):
+        """Pushes a branch for another open pull request. Returns the pull request in the form that `gh` prints."""
+        commit = self.commit_from_main(f"other-{number}", files)
+        return {"number": number, "title": f"Change {number}", "head": {"sha": commit}}
+
+    def run_script(self, *arguments, text="Good words." + MARK, status=0):
+        path = self.top / "text.md"
+        path.write_text(text, encoding="utf-8")
+        command = [sys.executable, str(SCRIPT), str(path), *arguments]
+        done = subprocess.run(
+            command, cwd=self.clone, env=self.environment, capture_output=True, text=True, check=False
+        )
+        self.assertEqual(done.returncode, status, done.stdout + done.stderr)
+        self.assertEqual((self.tools / "sent").exists(), status == 0 and "--dry-run" not in arguments)
+        return done.stdout + done.stderr
+
+    def fields(self):
+        return json.loads((self.tools / "fields").read_text(encoding="utf-8"))
+
+    def sent(self):
+        return (self.tools / "sent").read_text(encoding="utf-8")
+
+    def test_opens_a_good_pull_request(self):
+        said = self.run_script("--title", "My change", "--draft")
+        self.assertIn("https://example.invalid/7", said)
+        self.assertIn("-X POST repos/{owner}/{repo}/pulls --input -", self.sent())
+        wanted = {"title": "My change", "body": "Good words." + MARK, "head": "mine", "base": "main", "draft": True}
+        self.assertEqual(self.fields(), wanted)
+
+    def test_refuses_the_wording_of_an_agent(self):
+        self.assertIn("slop", self.run_script("--title", "My change", text="This is slop." + MARK, status=1))
+
+    def test_refuses_the_wording_of_an_edit(self):
+        self.assertIn("slop", self.run_script("--edit", "5", text="This is slop." + MARK, status=1))
+
+    def test_edits_only_the_description(self):
+        self.run_script("--edit", "5")
+        self.assertIn("-X PATCH repos/{owner}/{repo}/pulls/5 ", self.sent())
+        self.assertEqual(self.fields(), {"body": "Good words." + MARK})
+
+    def test_keeps_the_git_settings_from_the_environment(self):
+        self.environment |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "a.b", "GIT_CONFIG_VALUE_0": "c"}
+        self.run_script("--title", "My change", text="This is slop." + MARK, status=1)
+
+    def test_skips_the_wording_of_a_person(self):
+        self.run_script("--title", "My change", text="This is slop.")
+
+    def test_checks_every_description_in_the_clone_of_an_agent(self):
+        self.git("config", "dispatchr.agent", "true")
+        self.run_script("--title", "My change", text="This is slop.", status=1)
+
+    def test_a_dry_run_sends_nothing(self):
+        self.assertIn("Every check passed.", self.run_script("--title", "My change", "--dry-run"))
+
+    def test_refuses_a_commit_that_is_not_pushed(self):
+        self.git("commit", "-q", "--allow-empty", "-m", "More")
+        self.assertIn("Push the branch first", self.run_script("--title", "My change", status=1))
+
+    def test_refuses_a_conflict_with_main(self):
+        self.commit_from_main("main", {"car.txt": "theirs\n"})
+        said = self.run_script("--title", "My change", status=1)
+        self.assertIn("conflict with main in these files:\n  car.txt", said)
+
+    def test_refuses_old_wording_rules(self):
+        self.commit_from_main("main", {".vale.ini": "new\n"})
+        self.assertIn("newer wording rules", self.run_script("--title", "My change", status=1))
+
+    def test_names_each_pull_request_with_a_conflict(self):
+        first = self.other(3, {"car.txt": "theirs\n"})
+        second = self.other(4, {"car.txt": "also\n"})
+        self.others(first, second, self.other(5, {"engine.txt": "new\n"}))
+        said = self.run_script("--title", "My change")
+        self.assertIn("Pull request 3, Change 3:\n  car.txt\nPull request 4, Change 4:\n  car.txt\nAsk", said)
+        self.assertLess(said.index("https://example.invalid/7"), said.index("Pull request 3"))
+        self.assertNotIn("Change 5", said)
+
+    def test_names_the_conflicts_beside_a_problem(self):
+        self.others(self.other(3, {"car.txt": "theirs\n"}))
+        said = self.run_script("--title", "My change", text="This is slop." + MARK, status=1)
+        self.assertIn("slop", said)
+        self.assertIn("Change 3", said)
+
+    def test_fetches_the_commits_of_the_other_pull_requests(self):
+        self.others(self.other(3, {"car.txt": "theirs\n"}))
+        self.git("clone", "-q", "--single-branch", "--branch", "mine", f"file://{self.top}/origin", "../fresh")
+        self.clone = self.top / "fresh"
+        self.assertIn("Change 3", self.run_script("--title", "My change"))
+
+    def test_fetches_the_history_of_a_shallow_clone(self):
+        self.others(self.other(3, {"car.txt": "theirs\n"}))
+        self.git("clone", "-q", "--depth", "1", "--branch", "mine", f"file://{self.top}/origin", "../fresh")
+        self.clone = self.top / "fresh"
+        self.assertIn("Change 3", self.run_script("--title", "My change"))
+
+    def test_a_commit_that_git_cannot_join_is_an_error(self):
+        self.git("checkout", "-q", "--orphan", "unrelated")
+        commit = self.commit("unrelated", {"car.txt": "theirs\n"})
+        self.git("checkout", "-q", "mine")
+        self.others({"number": 3, "title": "Change 3", "head": {"sha": commit}})
+        self.assertIn("unrelated histories", self.run_script("--title", "My change", status=2))
+
+    def test_leaves_out_a_conflict_between_main_and_another_pull_request(self):
+        self.others(self.other(3, {"engine.txt": "theirs\n"}))
+        self.commit_from_main("main", {"engine.txt": "new\n"})
+        self.git("fetch", "-q", "origin")
+        self.git("merge", "-q", "origin/main")
+        self.git("push", "-q", "origin", "mine")
+        self.assertNotIn("Change 3", self.run_script("--title", "My change"))
+
+    def test_names_a_conflict_in_a_file_that_main_changed_too(self):
+        self.others(self.other(3, {"car.txt": "theirs\n"}))
+        self.commit_from_main("main", {"car.txt": "new\n"})
+        self.git("fetch", "-q", "origin")
+        self.git("merge", "-q", "-X", "ours", "origin/main")
+        self.commit("mine", {"car.txt": "mine again\n"})
+        self.assertIn("Change 3", self.run_script("--title", "My change"))
+
+    def test_a_missing_base_branch_is_an_error(self):
+        said = self.run_script("--title", "My change", "--base", "gone", status=2)
+        self.assertIn("has no branch gone", said)
+
+    def test_needs_a_title_or_a_number(self):
+        self.assertIn("--title", self.run_script(status=2))
+
+    def test_a_failure_to_fetch_the_wording_rules_is_an_error(self):
+        (self.tools / "sync-error").write_text("no network", encoding="utf-8")
+        self.assertIn("no network", self.run_script("--title", "My change", status=2))
+
+    def test_a_failure_of_github_is_an_error(self):
+        (self.tools / "open").unlink()
+        self.assertIn("No such file", self.run_script("--title", "My change", status=2))
+
+
+if __name__ == "__main__":
+    unittest.main()

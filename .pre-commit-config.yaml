@@ -667,6 +667,14 @@ repos:
         pass_filenames: false
         files: ^scripts/(check-with-main\.py|tests/test-check-with-main\.py)$
 
+      - id: open-pull-request-tests
+        alias: program-tests
+        name: the tests of open-pull-request.py
+        entry: python3 scripts/tests/test-open-pull-request.py
+        language: unsupported
+        pass_filenames: false
+        files: ^scripts/(open-pull-request\.py|tests/test-open-pull-request\.py)$
+
       - id: compare-without-comments-tests
         alias: program-tests
         name: the tests of compare-without-comments.py
