@@ -1,6 +1,8 @@
 # JMRI (https://www.jmri.org/) has to be able to open the layout folders that
 # Dispatch-R writes. This check edits a copy of the sample layout and has real
-# JMRI load and save it. It runs when the code that writes the files changes.
+# JMRI load and save it. It runs when the code that writes layout folders changes.
+# It also runs every night, because a new release of JMRI might fail to open the
+# folders.
 name: JMRI round trip
 
 on:
@@ -9,8 +11,11 @@ on:
       - "crates/jmri-records/**"
       - "crates/dispatchrr-jmri-storage/**"
       - "tools/layout-roundtrip/**"
+      - "!tools/layout-roundtrip/README.md"
       - ".github/workflows/layout-round-trip.yml"
       - "scripts/download-release.sh"
+  schedule:
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
