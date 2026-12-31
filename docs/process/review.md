@@ -240,9 +240,9 @@ Compare each type on the list with the types that the project already has. The
 list has the types that this change adds, and the types whose set of field or
 variant names changes. The indented lines under a type show up to five other
 types that share at least two names with it. Open each of those types. If two
-types use different names for the same facts, the script cannot tell. For each
-type on the list, also read the other types in its crate and in the crates that
-its crate depends on. Then search the names of the types in the other
+types use different names for the same facts, the script often cannot tell. For
+each type on the list, also read the other types in its crate and in the crates
+that its crate depends on. Then search the names of the types in the other
 `dispatchrr-` crates for a type with the same purpose. If an existing type
 already holds the same facts as a type on the list, report the type on the list
 as a finding that matters. If several existing types together hold most of the
