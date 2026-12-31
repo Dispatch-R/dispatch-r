@@ -12,8 +12,8 @@ can also check a design mockup.
 
 For each page, the tool visits the start page and every `#view` the page links
 to. It visits each of them in every look and every theme (light, dark, and high
-contrast, with reduced motion requested), at 320, 360, 390, 412, 600, 768,
-1024, 1280, and 1920 pixels wide, and on a phone held sideways (844x390 and
+contrast, with reduced motion requested), at 320, 360, 390, 412, 430, 600,
+768, 1024, 1280, and 1920 pixels wide, and on a phone held sideways (844x390 and
 915x412). At every size it also opens each menu and picker, each control marked
 `data-opens`, the first row of each list, and a few other controls, and checks
 that opened state again, with the emergency stop.
@@ -332,6 +332,7 @@ criterion the check covers.
 | `filter-default` | a filter (`data-filter`) that does not start at All or empty, without `data-default-reason` | (project rule) |
 | `broken-word` | one word whose letters land on two lines (not hyphenated, not `data-break-ok`) | 1.4.4, 1.4.10 |
 | `narrow` | text squeezed into a column so narrow that it reads one or two words per line: its lines average under 8 characters and its box holds under 12, or under 70% of what a full-width line holds at these settings, whichever is less (two words on two lines are allowed when the box holds at least 8 characters, or at least 70% of a full-width line if that is fewer) | 1.4.4, 1.4.10, 1.4.12 |
+| `lone-word` | one word alone on the last line of a heading, a label, a button, a tab, or a choice in a list or menu. The check looks at the usual text size, and it reports a text only if its words could be put on lines with at least two words each | (project rule) |
 | `reading-settings` | a layout problem that appears once a reader changes the text size, font, or spacing in the settings on the page. The tool runs every layout check at phone and desktop sizes, along with `truncate`, `part-over-text`, and `decoration-over-text`. The tool tries every combination of those settings. When every setting is at its largest, it also clicks the openers on each view. Each problem is shown as `[check] text`, with the first combination that caused it | 1.4.4, 1.4.10, 1.4.12 (UI-39, the reading settings) |
 | `decoration-over-text` | a decoration (a pseudo-element with content, or an aria-hidden or `data-decoration` element) painted over text in the same card | 1.4.3 |
 | `slow` | on a slow phone (CPU 4 times slower, 412 wide): a view that takes over 300ms to settle, a task over 100ms while a fling decays over 1.5s, any frame over 33ms during that fling, or a tap on a button, link, tab, menu item, or field that takes over 200ms to show (the emergency stop over 50ms); budgets are at the top of `screencheck/speed.py`; always run alone, after everything else, with one worker. If you add `--load-budget MS`, the check prints every load time, and a load fails only if it takes over MS milliseconds | 2.2.2 (project rule) |

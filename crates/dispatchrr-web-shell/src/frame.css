@@ -35,6 +35,22 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* With this rule, a browser tries not to leave a short last line at the end of
+   a paragraph. A browser that does not know the value ignores the rule. */
+@supports (text-wrap: pretty) {
+  body {
+    text-wrap: pretty;
+  }
+}
+
+/* These short texts often take two lines on a phone. The browser makes the
+   lines about equally long, so the last line rarely has only one word. The check
+   `lone-word` in tools/screen-check looks at these texts. */
+:is(h1, h2, h3, h4, h5, h6, legend, label, button),
+:is([role="heading"], [role="button"], [role="option"], [role="radio"], [role="tab"], [role^="menuitem"]) {
+  text-wrap: balance;
+}
+
 .page-top {
   display: contents;
 }
