@@ -327,6 +327,10 @@ on its own from the repository root:
   runs it and the rules' own tests. `pre-commit run comments-only --hook-stage
   manual` refuses nothing: it prints the comments and messages of the staged
   code for the comment read in [review.md](review.md).
+- Examples for the wording rules: `python3 scripts/check-wording-rule-tests.py`
+  fails if one of our rules has no example that it must report, or no example
+  that it must leave alone. It needs
+  [PyYAML](https://pyyaml.org/), which `tools/requirements-dev.txt` installs.
 - Wording rules for agents: some rules are only for LLM agents. `.vale.ini` sets
   each of those rules to warning, and Vale shows only errors by default. They
   include most of our own rules about how a sentence is built. They also include
@@ -516,6 +520,7 @@ on its own from the repository root:
   `pre-commit run untested-lines-tests --all-files`,
   `python3 scripts/tests/test-check-change-size.py`,
   `python3 scripts/tests/test-check-review-quotes.py`,
+  `pre-commit run wording-rule-tests-tests --all-files`,
   `python3 scripts/tests/test-run-speed-checks.py`,
   `python3 tools/layout-roundtrip/tests/test_roundtrip.py`,
   `python3 tools/layout-roundtrip/tests/test_check_edited.py`,
