@@ -51,6 +51,7 @@ MORE_THAN_COMMENTS = [
     ("a settings file", "a.toml", "# Old\n", "# New\n"),
     ("a README of a crate", "crates/a/README.md", "Old\n", "New\n"),
     ("the review document that a test reads", "docs/process/review.md", "Old\n", "New\n"),
+    ("the form for a pull request that a test reads", ".github/pull_request_template.md", "Old\n", "New\n"),
     ("the plugin page that a test reads", "agent-workflow/plugin/README.md", "Old\n", "New\n"),
     ("a new file", RUST, None, "// New.\n"),
     ("a deleted file", RUST, "// Old.\n", None),

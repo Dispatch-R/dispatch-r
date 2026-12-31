@@ -1,15 +1,16 @@
 name: Tests of the screen checker
 
 # The tests are slow, because they open hundreds of small pages in the browser.
-# They run only after a change to one of the files below. If this workflow were
-# a required check on GitHub (https://github.com/), a pull request that changes
-# only other files could never merge. Leave this workflow out of the required
-# checks.
+# They run every night and after a change to one of the files below. If this
+# workflow were a required check on GitHub (https://github.com/), a pull request
+# that changes only other files could never merge. Leave this workflow out of the
+# required checks.
 on:
   push:
     branches: [main]
     paths:
       - tools/screen-check/**
+      - "!tools/screen-check/README.md"
       - crates/dispatchrr-web-shell/src/frame.css
       - .agents/agents/phone-tester.md
       - .claude/agents/phone-tester.md
@@ -17,10 +18,13 @@ on:
   pull_request:
     paths:
       - tools/screen-check/**
+      - "!tools/screen-check/README.md"
       - crates/dispatchrr-web-shell/src/frame.css
       - .agents/agents/phone-tester.md
       - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml
+  schedule:
+    - cron: "17 5 * * *"
   workflow_dispatch:
 
 # If you push to a pull request again, GitHub cancels the older run. A run on

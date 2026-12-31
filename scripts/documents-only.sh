@@ -1,15 +1,18 @@
 #!/bin/sh
 # Finds out whether a change touches only documents and scripts for reviews. If
 # every changed file is on one of the two lists below, the script prints
-# `documents_only=true`. Otherwise, the script prints `documents_only=false`. To
-# check your branch, run this command from the repository root:
+# `documents_only=true`. Otherwise, the script prints `documents_only=false`. If
+# every changed file is on the list of documents, the script also prints
+# `pages_only=true`. Otherwise, the script prints `pages_only=false`. To check
+# your branch, run this command from the repository root:
 #
 #     sh scripts/documents-only.sh "$(git merge-base origin/main HEAD)"
 #
-# The workflow .github/workflows/ci.yml uses the script. If a change touches
-# only the listed files, GitHub (https://github.com/) skips the slow jobs.
-# If the script gets no commit, or if git cannot compare that commit with HEAD,
-# the script prints `documents_only=false`. Every job then runs.
+# The workflow .github/workflows/ci.yml uses the script. If a change touches only
+# files on the two lists, GitHub (https://github.com/) skips the slow jobs. If a
+# change touches only documents, GitHub also skips the fast jobs and steps that
+# check only code. If the script gets no commit, or if git cannot compare that
+# commit with HEAD, the script prints `false` on both lines. Every job then runs.
 #
 # We use this script instead of paths-filter
 # (https://github.com/dorny/paths-filter) because our tests can run the script.
@@ -42,6 +45,8 @@ is_document() {
     case $1 in
         docs/architecture/*.md | docs/process/*.md | docs/reference/*.md | docs/requirements/*.md) ;;
         .agents/agents/*.md | .claude/agents/*.md | agent-workflow/*.md) ;;
+        .github/pull_request_template.md | other-layouts/README.md) ;;
+        tools/layout-roundtrip/README.md | tools/screen-check/README.md) ;;
         docs/REQUIREMENTS.md | docs/ROADMAP.md | docs/VISION.md | _typos.toml) ;;
         */*) return 1 ;;
         *.md) ;;
@@ -64,14 +69,21 @@ is_review_script() {
     esac
 }
 
-documents_only() {
-    [ -n "$1" ] || return 1
+# Sets `documents_only` and `pages_only` for the change since a commit.
+look_at_changes() {
+    documents_only=false
+    pages_only=false
+    [ -n "$1" ] || return
     # With --no-renames, git lists the old name and the new name of a moved file.
-    files=$(git diff --no-renames --name-only "$1" HEAD) || return 1
-    [ -n "$files" ] || return 1
+    files=$(git diff --no-renames --name-only "$1" HEAD) || return
+    [ -n "$files" ] || return
 
+    documents_only=true
+    pages_only=true
     while IFS= read -r file; do
-        is_document "$file" || is_review_script "$file" || return 1
+        is_document "$file" && continue
+        pages_only=false
+        is_review_script "$file" || documents_only=false
     done <<EOF
 $files
 EOF
@@ -82,8 +94,6 @@ if [ "${1:-}" = --is-document ]; then
     exit
 fi
 
-if documents_only "${1:-}"; then
-    echo documents_only=true
-else
-    echo documents_only=false
-fi
+look_at_changes "${1:-}"
+echo "documents_only=$documents_only"
+echo "pages_only=$pages_only"

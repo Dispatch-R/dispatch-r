@@ -24,11 +24,18 @@ commit() {
     git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m "$1"
 }
 
-# `expect ANSWER BASE CASE` runs the script with the commit BASE. If the script
-# does not print ANSWER, the test reports CASE as failed.
+# `expect ANSWER BASE CASE` runs the script with the commit BASE. ANSWER names
+# what the change touches: `pages` for only documents, `reviews` for only
+# documents and review scripts, or `other` for every other change. If the script
+# does not print the two lines for ANSWER, the test reports CASE as failed.
 expect() {
-    said=$(sh "$root/scripts/documents-only.sh" "$2" 2>/dev/null)
-    [ "$said" = "documents_only=$1" ] || fail "$3: the script printed '$said'"
+    case $1 in
+        pages) wanted="documents_only=true pages_only=true" ;;
+        reviews) wanted="documents_only=true pages_only=false" ;;
+        *) wanted="documents_only=false pages_only=false" ;;
+    esac
+    said=$(sh "$root/scripts/documents-only.sh" "$2" 2>/dev/null | xargs)
+    [ "$said" = "$wanted" ] || fail "$3: the script printed '$said'"
 }
 
 # `expect_files ANSWER FILE...` changes the files in one commit and runs the
@@ -48,42 +55,43 @@ cd "$repo" || exit 2
 git init -q .
 commit "Start"
 
-expect_files true docs/VISION.md
-expect_files true README.md _typos.toml docs/architecture/0001-outline.md docs/requirements/inventory.md
-expect_files true .agents/agents/reviewer.md .claude/agents/reviewer.md docs/process/review.md
-expect_files true agent-workflow/README.md agent-workflow/plugin/README.md
-expect_files false docs/VISION.md crates/server/src/main.rs README.md
-expect_files false agent-workflow/README.md agent-workflow/plugin/build.py
-expect_files false .claude/settings.json
-expect_files false Cargo.toml
-expect_files false crates/server/README.md
-expect_files false tools/screen-check/README.md
-expect_files false docs/install.md
-expect_files false docs/design/ux-foundation.md
-expect_files false docs/process/protected-files.txt
-expect_files false .github/workflows/ci.yml
-expect_files true scripts/write-review-brief.py scripts/tests/test-write-review-brief.sh docs/process/review.md
-expect_files false scripts/write-review-brief.py crates/server/src/main.rs
-expect_files false scripts/documents-only.sh
-expect_files false scripts/a-new-script.sh
+expect_files pages docs/VISION.md
+expect_files pages README.md _typos.toml docs/architecture/0001-outline.md docs/requirements/inventory.md
+expect_files pages .agents/agents/reviewer.md .claude/agents/reviewer.md docs/process/review.md
+expect_files pages agent-workflow/README.md agent-workflow/plugin/README.md
+expect_files other docs/VISION.md crates/server/src/main.rs README.md
+expect_files other agent-workflow/README.md agent-workflow/plugin/build.py
+expect_files other .claude/settings.json
+expect_files other Cargo.toml
+expect_files other crates/server/README.md
+expect_files pages tools/screen-check/README.md tools/layout-roundtrip/README.md other-layouts/README.md .github/pull_request_template.md
+expect_files other scripts/comment-density/README.md
+expect_files other docs/install.md
+expect_files other docs/design/ux-foundation.md
+expect_files other docs/process/protected-files.txt
+expect_files other .github/workflows/ci.yml
+expect_files reviews scripts/write-review-brief.py scripts/tests/test-write-review-brief.sh docs/process/review.md
+expect_files other scripts/write-review-brief.py crates/server/src/main.rs
+expect_files other scripts/documents-only.sh
+expect_files other scripts/a-new-script.sh
 
 git mv crates/server/src/main.rs docs/architecture/main.md
 commit "Move code into the documents"
-expect false HEAD^ "code that became a document"
+expect other HEAD^ "code that became a document"
 
 git rm -q docs/VISION.md
 commit "Delete a document"
-expect true HEAD^ "a deleted document"
+expect pages HEAD^ "a deleted document"
 
 sh "$root/scripts/documents-only.sh" --is-document docs/VISION.md || fail "docs/VISION.md is a document"
 for file in docs/install.md scripts/write-review-brief.py ""; do
     ! sh "$root/scripts/documents-only.sh" --is-document "$file" || fail "'$file' is not on the list of documents"
 done
 
-expect false HEAD~2 "code in an earlier commit of the change"
-expect false HEAD "a change with no files"
-expect false "" "no commit to compare with"
-expect false missing "a commit that git does not have"
+expect other HEAD~2 "code in an earlier commit of the change"
+expect other HEAD "a change with no files"
+expect other "" "no commit to compare with"
+expect other missing "a commit that git does not have"
 
 # If a slow job's `if` does not read `documents_only`, the job runs after every
 # change. The job `container` always runs, so there both slow steps read
@@ -98,6 +106,17 @@ for job in $slow; do
         inside && /^ +(- )?if: .*needs\.documents-only\.outputs\.documents_only != .true./ { reads++ }
         END { exit !(needs && reads == conditions) }
     ' "$root/.github/workflows/ci.yml" || fail "the job $job runs after a change to documents"
+done
+
+# If a change touches only documents, GitHub (https://github.com/) skips these
+# jobs.
+for job in tools-lint workflows advisories; do
+    awk -v job="  $job:" '
+        /^  [a-z-]+:$/ { inside = ($0 == job) }
+        inside && /^    needs: documents-only$/ { needs = 1 }
+        inside && /^    if: .*needs\.documents-only\.outputs\.pages_only != .true./ { reads = 1 }
+        END { exit !(needs && reads) }
+    ' "$root/.github/workflows/ci.yml" || fail "the job $job runs after a change to only documents"
 done
 
 # Prints the part of a workflow file that belongs to one job.
@@ -196,8 +215,74 @@ for script in $used; do
     mkdir -p "$(dirname "$script")"
     echo "one more line" >>"$script"
     commit "$script"
-    expect false HEAD^ "a slow job uses $script. Take it off the list in scripts/documents-only.sh"
+    expect other HEAD^ "a slow job uses $script. Take it off the list in scripts/documents-only.sh"
 done
+
+# Prints the steps of `check` and `hygiene` that run after a change to only
+# documents. If a step has a condition on `pages_only`, write the condition on the
+# first line of the step, because this function looks only there.
+steps_for_pages() {
+    for job in check hygiene; do
+        job_text "$1" "$job"
+    done | sed "$without_comments" | awk '
+        /^      - / { skipped = ($0 ~ /if: needs\.documents-only\.outputs\.pages_only != .true.$/) }
+        /^      / && !skipped
+    '
+}
+
+# If one of the steps below gets a condition on `pages_only`, a document with
+# wording mistakes or broken links can reach the merge queue.
+kept=$(steps_for_pages "$root/.github/workflows/ci.yml")
+for command in 'pre-commit run --all-files' 'lychee" --offline' check-protected-files.sh changed-assertions.py; do
+    echo "$kept" | grep -qF -- "$command" || fail "after a change to only documents, no step runs $command"
+done
+for command in 'cargo clippy' 'cargo nextest' 'cargo hack' 'cargo doc' 'taplo fmt' cargo-deny-action; do
+    ! echo "$kept" | grep -qF -- "$command" || fail "after a change to only documents, a step still runs $command"
+done
+
+# If a commit on main changes a file in the `key` of a cache, the jobs have to run
+# and save the cache again. The action rust-cache
+# (https://github.com/Swatinem/rust-cache) makes its own key from the four names
+# at the start of the loop. `set -f` stops the shell from replacing a pattern such
+# as `.vale/**` with the names of files.
+paths=$(sed -n '/^  push:$/,/^  pull_request:$/ s/^      - //p' "$root/.github/workflows/ci.yml")
+keys=$(grep -o "hashFiles([^)]*)" "$root/.github/workflows/ci.yml" | grep -o "'[^']*'" | tr -d "'" | sort -u)
+[ -n "$keys" ] || fail "the test found no file in the key of a cache"
+set -f
+for file in Cargo.lock '**/Cargo.toml' .cargo/config.toml rust-toolchain.toml $keys; do
+    echo "$paths" | tr -d '"' | grep -qxF -- "$file" || fail "$file is in the key of a cache, so add it to the paths under push in ci.yml"
+done
+set +f
+
+# A pull request that changes only documents skips the tests with the alias
+# `program-tests`. If one of those tests reads a changed document, or if the run is
+# in the merge queue, nothing is skipped. The tests below run the command of that
+# step with stand-ins for `python` and `pre-commit`.
+hooks_step=$(job_text "$root/.github/workflows/ci.yml" check |
+    awk '/^      - / { inside = /name: Pre-commit hooks on every file/ } inside')
+echo "$hooks_step" | grep -qF "PAGES_ONLY: \${{ github.event_name == 'pull_request' && needs.documents-only.outputs.pages_only }}" ||
+    fail "the merge queue has to run the tests of our scripts"
+stand_ins=$example/stand-ins
+mkdir "$stand_ins"
+# The stand-ins read COMPARED and SKIP when they run.
+# shellcheck disable=SC2016
+printf '#!/bin/sh\n[ "$*" = "scripts/compare-without-comments.py HEAD^ HEAD" ] && exit "$COMPARED"\n' >"$stand_ins/python"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "skipped: $SKIP"\n' >"$stand_ins/pre-commit"
+chmod +x "$stand_ins/python" "$stand_ins/pre-commit"
+
+# `expect_skipped HOOKS PAGES_ONLY COMPARED` runs the command. COMPARED is the exit
+# status of compare-without-comments.py.
+expect_skipped() {
+    command=$(echo "$hooks_step" | sed -n '/^        run: |$/,$ p' | sed 1d)
+    said=$(PAGES_ONLY=$2 COMPARED=$3 SKIP='' PATH="$stand_ins:$PATH" sh -c "$command")
+    [ "$said" = "skipped: $1" ] || fail "the hooks after '$2' and '$3' printed '$said'"
+}
+
+expect_skipped program-tests true 0
+expect_skipped "" true 1
+expect_skipped "" false 0
+expect_skipped "" "" 0
 
 is_listed() {
     sh "$root/scripts/documents-only.sh" --is-document "$1"
@@ -209,14 +294,17 @@ is_listed() {
 # name of the folder together with the name of the file. The function skips
 # grade.py, try_jobs.py, and the tests of the screen checker, because no slow job
 # runs them. It also skips rubric.py, because only those skipped files import it.
-# The function cannot find a job that reads the README.md in the main folder,
-# reads a whole folder, or builds the name of a page from parts.
+# It skips other_layouts.rs, because that file names a page in an error message and
+# does not read the page. The function cannot find a job that reads the README.md
+# in the main folder, reads a whole folder, or builds the name of a page from
+# parts.
 listed_pages_read_by_slow_jobs() (
     cd "$1" || exit 2
     text=$(mktemp)
     trap 'rm -f "$text"' EXIT
     checker=:!tools/screen-check
-    slow_job_text . "$checker/tests" "$checker/grade.py" "$checker/try_jobs.py" "$checker/screencheck/rubric.py" >"$text"
+    slow_job_text . "$checker/tests" "$checker/grade.py" "$checker/try_jobs.py" "$checker/screencheck/rubric.py" \
+        ":!crates/jmri-records/tests/other_layouts.rs" >"$text"
     for script in $(used_by_slow_jobs .); do
         case $script in *.md) ;; *) sed "$without_comments" "$script" >>"$text" ;; esac
     done
@@ -240,11 +328,9 @@ job_that_needs() {
         crates/*) echo container ;;
         docs/install.md) echo container ;;
         docs/design/ux-foundation.md) echo web-page-browser ;;
-        # TODO: ask the project's owner whether these pages may go on the list. No
-        # slow job reads them, but a change to one of them still runs every job.
-        .github/pull_request_template.md | other-layouts/README.md) echo none ;;
-        scripts/comment-density/README.md) echo none ;;
-        tools/layout-roundtrip/README.md | tools/screen-check/README.md) echo none ;;
+        # A test in the job `hygiene` reads this page. If the page were on the
+        # list, GitHub would skip that test.
+        scripts/comment-density/README.md) echo hygiene ;;
         *) return 1 ;;
     esac
 }

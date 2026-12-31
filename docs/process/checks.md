@@ -21,7 +21,21 @@ If a pull request changes only the documents and the review scripts listed in
 - the speed tests, the mutation tests, and the coverage
 
 The other checks still run. The job `check` runs the tests of the review
-scripts. If a slow check starts to read one of the listed documents or to use
+scripts.
+
+If a pull request changes only the listed documents, GitHub also skips the
+checks that look only at code. Some examples are
+[Clippy](https://github.com/rust-lang/rust-clippy), the tests of the program, and
+the checks of the workflow files. The checks of wording, spelling, and links still
+run. If our script tests never read the changed documents, GitHub skips most of
+those tests on the pull request. The merge queue still runs them.
+
+After a merge, GitHub runs the checks in `.github/workflows/ci.yml` again on the
+main branch only if the merge changed a file that decides what GitHub keeps in
+its cache. The list of those files is at the top of the same workflow. If a check
+does not need a pull request, it also runs every night on the main branch.
+
+If a slow check starts to read one of the listed documents or to use
 one of the listed scripts, take that file off the list. If you add a Markdown
 file, find out whether a slow check needs it. If no slow check needs the file,
 add it to the list. If a slow check needs the file, add the file and the name of
@@ -460,10 +474,13 @@ on its own from the repository root:
   To pick the browser that the tests open, set `SCREEN_CHECK_BROWSER` to
   `chromium`, `firefox`, or `webkit`. Without a setting, the tests open
   `chromium`. The automatic checks run the tests in all three.
-  If a change touches `tools/screen-check`, `.agents/agents/phone-tester.md`,
-  `.claude/agents/phone-tester.md`, or
-  `.github/workflows/screen-check-tests.yml`, the automatic checks run these tests
-  on the pull request and on the main branch.
+  The automatic checks run these tests on the pull request and on the main branch
+  if a change touches one of these files:
+  - a file in `tools/screen-check` other than its `README.md`
+  - `.agents/agents/phone-tester.md` or `.claude/agents/phone-tester.md`
+  - `.github/workflows/screen-check-tests.yml`
+
+  The tests of the screen checker also run every night.
   One of these tests compares the table in the README with the checks in the
   code. That test runs
   without a browser, so the commit hooks run it too.

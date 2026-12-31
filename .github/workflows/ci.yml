@@ -1,21 +1,41 @@
 name: CI
 
 on:
+  # The merge queue runs the jobs of this workflow on every pull request before it
+  # reaches main. For that reason, GitHub (https://github.com/) does not run them
+  # again after most merges. A run on main saves downloads and compiled crates in
+  # GitHub's cache, and later pull requests start from that cache. The list below
+  # has the files that decide what the cache holds. If a commit changes one of
+  # them, the jobs run on main and save the cache again. If you add a file to the
+  # `key` of a cache, add it here too.
   push:
     branches: [main]
+    paths:
+      - Cargo.lock
+      - "**/Cargo.toml"
+      - .cargo/config.toml
+      - rust-toolchain.toml
+      - .github/workflows/ci.yml
+      - .pre-commit-config.yaml
+      - .vale.ini
+      - .vale/**
+      - scripts/vale-sync.sh
+      - scripts/download-mingw.sh
+      - tools/screen-check/screencheck/phone_font.py
   pull_request:
-  # A merge queue on GitHub (https://github.com/) tests each pull request on top
-  # of the newest main branch. A run in the queue does not have the details of
-  # the pull request. If a job or a step needs those details, it also needs the
-  # condition `if: github.event_name == 'pull_request'`. The condition skips the
-  # job or the step in the queue.
+  # A merge queue on GitHub tests each pull request on top of the newest main
+  # branch. A run in the queue does not have the details of the pull request. If a
+  # job or a step needs those details, it also needs the condition
+  # `if: github.event_name == 'pull_request'`. The condition skips the job or the
+  # step in the queue.
   merge_group:
-  # The nightly run does the slow jobs. It runs mutation testing and checks links
-  # to other sites. Its tests read a railroad saved by the newest JMRI
-  # (https://www.jmri.org/) and the railroads that modelers have shared online.
-  # It also compares the mirror with the main branch. The run repeats some checks
-  # from pull requests. It measures coverage, looks for known security problems in
-  # dependencies, and looks for text copied from JMRI's newest code.
+  # If a job does not need a pull request, it runs every night. The nightly run
+  # does not use the lists in scripts/documents-only.sh, so it can find a problem
+  # that the checks on a pull request missed. Some jobs run only at night or by
+  # hand. They run mutation testing on all the code, check links to other sites,
+  # and compare the mirror with the main branch. They also read a railroad saved
+  # by the newest JMRI (https://www.jmri.org/) and the railroads that modelers
+  # have shared online.
   schedule:
     - cron: "17 3 * * *"
   # A manual run starts the nightly checks and most of the checks that run on a
@@ -25,8 +45,8 @@ on:
   workflow_dispatch:
 
 # If someone pushes to a pull request again, GitHub cancels the older run. A push
-# to main, a run in the merge queue, the nightly run, and a manual run never
-# wait for or cancel each other. As a result, every commit on main is checked.
+# to main, a run in the merge queue, the nightly run, and a manual run never wait
+# for or cancel each other.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -63,18 +83,21 @@ env:
   RUSTLOC_SHA256: 51d98c4ada06719fe0715f2540b750b4dadda7e46f07caee11c2ff1e2d1c3074
 
 jobs:
-  # This job finds out whether a change touches only the documents and the
-  # review scripts listed in scripts/documents-only.sh. The slow jobs below do
-  # not use those files. If a change touches nothing else, GitHub
+  # This job finds out whether a change touches only the documents and the review
+  # scripts listed in scripts/documents-only.sh. The slow jobs below do not use
+  # those files. If a change touches only those files, GitHub
   # (https://github.com/) skips the slow jobs. GitHub counts a skipped job as
-  # passed. Only a pull request or a run in the merge queue can skip a job for
-  # this reason. If this job itself fails, GitHub skips the slow jobs too, but
-  # the `web-page` job then fails and blocks the merge.
+  # passed. GitHub skips jobs for this reason only on a pull request and in the
+  # merge queue. If a change touches only documents, GitHub also skips the jobs
+  # `tools-lint`, `workflows`, and `advisories`, and most steps of the jobs
+  # `check` and `hygiene`. If this job itself fails, GitHub skips every job that
+  # needs it. The `web-page` job then fails and blocks the merge.
   documents-only:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       documents_only: ${{ steps.files.outputs.documents_only }}
+      pages_only: ${{ steps.files.outputs.pages_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,8 +106,8 @@ jobs:
       # GitHub checks out a merge of the pull request into its base branch. HEAD^
       # is the base branch. The merge queue adds the tested changes on top of the
       # commit `base_sha`. Every other run has no commit to compare with. In those
-      # runs, the script prints `documents_only=false`, and no job is skipped
-      # because of the lists.
+      # runs, the script prints `false` on both lines, so GitHub skips no job
+      # because of the changed files.
       - name: Look at the changed files
         id: files
         env:
@@ -92,7 +115,7 @@ jobs:
         run: sh scripts/documents-only.sh "$BASE" >> "$GITHUB_OUTPUT"
 
   check:
-    if: github.event_name != 'schedule'
+    needs: documents-only
     runs-on: ubuntu-latest
     steps:
       # On a pull request, two steps below compare the branch with the commit that
@@ -109,7 +132,8 @@ jobs:
       # This command installs the version of Rust (https://www.rust-lang.org/),
       # the components, and the target that rust-toolchain.toml names.
       - run: rustup toolchain install --profile minimal --no-self-update
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -134,21 +158,35 @@ jobs:
         with:
           tool: ${{ env.CARGO_NEXTEST }},${{ env.CARGO_MUTANTS }}
           fallback: none
-      # The hooks in .pre-commit-config.yaml run here as they do before a
-      # commit. They check formatting and spelling, lint the scripts, and refuse
-      # large files. The checks written for this project run too, with their
-      # tests. Nothing is skipped.
+      # The hooks in .pre-commit-config.yaml run here as they do before a commit.
+      # They check formatting and spelling, lint the scripts, and refuse large
+      # files. The checks written for this project run too, with their tests. If a
+      # pull request changes only documents, and our script tests never read them,
+      # this step skips the script tests that have the alias `program-tests`. The
+      # merge queue still runs them. The script compare-without-comments.py has the
+      # list of documents that the tests read.
       - name: Pre-commit hooks on every file
-        run: pre-commit run --all-files --show-diff-on-failure
-      - run: cargo clippy --workspace --all-targets --locked
+        env:
+          PAGES_ONLY: ${{ github.event_name == 'pull_request' && needs.documents-only.outputs.pages_only }}
+        run: |
+          if [ "$PAGES_ONLY" = true ] && python scripts/compare-without-comments.py HEAD^ HEAD; then
+            export SKIP=program-tests
+          fi
+          pre-commit run --all-files --show-diff-on-failure
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        run: cargo clippy --workspace --all-targets --locked
       # nextest runs the tests faster and shows failures clearly; it does not
       # run doctests, so those run separately.
-      - run: cargo nextest run --workspace --locked
-      - run: cargo test --doc --workspace --locked
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        run: cargo nextest run --workspace --locked
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        run: cargo test --doc --workspace --locked
       # These crates have to build for the browser as well as for the server.
-      - run: cargo build -p dispatchrr-web -p dispatchrr-equipment -p dispatchrr-inventory --target wasm32-unknown-unknown --locked
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        run: cargo build -p dispatchrr-web -p dispatchrr-equipment -p dispatchrr-inventory --target wasm32-unknown-unknown --locked
       # Doc comments must build, with no broken links between them.
-      - run: cargo doc --workspace --no-deps --locked
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        run: cargo doc --workspace --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
       # The mutation jobs run only nightly or on a pull request. This step
@@ -156,7 +194,8 @@ jobs:
       # accepts one of them, this step finds the problem before the mutation
       # jobs do. With --list, cargo-mutants prints the mutants and builds
       # nothing.
-      - name: Mutation testing flags are accepted
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: Mutation testing flags are accepted
         run: cargo mutants --list --cargo-arg=--locked --cap-lints=true --timeout-multiplier=2 --shard 0/12 --sharding round-robin > /dev/null
       # A note for the reviewer: tests that got weaker next to a code change.
       - name: Changed test assertions
@@ -174,7 +213,8 @@ jobs:
       # deny.toml. It also checks for duplicate versions of a crate, and for
       # crates that do not come from crates.io. The advisories job looks for
       # known security problems.
-      - name: Dependencies (licenses, bans, sources)
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: Dependencies (licenses, bans, sources)
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check bans sources licenses
@@ -188,7 +228,7 @@ jobs:
   # of each crate and installs that version of Rust.
   oldest-rust:
     needs: documents-only
-    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
+    if: needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -240,7 +280,7 @@ jobs:
   # crate still builds with an older Rust.
   rust-version-not-too-high:
     needs: documents-only
-    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
+    if: needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -278,7 +318,7 @@ jobs:
   # GitHub counts a skipped job as passed.
   windows:
     needs: documents-only
-    if: vars.WINDOWS_TESTS == 'true' && github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
+    if: vars.WINDOWS_TESTS == 'true' && needs.documents-only.outputs.documents_only != 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -303,7 +343,8 @@ jobs:
   # (https://docs.astral.sh/ruff/) runs with the pre-commit hooks in the check
   # job. Each tool is pinned to one version.
   tools-lint:
-    if: github.event_name != 'schedule'
+    needs: documents-only
+    if: needs.documents-only.outputs.pages_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -348,7 +389,8 @@ jobs:
   # The workflow files themselves: mistakes (actionlint) and security
   # weaknesses such as unpinned actions or injectable expressions (zizmor).
   workflows:
-    if: github.event_name != 'schedule'
+    needs: documents-only
+    if: needs.documents-only.outputs.pages_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -372,15 +414,18 @@ jobs:
   # Smaller checks, each pinned: unused dependencies, every feature building,
   # TOML formatting, and links to files inside the repository.
   hygiene:
-    if: github.event_name != 'schedule'
+    needs: documents-only
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install --profile minimal --no-self-update
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        run: rustup toolchain install --profile minimal --no-self-update
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: cargo-machete@0.10.1,cargo-hack@0.6.46,taplo-cli@0.10.0
           fallback: none
@@ -389,29 +434,36 @@ jobs:
         run: >-
           sh scripts/fetch-tool.sh "$RUNNER_TEMP" "$LYCHEE_URL" "$LYCHEE_SHA256"
           lychee-x86_64-unknown-linux-gnu/lychee
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       # The URL and checksum are in the workflow's env.
-      - name: Install rustloc
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: Install rustloc
         run: >-
           sh scripts/fetch-tool.sh "$RUNNER_TEMP" "$RUSTLOC_URL" "$RUSTLOC_SHA256"
           rustloc-x86_64-unknown-linux-gnu/rustloc
       # This step fails if a crate has far more comments than comparable crates.
       # See "Comments" in CODE_QUALITY.md. The job summary lists the figures for
       # every crate.
-      - name: Comment density
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: Comment density
         run: >-
           python3 scripts/check-comment-density.py --rustloc "$RUNNER_TEMP/rustloc"
           --summary "$GITHUB_STEP_SUMMARY"
-      - name: Comment density check's own tests
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: Comment density check's own tests
         run: RUSTLOC="$RUNNER_TEMP/rustloc" python3 scripts/tests/test-check-comment-density.py
-      - name: Unused dependencies
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: Unused dependencies
         run: cargo machete
       # Modules must switch off cleanly: each feature on its own has to build.
-      - name: Every feature builds alone
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: Every feature builds alone
         run: cargo hack --each-feature check --workspace --locked
-      - name: TOML formatting
+      - if: needs.documents-only.outputs.pages_only != 'true'
+        name: TOML formatting
         run: taplo fmt --check
       # Only tracked Markdown is read: lychee does not skip what .gitignore
       # does, so a glob would also walk node_modules and private notes.
@@ -586,7 +638,6 @@ jobs:
   # This job fails if it finds a password, token, or key in the repository or
   # its history.
   secrets:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -610,7 +661,8 @@ jobs:
   # time, and it must not hold up an unrelated change. The nightly run and a
   # manual run fail if they find a problem.
   advisories:
-    if: github.event_name != 'push'
+    needs: documents-only
+    if: github.event_name != 'push' && needs.documents-only.outputs.pages_only != 'true'
     runs-on: ubuntu-latest
     continue-on-error: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     steps:
@@ -676,7 +728,7 @@ jobs:
   # crates/dispatchrr-equipment/benches/locomotive_link.rs.
   speed:
     needs: documents-only
-    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
+    if: needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -780,7 +832,6 @@ jobs:
   # skips its last two steps.
   container:
     needs: documents-only
-    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
@@ -799,7 +850,7 @@ jobs:
   # This job builds the web page that a phone would download.
   web-page-build:
     needs: documents-only
-    if: github.event_name != 'schedule' && needs.documents-only.outputs.documents_only != 'true'
+    if: needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -857,7 +908,6 @@ jobs:
   # version and digest in this job and in screen-check-tests.yml.
   web-page-browser:
     needs: web-page-build
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -908,15 +958,15 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
 
-  # GitHub (https://github.com/) blocks a merge until this job passes. If the
-  # page does not build, GitHub skips the job web-page-browser. Without the word
+  # GitHub (https://github.com/) blocks a merge until this job passes. If the page
+  # does not build, GitHub skips the job web-page-browser. Without the word
   # `always` below, GitHub would also skip this job. GitHub counts a skipped job
-  # as passed. If every browser passed, or if the change touches only the
-  # files listed in scripts/documents-only.sh, this job passes. In every other
-  # case, this job fails. The nightly run does not check the web page.
+  # as passed. If every browser passed, or if the change touches only the files
+  # listed in scripts/documents-only.sh, this job passes. In every other case,
+  # this job fails.
   web-page:
     needs: [documents-only, web-page-browser]
-    if: ${{ always() && github.event_name != 'schedule' }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
