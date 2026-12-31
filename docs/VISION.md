@@ -227,10 +227,10 @@ can also come earlier if wanted.
   back in one step.
 - **Any list can be a table** with the columns you choose and with charts and
   counts by any field. You can save these tables as your own views. Repeated
-  label codes, road numbers, and decoder addresses are flagged, and a layout or
-  club that sets standards (couplers, wheels, weight) gets a list of what still
-  falls short. Car cards for operating sessions print straight from the
-  collection.
+  label codes, road numbers, and decoder addresses are flagged. A filter also
+  lists the items whose lengths or records disagree. A layout or club that sets
+  standards (couplers, wheels, weight) gets a list of what still falls short.
+  Car cards for operating sessions print straight from the collection.
 - **Dispatch-R helps you pack for a show.** As you add models, it shows
   the weight so far and the room left in each carry case. It also lists
   the trains you could run with what you have packed. A second list shows
