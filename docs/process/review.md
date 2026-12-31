@@ -252,14 +252,20 @@ list.
 
 **Read these first. They are the yardstick:**
 
+- `docs/VISION.md`: read the section "Guiding principles". The principles come
+  first in every decision.
 - `docs/REQUIREMENTS.md` and the files it links to under `docs/requirements/`,
-  which list what the project must do. Requirements have IDs; cite them.
-- `docs/VISION.md`: where the project is going. Its guiding principles come first
-  in every decision.
+  which list what the project must do. Read the sections "Rules for this file",
+  "Words used here", and "Hard rules". Then search these files for the subject of
+  the work and for other names for the subject. Read each requirement that you
+  find, and each entry that you find under "Design decisions already made".
+  Requirements have IDs; cite them.
 - The accepted records in `docs/architecture/`. The work must fit inside them
-  or say plainly that it would change one.
-- `CONTRIBUTING.md`: the project's rules.
-- `CODE_QUALITY.md`: what good code looks like.
+  or say plainly that it would change one. The page `docs/architecture/README.md`
+  lists the records. Search every record for the subject of the work, and read
+  each section that you find.
+- `CONTRIBUTING.md`: the project's rules. Read the whole file.
+- `CODE_QUALITY.md`: what good code looks like. Read the whole file.
 - `docs/process/accessibility-checklist.md`: read it for a change to a screen, a
   mockup, or a document.
 - `AI_POLICY.md`: read it for work that mentions LLMs.
@@ -722,6 +728,8 @@ Mark every sentence that:
 - a person would not write or say;
 - leaves you asking "which one?" or "of what?", such as
   `Each comes from the last one`;
+- gives a personal detail, or names something that a reader of this repository
+  cannot see, such as a private plan;
 - is only a part of a sentence, such as `Or someone may have reset Operations.`
   Suggest one whole sentence;
 - describes something by what it is not;
