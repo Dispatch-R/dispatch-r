@@ -189,3 +189,17 @@ fn every_setting_on_the_layout_can_find_another_code() {
     assert!(!finds_other_code("12-0042", "0042 needs a coupler", "0042"));
     assert!(!finds_other_code("12", "Needs a coupler", ""));
 }
+
+#[test]
+fn a_car_can_have_two_label_codes() {
+    let item = ItemEntry {
+        place: None,
+        road_number: "12-0042",
+        comment: "0043 paint",
+    };
+    let finds_code = |code| settings(CopyForm::Plain).finds_code(&item, code);
+
+    assert!(finds_code("0042"));
+    assert!(finds_code("0043"));
+    assert!(!finds_code("0044"));
+}
