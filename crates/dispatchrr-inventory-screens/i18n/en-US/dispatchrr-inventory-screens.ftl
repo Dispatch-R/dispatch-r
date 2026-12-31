@@ -72,8 +72,8 @@ inventory-matches =
        *[other] { $count } matches
     }
 
-# The name of the list and the headings of the columns are hidden on the screen.
-# A screen reader still reads them out loud.
+# Some looks show the name of the list and the headings of the columns, so keep
+# them short. In every look, a screen reader reads them out loud.
 inventory-list = Rolling stock
 inventory-road-number = Road number
 # If a car or locomotive has a model, such as GP38-2, this column shows the model.
