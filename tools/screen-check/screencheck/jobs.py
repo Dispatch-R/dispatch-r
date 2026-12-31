@@ -26,6 +26,7 @@ from . import (
     blank_start,
     colors,
     filters,
+    large_text,
     long_language,
     open_lists,
     phone_font,
@@ -132,6 +133,7 @@ LOOK_STEPS = (
     (("units",), steps.check_units),
     (("module-off",), steps.check_modules),
     (("focus-not-obscured",), _on_look(open_lists.check_open_lists)),
+    (("focus-not-obscured",), _on_look(large_text.check_large_text)),
 )
 
 

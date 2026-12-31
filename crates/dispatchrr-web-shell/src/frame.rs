@@ -6,7 +6,7 @@ use dispatchrr_core::MessageError;
 
 use crate::backup_message::{BackupLine, BackupSpeech};
 use crate::bottom_bar::draw_bar;
-use crate::browser::focus_view;
+use crate::browser::{focus_view, measure_bars};
 use crate::icons::{HOME_ICON, draw_icon};
 use crate::popup::{Popup, close_popup};
 use crate::settings::{Settings, draw_settings};
@@ -96,7 +96,11 @@ pub fn show_frame(
             onclick: move |_| close_popup(open),
             onfocusin: move |_| close_popup(open),
             header { class: "page-top",
-                div { class: "top-bar", "data-topbar": "", "data-chrome": "",
+                div {
+                    class: "top-bar",
+                    "data-topbar": "",
+                    "data-chrome": "",
+                    onresize: move |_| measure_bars(),
                     a {
                         href: "#view",
                         class: "skip-link",
