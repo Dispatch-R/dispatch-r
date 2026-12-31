@@ -24,9 +24,10 @@ use crate::words::message;
 /// person can type in the field to find a choice.
 const MOST_WITHOUT_FIELD: usize = 12;
 
-/// The list draws at most this many choices. A page that draws thousands of
+/// The list first draws at most this many choices. Each click on the button
+/// below the list adds up to this many more. A page that draws thousands of
 /// choices is slow.
-const MOST_DRAWN: usize = 50;
+const CHOICES_PER_STEP: usize = 50;
 
 /// The Page Down and Page Up keys move past this many choices.
 const ROWS_PER_PAGE: usize = 5;
@@ -54,9 +55,9 @@ pub fn Picker(
     /// field above the list. Say what a person can find in the list, as in
     /// "Find a railroad".
     find: String,
-    /// If more than 50 choices match, the list leaves out the others. This
-    /// function gets the number of the others. It returns the text below the
-    /// list, such as "30 more railroads".
+    /// If more than 50 choices match, a button below the list adds the next 50.
+    /// This function gets the number of matching choices that are still left
+    /// out. It returns the button's text: "Show more railroads (30 left)".
     more: Callback<usize, Result<String, MessageError>>,
     /// If no choice matches the typed words, a person sees this text, such as
     /// "No railroad matches."
@@ -157,7 +158,9 @@ fn ChoiceList(
     let list = use_hook(|| Rc::new(SearchableChoices::new(choices.peek().clone())));
     let has_field = list.choices.len() > MOST_WITHOUT_FIELD;
     let mut typed = use_signal(String::new);
-    let (found, left_out) = list.find(&typed.read(), picked.as_deref());
+    let mut most_drawn = use_signal(|| CHOICES_PER_STEP);
+    let mut left_before = use_signal(|| 0);
+    let (found, left_out) = list.find(&typed.read(), picked.as_deref(), most_drawn());
     let is_picked = |choice: &Choice| Some(&choice.value) == picked.as_ref();
     let mut active = use_signal(|| {
         found
@@ -169,10 +172,18 @@ fn ChoiceList(
     let active_value = found.get(active()).map(|choice| choice.value.clone());
     let active_id = active_value.is_some().then(|| row_id(active()));
 
-    let line = match (found.len(), left_out) {
-        (0, _) => nothing_matches,
-        (_, 0) => String::new(),
-        _ => more.call(left_out)?,
+    let number_on_button = if left_out > 0 {
+        left_out
+    } else {
+        left_before()
+    };
+
+    let drawn = found.len();
+    let show_more = move |_| {
+        most_drawn.set(most_drawn().saturating_add(CHOICES_PER_STEP));
+        left_before.set(left_out);
+        active.set(drawn);
+        focus_without_scrolling(".picker-field");
     };
 
     use_effect(move || {
@@ -187,7 +198,7 @@ fn ChoiceList(
         scroll_into_sight(".picker-popup");
     });
 
-    let last = found.len().saturating_sub(1);
+    let last = drawn.saturating_sub(1);
     let on_key = move |press: KeyboardEvent| {
         match press.key() {
             _ if press.is_composing() => return,
@@ -245,6 +256,8 @@ fn ChoiceList(
                     aria_activedescendant: active_id.clone(),
                     oninput: move |event| {
                         typed.set(event.value());
+                        most_drawn.set(CHOICES_PER_STEP);
+                        left_before.set(0);
                         active.set(0);
                     },
                 }
@@ -258,7 +271,41 @@ fn ChoiceList(
                 aria_activedescendant: active_id.filter(|_| !has_field),
                 {rows}
             }
-            p { role: "status", "data-announce": "", {line} }
+            // If the text here changes while a person types, screen readers
+            // announce the new text.
+            div {
+                class: "below-choices",
+                role: "status",
+                "data-announce": "",
+                // The focus stays in the text field during a click. If the
+                // focus left the field, a phone would close its on-screen
+                // keyboard and open it again.
+                onmousedown: |press| press.prevent_default(),
+                if drawn == 0 {
+                    p { {nothing_matches} }
+                } else if number_on_button > 0 {
+                    // After the last choices appear, the button is hidden. It
+                    // keeps its words, its size, and its place. If a choice
+                    // took that place, the second click of a double click would
+                    // pick the choice.
+                    button {
+                        r#type: "button",
+                        class: "show-more",
+                        "data-hidden": left_out == 0,
+                        "data-control": "{id}-show-more",
+                        // Without these lines, the Enter key would pick the
+                        // active choice instead of pressing this button. Escape
+                        // still closes the list.
+                        onkeydown: |press| {
+                            if press.key() != Key::Escape {
+                                press.stop_propagation();
+                            }
+                        },
+                        onclick: show_more,
+                        {more.call(number_on_button)?}
+                    }
+                }
+            }
         }
     }
 }
@@ -278,11 +325,12 @@ impl SearchableChoices {
         Self { choices, search }
     }
 
-    // Returns the choices to draw and the number of matching choices that are
-    // left out. If nothing is typed and the picked choice would be left out, it
-    // moves to the top. During a search, the picked choice does not move. A
-    // better match then stays above it.
-    fn find(&self, typed: &str, picked: Option<&str>) -> (Vec<&Choice>, usize) {
+    // Returns the choices to draw, up to the number in `most`. Also returns the
+    // number of matching choices that are left out. If nothing is typed and the
+    // picked choice is not among the first 50, the picked choice moves to the
+    // top. In the results of a search, better matches stay above the picked
+    // choice.
+    fn find(&self, typed: &str, picked: Option<&str>, most: usize) -> (Vec<&Choice>, usize) {
         let positions = self.search.find(typed).into_iter();
         let mut found: Vec<_> = positions
             .filter_map(|position| self.choices.get(position))
@@ -290,13 +338,17 @@ impl SearchableChoices {
         let is_picked = |choice: &&Choice| Some(choice.value.as_str()) == picked;
         let place = found.iter().position(is_picked);
 
-        if let Some(place) = place.filter(|place| typed.trim().is_empty() && *place >= MOST_DRAWN) {
+        // The picked choice stays at the top after a person shows more choices.
+        // The other rows then keep their places.
+        if let Some(place) =
+            place.filter(|place| typed.trim().is_empty() && *place >= CHOICES_PER_STEP)
+        {
             let choice = found.remove(place);
             found.insert(0, choice);
         }
 
-        let left_out = found.len().saturating_sub(MOST_DRAWN);
-        found.truncate(MOST_DRAWN);
+        let left_out = found.len().saturating_sub(most);
+        found.truncate(most);
         (found, left_out)
     }
 }

@@ -81,6 +81,13 @@ html:has(.picker-popup:focus-within) {
   --smallest-list: 10rem;
 }
 
+/* This height leaves room for the button below the list and for one choice above
+   it. If the text is large on a small phone, the words on the button take up two
+   or three lines. */
+.frame:has(.show-more) {
+  --smallest-list: max(10rem, min(13rem, 75svh));
+}
+
 .picker-field {
   box-sizing: border-box;
   flex: none;
@@ -105,12 +112,24 @@ html:has(.picker-popup:focus-within) {
   padding: 0.375rem 0.875rem;
 }
 
-.picker-popup p {
-  margin: 0;
-  padding: 0.625rem 0.875rem;
+.below-choices {
+  flex: none;
   font-size: 0.875rem;
 }
 
-.picker-popup p:empty {
-  padding: 0;
+.below-choices p {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+}
+
+.show-more {
+  box-sizing: border-box;
+  padding: 0.375rem 0.875rem;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  text-align: start;
+}
+
+.show-more[data-hidden="true"] {
+  visibility: hidden;
 }
