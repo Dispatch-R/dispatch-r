@@ -8,6 +8,8 @@ mod gibberish;
 mod listeners;
 #[path = "form/option_group.rs"]
 mod option_group;
+#[path = "form/suggestions.rs"]
+mod suggestions;
 
 use std::cell::RefCell;
 use std::rc::Rc;

@@ -100,11 +100,30 @@ textarea.field-text {
   padding-inline: 0.6em;
 }
 
-.option-buttons {
+.option-buttons,
+.suggestions {
   display: flex;
   flex-wrap: wrap;
-  align-self: end;
   gap: 0.75rem;
+}
+
+.option-buttons {
+  align-self: end;
+}
+
+/* Buttons that are not in one box with their field get a row of their own. */
+.suggestions {
+  grid-column: 1 / -1;
+}
+
+.field + .suggestions {
+  margin-block-start: 0.75rem;
+}
+
+.suggestion {
+  min-inline-size: 2.75rem;
+  min-block-size: 3rem;
+  padding-inline: 0.875rem;
 }
 
 .option-buttons .option {

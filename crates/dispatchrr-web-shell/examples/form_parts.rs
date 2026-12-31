@@ -13,6 +13,8 @@ use dispatchrr_core::{FluentArgs, MessageError, TextFile};
 use dispatchrr_web_shell::browser::show_page;
 use dispatchrr_web_shell::form::{Form, Problem, SaveTask, TextField, TextKind};
 use dispatchrr_web_shell::option_group::{GroupOption, GroupShape, OptionGroup};
+use dispatchrr_web_shell::picker::Choice;
+use dispatchrr_web_shell::suggestions::Suggestions;
 use dispatchrr_web_shell::words::{TEXT_FILES, message, message_with};
 use futures_timer::Delay;
 
@@ -29,6 +31,7 @@ const EXAMPLE_TEXT_FILES: &[TextFile] = &[
     },
 ];
 
+const COMMON_LENGTHS: [&str; 4] = ["40", "50", "60", "86"];
 const SAVE_TIME: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -131,6 +134,15 @@ fn Fields(road: Signal<String>, number: Signal<String>) -> Element {
             ],
             picked: unit,
         }
+        // The common lengths are in scale feet.
+        if unit() == Unit::ScaleFeet {
+            Suggestions {
+                name: "common-length",
+                label: message("example-form-common-lengths")?,
+                choices: COMMON_LENGTHS.into_iter().map(length_choice).collect::<Result<Vec<_>, _>>()?,
+                text: length,
+            }
+        }
         OptionGroup {
             name: "label",
             label: message("example-form-label")?,
@@ -145,6 +157,15 @@ fn Fields(road: Signal<String>, number: Signal<String>) -> Element {
             picked: gets_label,
         }
     }
+}
+
+fn length_choice(length: &str) -> Result<Choice, MessageError> {
+    let mut args = FluentArgs::new();
+    args.set("length", length);
+    Ok(Choice {
+        value: length.to_owned(),
+        label: message_with("example-form-feet", &args)?,
+    })
 }
 
 fn option<T>(value: T, name: &'static str, label: String) -> GroupOption<T> {
