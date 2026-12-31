@@ -71,6 +71,21 @@ push, run every check on the files that you are going to push:
 sh scripts/run-checks.sh --full
 ```
 
+Even with `--full`, `scripts/run-checks.sh` can skip some tests of our scripts.
+It skips such a test if none of the files that the test reads changed since the
+last run in which every check passed. Each test names those files in its `files`
+setting in `.pre-commit-config.yaml`. If a check has no such setting, or if
+GitHub never runs the check, it always runs together with the slowest tests. If
+a test failed, the command runs the test again until it passes, even if its
+files did not change. If no check fails, the command records that every check
+passed, even if it skipped some of these tests. The hook `every-check-ran` then
+lets an LLM agent push the files. The command looks only for changed files, so
+it can skip a test after you install a new version of a tool such as Python. If
+the staged files have already passed, `--full` runs every test again. If a
+`files` setting leaves out a file that a test reads, the test can be skipped by
+mistake. GitHub runs every test of our scripts, so a failure would still show
+there.
+
 If an LLM agent pushes, and the last run on the pushed files skipped the slowest
 tests, the hook `every-check-ran` refuses the push.
 

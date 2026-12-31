@@ -45,6 +45,18 @@
 #
 #     sh scripts/run-checks.sh --full
 #
+# Even with --full, this script can skip some tests of our scripts. It skips such
+# a test if none of the files that the test reads changed since the last run in
+# which every check passed. Each test names those files in its `files` setting in
+# .pre-commit-config.yaml. A run that includes the slowest tests always includes
+# these checks too:
+#
+# - a check that GitHub (https://github.com/) does not run
+# - a check that has no `files` setting
+# - a test that failed and has not passed since then
+#
+# If the staged files have already passed, --full runs every test again.
+#
 # git-test (https://github.com/mhagger/git-test) also records which files
 # passed. But it saves no result while you have changes that are not committed,
 # and this project reviews a change before the commit.
@@ -172,7 +184,7 @@ run() {
     {
         pre-commit run --color never "$@" 2>&1
         echo $? >"$folder/status.txt"
-    } | tee -a "$folder/output.txt"
+    } | tee -a "$folder/output.txt" "$folder/tests.txt"
     [ "$(cat "$folder/status.txt")" -eq 0 ] || status=1
 }
 
@@ -200,16 +212,96 @@ stop_after_a_failure() {
 }
 
 # If only comments and documents changed since the last run in which every check
-# ran and passed, the function succeeds.
+# passed, the function succeeds.
 only_comments_changed() {
-    # Reading the names from `ls` is safe here, because each name is a hash.
-    # shellcheck disable=SC2012
-    last=$(ls -t "$full_runs" 2>/dev/null | head -n 1)
     [ -n "$last" ] || return 1
     python3 scripts/compare-without-comments.py "$last" "$tree"
 }
 
+# Lists the files that changed since the last run in which every check passed. If
+# this list cannot show which tests have to run, the function fails, and every
+# test runs. If the staged files have passed before, --full does the same.
+list_changed_files() {
+    [ -n "$last" ] && [ "$last" != "$tree" ] || return 1
+    [ "$full" = no ] || [ ! -e "$full_runs/$tree" ] || return 1
+    git -c core.quotePath=off diff-tree -r --name-only --no-renames "$last" "$tree" >"$folder/changed.txt" || return 1
+    while IFS= read -r file; do
+        # pre-commit ignores the name of a deleted file, so it would not run the
+        # tests that read the file.
+        [ -e "$file" ] || return 1
+        case $file in
+            # Tests of several scripts read these files. If the `files` settings
+            # named the files, a commit that changes one of the files would have
+            # to wait for slow tests.
+            docs/process/protected-files.txt | docs/process/review.md) return 1 ;;
+            # This script decides which tests run. After a change to the script,
+            # every test runs.
+            scripts/run-checks.sh) return 1 ;;
+            # If a test reads a file in one of these places, its `files` setting
+            # names the file.
+            .ast-grep/* | agent-workflow/* | crates/* | docs/* | scripts/* | tools/layout-roundtrip/*) ;;
+            Cargo.lock | Cargo.toml) ;;
+            # A test reads .github/pull_request_template.md. Every test runs
+            # after a change to any other hidden folder too.
+            .*) return 1 ;;
+            # No test reads a Markdown file from the other places.
+            *.md) ;;
+            *) return 1 ;;
+        esac
+    done <"$folder/changed.txt"
+}
+
+# Runs the tests that read one of the changed files, and the tests that always
+# run.
+run_tests_of_changed_files() {
+    set --
+    while IFS= read -r file; do
+        set -- "$@" "$file"
+    done <"$folder/changed.txt"
+    run program-tests --hook-stage manual --files "$@"
+
+    # A test can fail because of something other than a changed file, such as a
+    # new version of a tool. Such a test runs again until it passes.
+    [ -f "$failed_tests" ] || return 0
+    while IFS="$tab" read -r id name; do
+        if [ "$(result_of "$name")" = "(no files to check)Skipped" ]; then
+            run "$id" --all-files --hook-stage manual </dev/null
+        fi
+    done <"$failed_tests"
+}
+
+# Prints the last result of the test with this name, such as `Passed`. If the
+# test did not run, the function prints an empty line.
+result_of() {
+    awk -v name="$1" '
+        index($0, name "..") == 1 { result = substr($0, length(name) + 1); sub(/^\.*/, "", result) }
+        END { print result }
+    ' "$folder/tests.txt"
+}
+
+# Saves the ID and the name of each test that failed. If an earlier run saved a
+# test, and the test has not passed in this run, the test stays on the list.
+save_failed_tests() {
+    awk -v OFS="$tab" '
+        /\.\.Failed$/ { name = $0; sub(/\.\.\.*Failed$/, "", name); next }
+        name && /^- hook id: / { print $4, name; name = "" }
+    ' "$folder/tests.txt" >"$folder/failed.txt"
+    if [ -f "$failed_tests" ]; then
+        while IFS="$tab" read -r id name; do
+            [ "$(result_of "$name")" = Passed ] || printf '%s\t%s\n' "$id" "$name"
+        done <"$failed_tests" >>"$folder/failed.txt"
+    fi
+
+    sort -u "$folder/failed.txt" >"$failed_tests"
+}
+
+tab=$(printf '\t')
+failed_tests=$(git rev-parse --absolute-git-dir)/failed-tests
 tree=$(git write-tree) || exit 1
+# Finds the last run in which every check passed. Reading the names from `ls` is
+# safe here, because each name is a hash.
+# shellcheck disable=SC2012
+last=$(ls -t "$full_runs" 2>/dev/null | head -n 1)
 skipped=${SKIP:-}
 
 echo "The quick checks run first."
@@ -243,9 +335,18 @@ else
     # can run beside them, because the mutation tests work on a copy of the files.
     pre-commit run --color never mutation-tests --all-files --hook-stage manual >"$folder/mutation-tests.txt" 2>&1 &
     mutation_tests=$!
-    run program-tests --all-files --hook-stage manual
+    : >"$folder/tests.txt"
+    if [ -z "$(unstaged_files)" ] && list_changed_files; then
+        echo "This run skips the tests that read none of the files that changed since the last run in which every check passed."
+        echo "Beside each skipped test, pre-commit prints \"no files to check\"."
+        run_tests_of_changed_files
+    else
+        run program-tests --all-files --hook-stage manual
+    fi
+
     echo "The script now waits for the mutation tests of your Rust code."
     wait "$mutation_tests" || status=1
+    [ "$dry_run" = yes ] || save_failed_tests
     tee -a "$folder/output.txt" <"$folder/mutation-tests.txt"
 fi
 

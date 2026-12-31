@@ -29,6 +29,7 @@ repos:
       - {id: printer, alias: comments-only, name: comments-only, language: unsupported, entry: echo all the comments, verbose: true, stages: [manual]}
       - {id: compiler, alias: slow, name: compiler, language: unsupported, entry: test ! -e broken.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: engine, alias: program-tests, name: engine, language: unsupported, entry: test ! -e stalled.txt, pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: switch, alias: program-tests, name: switch, language: unsupported, entry: test ! -e jammed.txt, pass_filenames: false, files: ^scripts/switch, stages: [manual]}
       - {id: turntable, alias: mutation-tests, name: turntable, language: unsupported, entry: test ! -e stuck.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: message, name: message, language: unsupported, entry: grep -q Add, stages: [commit-msg]}
       - {id: caboose, name: caboose, language: unsupported, entry: grep -q roster, stages: [commit-msg]}
@@ -232,7 +233,9 @@ check_push() {
 
 commit -m "Two cars"
 check_push 1 "a push after a short run"
-PRE_COMMIT_TO_REF=0000 check_push 1 "a commit that does not exist"
+export PRE_COMMIT_TO_REF=0000
+check_push 1 "a commit that does not exist"
+unset PRE_COMMIT_TO_REF
 expect 0 'engine.*Passed' "a full run after a short run" --full
 saved "a full run after a short run"
 check_push 0 "a push after a full run"
@@ -253,6 +256,112 @@ expect 0 'engine.*Passed' "a changed comment that is not staged"
 git add .
 commit -m "Three cars"
 check_push 0 "a push of files that the script never checked"
+
+# The made-up hook `switch` reads the files whose names start with
+# scripts/switch. The function `reused` reports a failure if `switch` ran. The
+# function `ran_again` reports a failure if `switch` was skipped. Both functions
+# stage every file first.
+reused() {
+    git add .
+    expect 0 'switch.*Skipped' "$1" "${2:-}"
+    ran_in_full "$1"
+}
+ran_again() {
+    git add .
+    expect 0 'switch\.*Passed' "$1" "${2:-}"
+    ran_in_full "$1"
+}
+
+mkdir -p crates docs/process
+echo 'fn load() {}' >crates/load.rs
+echo 'echo left' >scripts/switch.sh
+ran_again "a new file that the test reads"
+echo 'fn unload() {}' >>crates/load.rs
+reused "a change to a file that the test does not read"
+ran_again "a full run on files that have passed" --full
+echo 'echo right' >"scripts/switch old.sh"
+ran_again "a file name with a space"
+echo 'fn slow() {}' >>crates/load.rs
+reused "one more change to a file that the test does not read"
+sed -i.old '$d' crates/load.rs && rm crates/load.rs.old
+ran_again "a full run on files that passed before the last run" --full
+echo 'fn couple() {}' >>crates/load.rs
+echo 'echo right' >>scripts/switch.sh
+ran_again "a change to two files, and the test reads one of them"
+rm scripts/switch.sh
+ran_again "a deleted file that the test read"
+echo 'fn brake() {}' >>crates/load.rs
+echo 'How to review' >docs/process/review.md
+ran_again "a document that several tests read"
+mkdir -p .github
+echo 'What changed?' >.github/pull_request_template.md
+ran_again "a document in a hidden folder"
+echo 'How to load a car' >README.md
+reused "a document that no test reads" --full
+echo 'fn stop() {}' >>crates/load.rs
+echo 'empty again' >>cars.txt
+ran_again "a file in a place that the script does not know"
+
+# If `switch` fails, the script must not skip it the next time.
+echo 'echo stuck' >scripts/switch.sh
+touch jammed.txt
+git add .
+expect 1 '^  switch$' "the test fails"
+echo 'fn whistle() {}' >>crates/load.rs
+git add .
+expect 1 '^  switch$' "the test failed, and then a file changed that the test does not read"
+rm jammed.txt
+ran_again "the test passes again"
+[ "$(printf '%s\n' "$said" | grep -c '^switch.*Passed$')" -eq 1 ] || fail "a test that had failed ran twice in one run"
+
+# Here `switch` fails because of a file that is not in its `files` setting.
+touch jammed.txt
+echo 'more' >>cars.txt
+git add .
+expect 1 '^  switch$' "the test fails because of a file that its setting does not name"
+rm jammed.txt
+sed -i.old '$d' cars.txt && rm cars.txt.old
+echo 'fn hump() {}' >>crates/load.rs
+git add .
+export SKIP=switch
+expect 0 'did not run: switch' "SKIP names the test that failed"
+export SKIP=
+expect 0 'switch\.*Passed' "a test that failed runs again after an unrelated change"
+echo 'fn coast() {}' >>crates/load.rs
+reused "the failed test has passed again"
+
+echo '// The end' >>crates/load.rs
+git add .
+expect 0 'run-checks.sh --full' "a comment in a file that the test does not read"
+ran_short "a comment in a file that the test does not read"
+expect 0 'switch.*Skipped' "a full run after a short run can skip the test" --full
+did_run engine || fail "the full run after a short run skipped a test that always runs"
+
+echo 'fn coast() {}' >>crates/load.rs
+git add .
+echo 'a note' >note.txt
+expect 0 'switch\.*Passed' "a file that is not staged"
+rm note.txt
+commit -m "Reuse a test"
+
+# In the real settings, every hook with the alias `program-tests` needs either a
+# `files` setting or `always_run`. GitHub (https://github.com/) does not run the
+# hooks that merge `slow-check`, so those hooks must run every time and must not
+# have a `files` setting.
+awk '
+    function check_hook() {
+        if (tests && (files ? always : !always && !runs)) { print "The hook " id " needs either `files` or `always_run`, and not both."; bad = 1 }
+        if (id == "check-untested-lines" && always) found++
+        if (id == "check-private-terms" && !tests && runs) found++
+    }
+    /^ *- / && /(id:|<<:|&slow-check)/ { check_hook(); id = ""; tests = files = always = runs = 0 }
+    /^ *(- )?id: / { id = $NF }
+    /^ *alias: program-tests$/ { tests = 1 }
+    /^ *files: / { files = 1 }
+    /<<: \*slow-check$/ { always = 1 }
+    /^ *always_run: true$/ { runs = 1 }
+    END { check_hook(); exit bad || found != 2 }
+' "$root/.pre-commit-config.yaml" || fail "a hook in .pre-commit-config.yaml could be skipped by mistake"
 
 # All worktrees of a repository share the saved results.
 rm -r .git/review-records/passed-checks
