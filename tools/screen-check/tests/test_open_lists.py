@@ -61,7 +61,7 @@ class OpenLists(unittest.TestCase):
 
     def test_a_bar_over_another_part_of_the_list_is_flagged(self):
         # The top of the bar is at 262 px. The first row of the list is above the bar. The bar covers the second row.
-        found = problems("position: absolute; top: 180px", "list.scrollTop = active * 96;")
+        found = problems("position: absolute; top: 160px", "list.scrollTop = active * 96;")
         self.assertTrue(any("#bar covers part of the open list" in line for line in found), found)
 
     def test_a_page_with_many_lists_says_which_lists_were_not_opened(self):

@@ -45,7 +45,7 @@
   },
   "tools/screen-check/js/pixels.js": {
     "complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "tools/screen-check/js/repeats.js": {

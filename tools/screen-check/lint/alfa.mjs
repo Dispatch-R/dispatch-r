@@ -53,7 +53,7 @@ async function underChromeOnly(page, input, rule, target) {
   const size = input.chromeExempt[rule];
   if (!size || !id) return false;
   const selector = JSON.stringify(`[data-alfa-id="${id}"]`);
-  return page.evaluate(`${input.call}.coveredOnlyByChrome(${selector}, ${size})`);
+  return page.evaluate(`${input.call}.coveredForNow(${selector}, ${size})`);
 }
 
 // Returns the failures that Alfa found. The rules in input.askedMeansFail never

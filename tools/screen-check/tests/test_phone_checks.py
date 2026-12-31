@@ -430,6 +430,32 @@ class TargetSizeUnderPinnedChrome(unittest.TestCase):
         self.assertTrue(of_check(lines, "axe:target-size"))
 
 
+class TargetSizeUnderAnOpenList(unittest.TestCase):
+    CSS = "#types {position: absolute; top: 80px; left: 0; width: 300px; height: 132px; background: #fff; z-index: 1} #types div {height: 44px} #weight {position: absolute; top: %s; left: 0; width: %s; height: %s; box-sizing: border-box}"
+    BODY = '<button data-control="type" aria-expanded="false" onclick="types.hidden = false; this.setAttribute(\'aria-expanded\', true)">Type</button><div id="types" role="listbox" aria-label="Types" %s><div role="option" tabindex="0" data-control="boxcar">Boxcar</div><div role="option" tabindex="0">Tank car</div><div role="option" tabindex="0">Flatcar</div></div><button id="weight">Weight</button>'
+
+    def target_size(self, box, hidden, body=BODY):
+        # The tool opens lists only when it runs a layout check, so this test runs the layout check `clipped`.
+        lines = run_tool(HEAD % (self.CSS % box, body % hidden), *options_for("axe,clipped", "412"))
+        return of_check(lines, "axe:target-size")
+
+    def test_a_control_partly_under_a_list_that_a_click_opened_passes(self):
+        self.assertEqual(self.target_size(("190px", "200px", "44px"), "hidden"), [])
+
+    def test_a_list_that_stays_open_after_a_choice_passes_too(self):
+        # To try the second choice, the tool opens the page again and clicks the button again.
+        script = "<script>types.onclick = (click) => { document.querySelector('h1').textContent = click.target.textContent; }</script>"
+        tank = '<div role="option" tabindex="0" data-control="tank">Tank car'
+        body = self.BODY.replace('<div role="option" tabindex="0">Tank car', tank) + script
+        self.assertEqual(self.target_size(("190px", "200px", "44px"), "hidden", body), [])
+
+    def test_a_control_under_a_list_that_is_always_open_is_flagged(self):
+        self.assertTrue(self.target_size(("190px", "200px", "44px"), ""))
+
+    def test_a_small_control_under_an_open_list_is_flagged(self):
+        self.assertTrue(self.target_size(("200px", "200px", "22px"), "hidden"))
+
+
 class TapSpacingInAScrolledList(unittest.TestCase):
     CSS = "#list {height: 100px; overflow: auto} #list button {display: block; height: 60px; width: 100%%} #save {position: absolute; top: %s; left: 0; width: 200px; height: 44px}"
     BODY = '<div id="list" style="position: absolute; top: 80px; left: 0; width: 200px"><button>Home</button><button>Settings</button><button>Help</button></div><button id="save">Save</button>'
