@@ -1360,6 +1360,7 @@ dependencies = [
  "dispatchrr-equipment",
  "dispatchrr-inventory",
  "dispatchrr-look-friendly",
+ "dispatchrr-look-realistic",
  "dispatchrr-web-shell",
  "futures-timer",
  "serde_json",
@@ -1404,6 +1405,14 @@ dependencies = [
 
 [[package]]
 name = "dispatchrr-look-friendly"
+version = "0.0.1"
+dependencies = [
+ "dispatchrr-core",
+ "dispatchrr-web-shell",
+]
+
+[[package]]
+name = "dispatchrr-look-realistic"
 version = "0.0.1"
 dependencies = [
  "dispatchrr-core",
@@ -1499,6 +1508,7 @@ dependencies = [
  "dioxus-ssr",
  "dispatchrr-core",
  "dispatchrr-look-friendly",
+ "dispatchrr-look-realistic",
  "futures-timer",
  "futures-util",
  "gloo-net 0.8.0",

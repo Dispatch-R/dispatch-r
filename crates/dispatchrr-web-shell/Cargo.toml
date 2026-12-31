@@ -48,6 +48,7 @@ dioxus-html = "0.7.10"
 dioxus-rsx = "0.7.10"
 dioxus-ssr = "0.7.10"
 dispatchrr-look-friendly = { path = "../dispatchrr-look-friendly" }
+dispatchrr-look-realistic = { path = "../dispatchrr-look-realistic" }
 proc-macro2 = "1"
 syn = "2"
 tokio = { version = "1", features = ["macros", "rt", "sync"] }

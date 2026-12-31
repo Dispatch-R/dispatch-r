@@ -1,0 +1,286 @@
+/* Sets the colors, the font, and the borders of the Realistic look. */
+
+:root {
+  /* The Friendly look has these variables too. A screen can use them in both
+     looks. */
+  --page: light-dark(#dcd4c0, #242b30);
+  --surface: light-dark(#f3ecdc, #1b222a);
+  --raised: light-dark(#e2d8c0, #26303a);
+  --text: light-dark(#2a261c, #e6ebf0);
+  --quiet-text: light-dark(#5a5240, #aab4bd);
+  --border: light-dark(#b9ae93, #36424e);
+  --link: light-dark(#1d4f80, #8cc4ff);
+  --focus: light-dark(#0b63ce, #8cc4ff);
+  --mark: #f2b632;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Only the Realistic look has these variables. */
+  --page-shade: light-dark(#cbc2aa, #1b2125);
+  --card: light-dark(#f1ecdf, #ecdcb4);
+  --card-shade: light-dark(#ddd3bb, #d3bd88);
+  --ink: #2a2214;
+  --wood: light-dark(#94643a, #4d3622);
+  --wood-shade: light-dark(#5a3a1c, #26190e);
+  --felt: #1a1b1d;
+  --felt-shade: #0d0e0f;
+  --felt-raised: #3a3c40;
+  --steel-edge: #000000;
+  --letter: #f4f4ee;
+  --brass-letter: #f2d27a;
+  --letter-font: "Arial Narrow", "Roboto Condensed", var(--font);
+}
+
+:root[data-contrast="more"] {
+  --page: light-dark(#ffffff, #000000);
+  --surface: var(--page);
+  --raised: light-dark(#e8e8e8, #1c1c1c);
+  --text: light-dark(#000000, #ffffff);
+  --quiet-text: var(--text);
+  --border: var(--text);
+  --link: light-dark(#0030c0, #ffd400);
+  --focus: light-dark(#0030c0, #ffd400);
+  --mark: #ffd400;
+  --page-shade: var(--page);
+  --card: #ffffff;
+  --card-shade: #e0e0e0;
+  --ink: #000000;
+  --wood: var(--text);
+  --wood-shade: var(--text);
+  --felt: #000000;
+  --felt-shade: #000000;
+  --steel-edge: var(--text);
+  --letter: #ffffff;
+  --brass-letter: #ffd400;
+}
+
+body {
+  background: linear-gradient(var(--page), var(--page-shade)) fixed;
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--link);
+}
+
+/* `tools/screen-check` runs Alfa (https://github.com/Siteimprove/alfa). Alfa
+   can't read the `light-dark()` color in `--focus`. If an `outline` property
+   has that color, Alfa ignores the whole property and finds no outline. This
+   rule sets the outline's width, style, and color in three separate properties.
+   If the color has its own property, Alfa ignores only that property. Alfa
+   still finds the outline's width and style. */
+:focus-visible {
+  outline-color: var(--focus);
+  outline-offset: 2px;
+  outline-style: solid;
+  outline-width: 3px;
+}
+
+/* If the open view ends at the bottom of the page, the page cuts off the bottom
+   of the view's focus outline. This rule draws the outline inside the view. */
+main:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The list of jobs and the bottom bar are dark in every theme. This rule draws
+   their focus outlines in a light color. */
+.jobs,
+.bottom-bar {
+  --focus: #8cc4ff;
+}
+
+:root[data-contrast="more"] :is(.jobs, .bottom-bar) {
+  --focus: #ffd400;
+}
+
+:root[data-contrast="more"] .settings-panel {
+  --focus: #0030c0;
+}
+
+.top-bar {
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.skip-link {
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.job-group {
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The list of jobs looks like a letter board. A letter board is a wooden frame
+   around grooved felt. People press plastic letters into the grooves. */
+.jobs {
+  --margin: 1rem;
+
+  padding: 0.875rem 0.625rem;
+  margin-block: var(--margin);
+  max-block-size: calc(100vh - var(--top-bar) - 2 * var(--margin));
+  border: 8px solid var(--wood-shade);
+  border-radius: 3px;
+  background: var(--felt) repeating-linear-gradient(var(--felt) 0 6px, var(--felt-shade) 6px 8px);
+  box-shadow:
+    inset 0 0 0 1px var(--wood),
+    0 6px 12px rgb(0 0 0 / 0.45);
+}
+
+.jobs .job-group,
+.more-jobs .job-group {
+  color: var(--brass-letter);
+  font-weight: 700;
+}
+
+.job-link {
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: none;
+  color: var(--letter);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.jobs .job-link,
+.more-jobs .job-link {
+  font-family: var(--letter-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.job-link:hover,
+.job-link[aria-expanded="true"],
+.job-link[aria-current="page"] {
+  background: var(--felt-raised);
+}
+
+.job-link[aria-current="page"] {
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* If a job's page is open, an arrow on the letter board points at that job. */
+:is(.jobs, .more-jobs) .job-link[aria-current="page"]::after {
+  background: currentcolor;
+  block-size: 0.75rem;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  content: "";
+  flex: none;
+  inline-size: 0.625rem;
+  margin-inline-start: auto;
+}
+
+/* The bottom bar looks like a painted steel panel. */
+.bottom-bar {
+  border-block-start: 1px solid var(--steel-edge);
+  background: linear-gradient(#2b3036, #191c20);
+}
+
+:root[data-contrast="more"] .bottom-bar {
+  background: var(--felt);
+}
+
+.more-jobs {
+  background: var(--felt) repeating-linear-gradient(var(--felt) 0 6px, var(--felt-shade) 6px 8px);
+  border-block: 6px solid var(--wood-shade);
+}
+
+.bar-links .job-link {
+  border-width: 3px 0 0;
+  border-radius: 0;
+}
+
+.bar-links .job-link[aria-current="page"] {
+  border-color: var(--mark);
+}
+
+.more-jobs:focus-visible,
+.settings-panel:focus-visible,
+.bar-links .job-link:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The settings button looks like an engraved black plate. */
+.top-bar .job-link {
+  border-color: var(--steel-edge);
+  border-radius: 4px;
+  background: linear-gradient(#3a3f45, #1d2024);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.35);
+}
+
+.choice,
+.choice input {
+  cursor: pointer;
+}
+
+.top-bar .job-link:hover,
+.top-bar .job-link[aria-expanded="true"] {
+  border-color: var(--mark);
+  background: #4a5057;
+}
+
+/* The settings panel looks like a card from a file drawer. The card is light in
+   every theme. This rule makes the focus outline dark on the card. */
+.settings-panel {
+  --focus: #0b63ce;
+
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: var(--card);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.4);
+  color: var(--ink);
+  font-weight: 400;
+}
+
+/* Each choice on the card has a radio button. Some browsers draw the button in
+   a light gray that is hard to see. These two rules draw the button in the same
+   dark color as the words on the card. */
+.choice input {
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  appearance: none;
+}
+
+.choice input:checked {
+  border-width: 0.375rem;
+}
+
+.choice {
+  border-block-end: 1px solid var(--card-shade);
+}
+
+.choice:hover,
+.choice:has(:checked) {
+  background: var(--card-shade);
+}
+
+.choice:has(:checked) {
+  font-weight: 700;
+}
+
+/* Some people choose a few colors for everything on their screen. The browser
+   then ignores most of the colors in this file. `Highlight` is one of the
+   colors that the person chose. */
+@media (forced-colors: active) {
+  /* Keep this rule below the rule for the high-contrast theme. Both rules set
+     `--mark`. If this rule came first, the high-contrast color would replace the
+     person's own color. */
+  :root,
+  :root[data-contrast="more"] {
+    --mark: Highlight;
+  }
+
+  .job-link:hover,
+  .job-link[aria-expanded="true"],
+  .job-link[aria-current="page"] {
+    border-color: var(--mark);
+  }
+}
