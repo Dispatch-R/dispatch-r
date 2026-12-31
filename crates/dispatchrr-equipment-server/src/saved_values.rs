@@ -4,7 +4,6 @@
 //! home program is the railroad program that the layout's data is kept for.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU8;
 
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
@@ -91,6 +90,10 @@ impl InventoryRecords {
         });
         self.cars.extend(added);
 
+        // TODO: Give a changed car the same values in `items` and in the list.
+        // The values can differ after a save. For example, if comments hold the
+        // label codes, the list leaves out a space at the end of a comment. A
+        // later change of that comment is then refused.
         SavedValues {
             records: self,
             items,
@@ -186,59 +189,19 @@ fn changed_item(
 }
 
 fn listed_item(item_type: RecordType, item: InventoryItem, of_place: LabelCodes) -> ListedItem {
-    let ModelDetails {
-        common,
-        type_name,
-        color,
-        length,
-        weight,
-        built,
-        ..
-    } = item.details;
-    let label_code = item.label_code.unwrap_or_default();
-    let has_code_after_number = item.road_number.code.is_some();
-    let digits = u8::try_from(label_code.len()).ok().and_then(NonZeroU8::new);
-    let rest_of_comment = common.comment.strip_prefix(&label_code);
-
     // A car keeps its code when it moves to a place with a different setting.
     // The code can also come from the DCC record. If a person then changes the
     // car, the code goes where the place keeps its codes.
     //
     // TODO: Let a person remove a code that comes from the DCC record.
-    let (label_codes, comment) = match (digits, rest_of_comment) {
-        (Some(digits), _) if has_code_after_number => {
-            (LabelCodes::AfterRoadNumber(digits), common.comment)
-        }
-        (Some(digits), Some(rest)) => {
-            let rest = rest.trim_start().to_owned();
-            (LabelCodes::InComment(digits), rest)
-        }
-        _ => (of_place, common.comment),
-    };
-
-    let road_number = if has_code_after_number {
-        item.road_number.base
-    } else {
-        common.full_road_number
-    };
+    let label_codes = item.code_position().unwrap_or(of_place);
+    let values = item.car_values();
 
     ListedItem {
         item_type,
         label_codes,
         item_number: item.road_number.item_number.unwrap_or_default(),
-        values: CarValues {
-            road_name: common.road_name,
-            road_number,
-            label_code,
-            type_name,
-            length,
-            color,
-            weight,
-            built,
-            owner: common.owner,
-            comment,
-            ..CarValues::default()
-        },
+        values,
     }
 }
 
