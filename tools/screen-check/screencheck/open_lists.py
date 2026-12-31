@@ -50,15 +50,22 @@ def problems_in_list(page):
     return found
 
 
-def report_list(run, here, control, found):
-    """Reports the first problem of a list and the number of its other problems.
+def sum_up(found):
+    """Takes sentences that describe problems. Returns the first sentence and the number of other sentences.
 
-    The problems of one list often have one cause.
+    The problems of one list or one view often have the same cause. The function skips empty strings.
     """
     problems = list(dict.fromkeys(text for text in found if text))
-    if problems:
-        more = f", and {len(problems) - 1} more like this" if problems[1:] else ""
-        run.report.add(here, "focus-not-obscured", f"in the list that {control} opens: {problems[0]}{more}{NOTE}")
+    if not problems:
+        return ""
+    more = f", and {len(problems) - 1} more like this" if problems[1:] else ""
+    return f"{problems[0]}{more}{NOTE}"
+
+
+def report_list(run, here, control, found):
+    """Reports the problems of one list on one line."""
+    if problem := sum_up(found):
+        run.report.add(here, "focus-not-obscured", f"in the list that {control} opens: {problem}")
 
 
 def check_open_lists(run, target, views, look):
