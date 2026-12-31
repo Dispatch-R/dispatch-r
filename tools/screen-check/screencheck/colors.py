@@ -7,7 +7,7 @@ from itertools import combinations
 from playwright.sync_api import Error as PlaywrightError
 
 from .report import Place
-from .session import js, js_with
+from .session import click, js, js_with
 
 DEFICIENCIES = ["protanopia", "deuteranopia", "tritanopia", "achromatopsia"]
 # Lightness runs from 0 to 255. If the average lightness of two states differs
@@ -34,14 +34,17 @@ def forced_page(run, ctx, target, place):
 def toggle_looks_same(page, control):
     """True if a toggle control looks the same before and after a click. None if it cannot be tried."""
     selector = f'[data-control="{control}"]'
-    element = page.query_selector(selector)
-    if not element or not element.is_visible():
+    # Several controls can share one ID.
+    index = js(page, f"tapIndex({json.dumps(selector)})")
+    if index < 0:
         return None
+    element = page.locator(selector).nth(index)
     before = shot(element)
-    element.click(timeout=3000)
+    point = js(page, f"tapTarget({json.dumps(selector)})")
+    if not point or not click(page, *point):
+        return None
     page.wait_for_timeout(150)
-    element = page.query_selector(selector)
-    return bool(element and element.is_visible() and shot(element) == before)
+    return element.is_visible() and shot(element) == before
 
 
 def check_forced_colors(run, ctx, target, place):

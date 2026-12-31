@@ -689,8 +689,10 @@ attribute or a storage key, so the real interface can follow them too.
   an image or gradient: the solid color that hover contrast and `affordance` judge against.
 - **Mockups.** `data-mockup` once on a page that is a mockup, which allows the
   phrase "not in this mockup".
-- **Exemptions.** `data-check-skip` on a control that the tool must not press. If a radio button
-  has this mark, the tool also presses no arrow key in its group;
+- **Exemptions.** `data-check-skip` on a control that the tool must not press, or on an element
+  around such controls. Only the check `slow` presses the emergency stop, to measure how fast the page answers.
+  If a marked element is in front of another control, the tool does not press that control
+  either. If a radio button has this mark, the tool also presses no arrow key in its group;
   `data-live` on what changes by itself (a clock); `data-jmri-ok` where [JMRI](https://www.jmri.org/)
   may be named; `data-copy-ok` to skip the wording check on an element;
   `data-real-date` on a real (not model) date; `data-tap-ok`

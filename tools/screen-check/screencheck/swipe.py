@@ -6,6 +6,7 @@ GRID = (3, 6)  # columns and rows of start points for the up-and-down swipes
 SWIPE_PIXELS = 160  # how far each swipe drags
 SWIPE_STEPS = 10  # touch moves per swipe
 STEP_MS = 16  # between moves, so the swipe is about a frame per move
+HOLD_MS = 100  # how long the finger rests before it lifts, so that the page does not go on moving
 SETTLE_MS = 250  # the longest wait for the page to scroll after a swipe
 POLL_MS = 25  # how often it looks whether the page has scrolled yet
 SIDEWAYS_POINTS = 3  # columns and rows of start points over each sideways scroller's area
@@ -16,13 +17,15 @@ def swipe(page, client, x, y, dx, dy):
     """Drags a finger from (x, y) by (dx, dy). A negative dx moves the content left, and a negative dy moves it up.
 
     A touch gesture from Input.synthesizeScrollGesture does not scroll in headless Chromium
-    (https://www.chromium.org/). This function sends each touch event itself: a start, some moves, then an end.
+    (https://www.chromium.org/). This function sends each touch event itself: a start, some moves, a rest, then
+    an end.
     """
     client.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
     for step in range(1, SWIPE_STEPS + 1):
         point = {"x": x + dx * step / SWIPE_STEPS, "y": y + dy * step / SWIPE_STEPS}
         client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [point]})
         page.wait_for_timeout(STEP_MS)
+    page.wait_for_timeout(HOLD_MS)
     client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
 
 
@@ -55,7 +58,7 @@ def check_vertical(run, page, client, place):
     blocked = []
     for x, y in js(page, f"swipeGrid({GRID[0]}, {GRID[1]})"):
         page.evaluate("window.scrollTo(0, 0)")
-        if js(page, f"isDragSurface({x}, {y})"):
+        if js(page, f"skipsSwipe({x}, {y})"):
             continue
         probe = f"scrollSum({x}, {y}, 'y')"
         before = js(page, probe)
@@ -84,7 +87,7 @@ def blocked_sideways(page, client, index):
     blocked = []
     for x, y in sideways_points(page, index):
         js(page, f"prepareScroller({index})")  # back to the start, in view
-        if js(page, f"isDragSurface({x}, {y})"):
+        if js(page, f"skipsSwipe({x}, {y})"):
             continue
         swipe(page, client, x, y, -SWIPE_PIXELS, 0)
         if not scrolled_past(page, f"scrollerLeft({index})", 0):

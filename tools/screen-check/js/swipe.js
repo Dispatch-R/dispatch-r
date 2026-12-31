@@ -17,10 +17,23 @@
 
   // The swipe check skips a point if this returns true. It returns true on
   // anything that a person drags, such as a slider or a map marked data-drag.
-  // It also returns true on a fixed or sticky bar, such as the emergency stop.
-  isDragSurface(x, y) {
+  // It also returns true on a fixed or sticky bar, such as the emergency stop, and
+  // on or near a control that the tool must not press.
+  skipsSwipe(x, y) {
     const e = document.elementFromPoint(x, y);
+    if (!this.mayPressAt([x, y]) || this.isNearMarked(x, y)) return true;
     return !!(e && (e.closest('[data-drag]') || e.matches('input[type=range]') || this.barOf(e)));
+  },
+
+  // Returns true if a marked control is less than half a finger away. A browser
+  // gives a touch that lands beside a control to that control, and a control can
+  // act before the finger lifts.
+  isNearMarked(x, y) {
+    const HALF_FINGER = 22;
+    return this.showing('[data-estop], [data-check-skip]').some((e) => {
+      const r = e.getBoundingClientRect();
+      return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) < HALF_FINGER;
+    });
   },
 
   // The sum of the scroll positions of the window and everything under the point that scrolls.

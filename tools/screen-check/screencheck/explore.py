@@ -5,7 +5,7 @@ import time
 
 from .axe import analyze
 from .pixel import check_pixel_contrast
-from .session import bool_js, js
+from .session import bool_js, click, js
 
 CLICK_WAIT_MS = 100
 FRAME_MS = 34  # two frames: long enough for a transition a click started to be running
@@ -93,8 +93,8 @@ class Explorer:
             page = self.check_toggle(page, control)
         for control in js(page, "textFields()")[:MAX_TYPED_FIELDS]:
             page = self.check_typing(page, control)
-        for x, y, control in js(page, "cards()"):
-            page = self.click_card(page, x, y, control)
+        for index, control in enumerate(js(page, "cards()")):
+            page = self.click_card(page, index, control)
         return page
 
     def replay(self, page, path):
@@ -102,9 +102,8 @@ class Explorer:
         page = self.fresh(page)
         for control in path:
             pos = js(page, f"center({json.dumps(control)})")
-            if not pos:
+            if not pos or not click(page, *pos):
                 return page, False
-            page.mouse.click(*pos)
             wait_until_still(page)
         return page, True
 
@@ -163,7 +162,8 @@ class Explorer:
         """
         js(page, f"rememberPage({json.dumps(control)})")
         before = js(page, "snapshot()")
-        self.click_watching_animations(page, pos, control)
+        if not self.click_watching_animations(page, pos, control):
+            return False, page
         if not self.changed(page, before):
             if self.full and not js(page, f"focusFollowedLink({json.dumps(control)})"):
                 self.report.add(self.place, "dead-control", f"clicking {control} changed nothing")
@@ -187,15 +187,20 @@ class Explorer:
         return True, page
 
     def click_watching_animations(self, page, pos, control):
-        """Clicks, and reports [replayed-animation] if the click made animations start somewhere else."""
+        """Clicks, and reports [replayed-animation] if the click made animations start somewhere else.
+
+        Returns False if the tool must not click there.
+        """
         page.emulate_media(reduced_motion="no-preference")  # the checks otherwise run with motion reduced
         try:
             before = page.url
             js(page, "markAnimations()")
-            page.mouse.click(*pos)
+            if not click(page, *pos):
+                return False
             page.wait_for_timeout(ANIMATION_WAIT_MS)
             if page.url == before:
                 self.report.add_all(self.place, js(page, f"replayedAnimationProblems({json.dumps(control)})"))
+            return True
         finally:
             page.emulate_media(reduced_motion="reduce")
 
@@ -205,7 +210,8 @@ class Explorer:
         if not pos:
             return self.fresh(page)
         before = js(page, f"toggleState({json.dumps(control)})")
-        page.mouse.click(*pos)
+        if not click(page, *pos):
+            return self.fresh(page)
         page.wait_for_timeout(CLICK_WAIT_MS)
         after = js(page, f"toggleState({json.dumps(control)})")
         if not after or not before:
@@ -225,8 +231,7 @@ class Explorer:
     def check_typing(self, page, control):
         """[focus-kept] and [replayed-animation]: typing a character must leave the field focused, caret after it."""
         pos = js(page, f"center({json.dumps(control)})")
-        if pos:
-            page.mouse.click(*pos)
+        if pos and click(page, *pos):
             page.emulate_media(reduced_motion="no-preference")
             try:
                 js(page, "markAnimations()")
@@ -296,7 +301,8 @@ class Explorer:
         if not pos:
             return page
         before = js(page, "announceState()")
-        page.mouse.click(*pos)
+        if not click(page, *pos):
+            return self.fresh(page)
         page.wait_for_timeout(300)
         after = js(page, "announceState()")
         if not after["regions"]:
@@ -312,25 +318,32 @@ class Explorer:
         pos = js(page, f"center({json.dumps(control)})")
         if not pos:
             return page
-        page.mouse.click(*pos)
+        if not click(page, *pos):
+            return self.fresh(page)
         page.wait_for_timeout(300)
         once = js(page, "outcome()")
         page = self.fresh(page)
         pos = js(page, f"center({json.dumps(control)})")
         if not pos:
             return page  # the first tap's result hides the control on a fresh page too: nothing to compare
-        page.mouse.click(*pos)
+        click(page, *pos)
         page.wait_for_timeout(DOUBLE_TAP_GAP_MS)
-        page.mouse.click(*pos)
+        # The first click can put something else under the pointer.
+        if not click(page, *pos):
+            return self.fresh(page)
         page.wait_for_timeout(300)
         if js(page, "outcome()") != once:
             self.report.add(self.place, "double-tap", f"two quick clicks on {control} give a different result than one")
         return self.fresh(page)
 
-    def click_card(self, page, x, y, control):
+    def click_card(self, page, index, control):
         """[whole-card]: clicking a card's corner must do what its one control does."""
+        corner = js(page, f"cardCorner({index})")
+        if not corner:
+            return page
         before = js(page, "snapshot()")
-        page.mouse.click(x, y)
+        if not click(page, *corner):
+            return self.fresh(page)
         if self.changed(page, before):
             return self.fresh(page)
         self.report.add(self.place, "whole-card", f"clicking the corner of the card for {control} changed nothing")
@@ -339,7 +352,7 @@ class Explorer:
     def tab_through(self, page):
         """[focus], [focus-not-obscured] and [keyboard]: tab to every control and look at where focus lands."""
         count = min(js(page, "focusBaseline()"), TAB_LIMIT)
-        page.mouse.click(1, 1)
+        click(page, 1, 1)
         page.evaluate("document.activeElement && document.activeElement.blur()")
         walk = TabWalk(self.report, self.place)
         for _ in range(count + 3):

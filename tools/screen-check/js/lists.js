@@ -10,13 +10,22 @@
   // Lists the controls that open a list, a menu, or a dialog without leaving the page.
   popupOpeners() {
     return [...document.querySelectorAll('[data-control][aria-haspopup]:not([aria-haspopup=false])')]
-      .filter((e) => this.visible(e) && !e.disabled && this.mayPress(e))
+      .filter((e) => this.visible(e) && !e.disabled && this.mayPressEnter(e))
       .map((e) => e.getAttribute('data-control'));
   },
 
-  // Moves the keyboard focus to a control. Returns false if the page does not show the control.
+  // Returns false if the Enter key would press something that the tool must not
+  // press. In a text field, that key can press the first button of the form that
+  // submits it.
+  mayPressEnter(e) {
+    const submit = e.matches('input') && e.form && [...e.form.elements].find((x) => x.type === 'submit');
+    return this.mayPress(e) && (!submit || this.mayPress(submit));
+  },
+
+  // Moves the keyboard focus to a control, so that the tool can press Enter.
+  // Returns false if the page shows no such control that the tool may press.
   focusControl(id) {
-    const e = this.showing('[data-control="' + id + '"]')[0];
+    const e = this.showing('[data-control="' + id + '"]').find((x) => this.mayPressEnter(x));
     if (e) e.focus();
     return !!e && document.activeElement === e;
   },

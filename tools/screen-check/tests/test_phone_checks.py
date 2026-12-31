@@ -153,6 +153,17 @@ class NeverPressesWhatCouldMoveATrain(unittest.TestCase):
             page.set_content(HEAD % ("", body))
             self.assertEqual(js(page, "cards()"), [])
 
+    def test_the_corner_of_a_card_far_down_the_page_is_clicked(self):
+        # The tool has to scroll to the second card, and a click on that card has to change the page.
+        style = "<style>[data-card] {padding: 30px; margin-bottom: 2000px} button {border: 1px solid #000}</style>"
+        card = '<div data-card %s><button data-control="%s">Open %s</button></div>'
+        works = "onclick=\"document.querySelector('h1').textContent = 'Opened'\""
+        body = style + card % (works, "near", "near") + card % (works, "far", "far")
+        self.assertEqual(problems("whole-card", "", body), [])
+        found = problems("whole-card", "", style + card % (works, "near", "near") + card % ("", "far", "far"))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("the card for far", found[0])
+
 
 class SettingsPersist(unittest.TestCase):
     """A look chosen in the person menu must survive a view change and a reload."""

@@ -10,7 +10,7 @@ from .equalaccess import check_equal_access
 from .explore import Explorer, wait_until_still
 from .help_text import help_problems
 from .pixel import check_field_edges, check_pixel_contrast
-from .session import BlankPage, bool_js, js
+from .session import BlankPage, bool_js, click, js
 from .sizes import is_phone
 from .swipe import check_swipe_scroll
 from .visual import baseline_or_compare, save_for_sheet
@@ -135,10 +135,10 @@ class Sweep:
     def click_home(self, ctx, place, home):
         """[home]: clicking Home must reach the home view."""
         page = self.run.open(ctx, self.target, place)
-        page.mouse.click(home["x"], home["y"])
+        clicked = click(page, home["x"], home["y"])
         page.wait_for_timeout(300)
         fragment = urllib.parse.urlparse(page.url).fragment
-        if fragment not in ("", self.run.args.home_view.lstrip("#")):
+        if clicked and fragment not in ("", self.run.args.home_view.lstrip("#")):
             self.report.add(place, "home", "clicking Home went to " + page.url.split("/")[-1] + ", not home")
         page.close()
 
