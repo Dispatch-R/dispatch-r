@@ -20,13 +20,14 @@ that you need is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 | Which experiments helped? | [Trials](trials.md) |
 | Which model and which effort level fit a task? | [Choose a model](choose-a-model.md) |
 | Which ideas come from other projects? | [Borrowed ideas](borrowed-ideas.md) |
+| How much does a task cost? | [Costs](costs.md) |
 | Which rules does an agent follow in this repository? | [Rules for LLM coding agents](../docs/process/llm-agents.md) |
 | How is the work of an agent reviewed? | [Reviews](../docs/process/review.md) |
 | Which programs check the work? | [Checks](../docs/process/checks.md) |
 
-TODO: Add pages that explain how a task becomes a merged change, what an agent
-writes down for the next session, how several agents work in parallel, and what
-a task costs. Without those pages, nobody can copy the whole process.
+TODO: Add pages on how a task becomes a merged change, on notes for the next
+session, and on parallel agents. Without those pages, nobody can copy
+the whole process.
 
 ## What a page looks like
 

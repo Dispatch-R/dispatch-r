@@ -13,7 +13,7 @@ this page.
 |---|---|---|
 | Treat each change to the way agents work as a trial. Many changes show no clear effect. | [How Do Coding-Agent Harnesses Self-Evolve?](https://arxiv.org/abs/2610.34938) | [Trials](trials.md) |
 | Start with low effort. If a check fails, use more. | [What Effort Level Should I Choose?](https://arxiv.org/abs/2610.34491) | [Choose a model](choose-a-model.md) |
-| Estimate the cost of a task from the cost of past tasks. In the study, agents predicted far too few input tokens for their own work. After the authors corrected for that, the predictions were more accurate than estimates from past tasks. One prediction used 13% of the tokens of a task. | [How Do AI Agents Spend Your Money?](https://arxiv.org/abs/2604.22750) | TODO: Add the page about the cost of a task. Others need that page to copy the method. |
+| Estimate the cost of a task from the cost of past tasks. In the study, agents predicted far too few input tokens for their own work. After the authors corrected for that, the predictions were more accurate than estimates from past tasks. One prediction used 13% of the tokens of a task. | [How Do AI Agents Spend Your Money?](https://arxiv.org/abs/2604.22750) | Our page gives [how often our estimates were right](costs.md#how-often-our-estimates-were-right). |
 
 ## Ideas that we want to try
 
