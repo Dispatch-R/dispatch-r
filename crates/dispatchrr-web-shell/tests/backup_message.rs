@@ -1,5 +1,5 @@
-//! Checks the line about failed backups. These tests run without a browser. A
-//! fake server in this file answers the page.
+//! Checks the message about failed backups. These tests run without a browser.
+//! A fake server in this file answers the page.
 
 mod common;
 #[path = "../../dispatchrr-inventory-screens/tests/screen/mod.rs"]
@@ -12,7 +12,7 @@ use dioxus::core::anyhow;
 use dioxus::prelude::*;
 use dispatchrr_core::backup::{BackupFailure, BackupProblem, BackupState};
 use dispatchrr_web_shell::Home;
-use dispatchrr_web_shell::backup_message::Backups;
+use dispatchrr_web_shell::backup_message::{BackupMessage, Backups};
 use dispatchrr_web_shell::browser::{Answer, BrowserTask};
 use dispatchrr_web_shell::frame::{Job, JobGroup, show_frame};
 use dispatchrr_web_shell::requests::RequestTimes;
@@ -27,7 +27,11 @@ const TIMES: RequestTimes = RequestTimes {
 };
 const SEVERAL_ANSWERS: Duration = Duration::from_millis(60);
 
-const LINE: &str = r#"class="backup-line""#;
+const LINE: &str = r#"data-control="backup""#;
+const TITLE: &str = "Changes since [8:15 PM] have no backup";
+const FULL: &str =
+    "They are saved. The disk with the layout's folder is full. Make room on that disk.";
+const CLOSE: &str = "close-backup-message";
 
 #[derive(Default)]
 struct Server {
@@ -60,6 +64,7 @@ fn failure(reason: BackupProblem, failed_tries: u32) -> BackupFailure {
         reason,
         failed_tries,
         last_backup: Some(15),
+        are_changes_saved: true,
     }
 }
 
@@ -109,6 +114,7 @@ fn SearchView() -> Element {
 
     rsx! {
         h1 { "Shop" }
+        BackupMessage {}
         input {
             placeholder: String::from("Find"),
             value: typed(),
@@ -145,6 +151,14 @@ fn heard(text: &str) -> String {
     format!(r#"<p role="status" class="hidden-text" data-announce="">{text}</p>"#)
 }
 
+async fn page_with_open_message(reason: BackupProblem) -> Screen {
+    server_fails(reason, 2);
+    let mut page = open_page();
+    page.run_until_shown(LINE).await;
+    page.click("backup");
+    page
+}
+
 #[tokio::test]
 async fn the_line_shows_after_the_second_failed_try_and_goes_away_after_a_backup() {
     server_fails(BackupProblem::FolderNotFound, 1);
@@ -154,7 +168,7 @@ async fn the_line_shows_after_the_second_failed_try_and_goes_away_after_a_backup
 
     server_fails(BackupProblem::FolderNotFound, 2);
     page.run_until_heard("No backup since [8:15 PM]").await;
-    page.assert_shows(&[LINE], &[]);
+    page.assert_shows(&[LINE, "aria-expanded=false", "See why"], &[TITLE]);
     page.run_until_heard("").await;
     page.assert_shows(&[LINE], &[]);
 
@@ -177,6 +191,33 @@ async fn the_line_is_in_a_wide_top_bar_or_below_a_narrow_one() {
         let is_before_settings = html.find(LINE) < html.find("your-settings");
         assert_eq!(is_before_settings, has_wide_bar, "{html}");
     }
+}
+
+#[tokio::test]
+async fn the_line_opens_and_closes_a_message() {
+    let mut page = page_with_open_message(BackupProblem::FolderDiskFull).await;
+    page.assert_shows(&[LINE, "aria-expanded=true", TITLE, FULL], &[]);
+
+    page.click(CLOSE);
+    page.assert_shows(&[LINE, "aria-expanded=false"], &[TITLE]);
+
+    page.click("backup");
+    page.assert_shows(&[TITLE], &[]);
+    page.click("backup");
+    page.assert_shows(&[LINE], &[TITLE]);
+}
+
+#[tokio::test]
+async fn the_message_goes_away_after_a_backup() {
+    let mut page = page_with_open_message(BackupProblem::FolderDiskFull).await;
+    server_has(None);
+    page.run_until_heard("Every change has a backup.").await;
+    page.assert_shows(&[], &[LINE, TITLE]);
+
+    // The next problem shows only the line. The person has to open the message.
+    server_fails(BackupProblem::FolderDiskFull, 2);
+    page.run_until_shown(LINE).await;
+    page.assert_shows(&[], &[TITLE]);
 }
 
 // If the server starts again, it first has no news about the backups. It then
@@ -230,7 +271,7 @@ async fn an_open_panel_stays_open_when_the_line_comes() {
 }
 
 #[tokio::test]
-async fn a_person_can_keep_typing_while_the_line_comes_and_goes() {
+async fn a_person_can_keep_typing_while_the_line_and_the_message_come_and_go() {
     server_has(None);
     let mut page = open_page();
     page.set_state("#shop");
@@ -239,12 +280,62 @@ async fn a_person_can_keep_typing_while_the_line_comes_and_goes() {
 
     server_fails(BackupProblem::FolderDiskFull, 2);
     page.run_until_shown(LINE).await;
-    page.assert_shows(&[text], &[]);
+    page.click("backup");
+    page.assert_shows(&[TITLE, text], &[]);
 
     server_has(None);
     page.run_until("no line", |page| !page.html().contains(LINE))
         .await;
-    page.assert_shows(&[text], &[]);
+    page.assert_shows(&[text], &[TITLE]);
+}
+
+// In a browser, the message closes when a person goes to another page. The code
+// for that is in browser.rs, and this test does not run it.
+#[tokio::test]
+async fn the_message_is_below_the_heading_of_every_page() {
+    let mut page = page_with_open_message(BackupProblem::FolderDiskFull).await;
+
+    for address in ["#home", "#shop", "#no-such-view"] {
+        page.set_state(address);
+        page.assert_shows(&[r#"</h1><section class="backup-message""#], &[]);
+    }
+}
+
+#[tokio::test]
+async fn each_reason_has_its_own_text() {
+    let reasons = [
+        (BackupProblem::FolderNotFound, "Check that its drive"),
+        (BackupProblem::NoPermission, "isn't allowed to write"),
+        (BackupProblem::Other, "The backup failed. Dispatch-R's log"),
+    ];
+
+    for (reason, text) in reasons {
+        let page = page_with_open_message(reason).await;
+        page.assert_shows(&["They are saved. ", text], &[]);
+    }
+}
+
+#[tokio::test]
+async fn a_change_that_can_be_lost_is_not_called_saved() {
+    let reasons = [
+        (
+            BackupProblem::DamagedData,
+            "The backup failed. Dispatch-R's log",
+        ),
+        (BackupProblem::OwnDiskFull, "that runs Dispatch-R is full"),
+        (BackupProblem::FolderNotFound, "Check that its drive"),
+    ];
+
+    for (reason, text) in reasons {
+        server_has(Some(BackupFailure {
+            are_changes_saved: false,
+            ..failure(reason, 2)
+        }));
+        let mut page = open_page();
+        page.run_until_shown(LINE).await;
+        page.click("backup");
+        page.assert_shows(&[TITLE, text, "Close message"], &["They are saved"]);
+    }
 }
 
 #[tokio::test]
@@ -255,5 +346,10 @@ async fn a_layout_without_any_backup_shows_no_time() {
     }));
     let mut page = open_page();
     page.run_until_heard("No backup yet").await;
-    page.assert_shows(&[LINE], &["since"]);
+    page.assert_shows(&[LINE, "No backup yet"], &["since"]);
+    page.click("backup");
+    page.assert_shows(
+        &["This layout has no backup yet", "Your changes are saved. "],
+        &["since"],
+    );
 }

@@ -6,13 +6,17 @@ use std::cell::RefCell;
 use std::future::pending;
 use std::time::Duration;
 
+use common::use_settings;
 use dioxus::core::anyhow;
 use dioxus::prelude::*;
 use dispatchrr_core::TextFile;
 use dispatchrr_equipment::{CommonType, InventoryItem};
 use dispatchrr_inventory::{ItemList, LayoutPart, UnreadablePart};
-use dispatchrr_inventory_screens::{FindPage, LayoutItems, TEXT_FILES};
+use dispatchrr_inventory_screens::{FindPage, LayoutItems, SHOP, TEXT_FILES};
+use dispatchrr_web_shell::Home;
+use dispatchrr_web_shell::backup_message::Backups;
 use dispatchrr_web_shell::browser::{Answer, BrowserTask};
+use dispatchrr_web_shell::frame::show_frame;
 use dispatchrr_web_shell::requests::RequestTimes;
 use dispatchrr_web_shell::words::Words;
 use futures_timer::Delay;
@@ -20,6 +24,8 @@ use gibberish::untranslated_text;
 use made_up_items::boxcar;
 use screen::LAST_BUTTON;
 
+#[path = "../../dispatchrr-web-shell/tests/common/mod.rs"]
+mod common;
 #[path = "../../dispatchrr-web-shell/tests/common/gibberish.rs"]
 mod gibberish;
 mod made_up_items;
@@ -819,4 +825,63 @@ async fn every_message_comes_from_a_text_file() {
         })
         .await;
     assert_eq!(untranslated_text(&above_the_search_box(&screen)), [""; 0]);
+}
+
+fn failed_backup(_: &'static str) -> BrowserTask<Result<Answer>> {
+    let report = include_str!("../../dispatchrr-core/tests/made-up-backup-state.json");
+
+    Box::pin(async move {
+        Ok(Answer {
+            status: 200,
+            etag: None,
+            time: 0.0,
+            text: Box::pin(async move { Ok(report.to_owned()) }),
+        })
+    })
+}
+
+// The frame has the line that opens the message about failed backups.
+#[component]
+fn PageInFrame() -> Element {
+    use_context_provider(|| {
+        let time = |_| Ok("[8:15 PM]".to_owned());
+        Backups::new(failed_backup, time, ONCE)
+    });
+    let files = [
+        dispatchrr_web_shell::words::TEXT_FILES,
+        dispatchrr_equipment::TEXT_FILES,
+        TEXT_FILES,
+    ];
+    let words = Words::new(&files.concat(), &[])?;
+    use_context_provider(|| words);
+    use_context_provider(|| {
+        let time = |_| {
+            Ok((
+                "[Wednesday, November 25]".to_owned(),
+                "[8:15 PM]".to_owned(),
+            ))
+        };
+        LayoutItems::new(fake_download, time, ONCE)
+    });
+    show_frame(Home, &[SHOP], "#shop", use_settings())
+}
+
+#[tokio::test]
+async fn the_message_about_backups_is_below_the_heading() {
+    let message = r#"</h1><section class="backup-message""#;
+
+    for (has_list, contents) in [(false, TRY_AGAIN), (true, SEARCH_BOX)] {
+        if has_list {
+            reply_with_list(None, "Boxcar");
+        } else {
+            reply(Reply::NoServer);
+        }
+
+        let mut page = Screen::draw(VirtualDom::new(PageInFrame), true);
+        page.run_until_shown(contents).await;
+        page.run_until_shown("backup-line").await;
+        page.assert_shows(&[], &[message]);
+        page.click("backup");
+        page.assert_shows(&[message, contents], &[]);
+    }
 }

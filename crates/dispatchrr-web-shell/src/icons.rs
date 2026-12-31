@@ -11,6 +11,7 @@ use dioxus::prelude::*;
 pub(crate) const HOME_ICON: &str = "M3 11L12 3l9 8v10h-6v-6H9v6H3z";
 pub(crate) const MORE_ICON: &str = "M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z";
 pub(crate) const PERSON_ICON: &str = "M8 8a4 4 0 108 0 4 4 0 10-8 0M4 21a8 8 0 0116 0";
+pub(crate) const WARNING_ICON: &str = "M12 3L2 20h20zM12 10v4M12 17v.01";
 
 pub(crate) fn draw_icon(lines: &str) -> Element {
     rsx! {

@@ -9,6 +9,7 @@
 
 use dioxus::prelude::*;
 
+use crate::backup_message::BackupMessage;
 use crate::words::message;
 
 /// Dispatch-R opens this view first.
@@ -19,7 +20,8 @@ pub const HOME: &str = "home";
 pub struct View {
     /// The address `/#shop` opens the view named `shop`.
     pub name: &'static str,
-    /// Draws the title and the contents of the view.
+    /// Draws the title and the contents of the view. Put a [`BackupMessage`]
+    /// below the `h1` heading.
     pub draw: fn() -> Element,
 }
 
@@ -54,6 +56,7 @@ fn NoSuchView() -> Element {
     rsx! {
         document::Title { {page_title} }
         h1 { {heading} }
+        BackupMessage {}
         p {
             a { href: "#{HOME}", "data-control": "go-home", "data-home": "", {go_home} }
         }

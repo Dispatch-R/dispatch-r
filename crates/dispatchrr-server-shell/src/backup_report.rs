@@ -9,6 +9,7 @@
 
 use std::error::Error;
 use std::io::{self, ErrorKind};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
@@ -42,18 +43,31 @@ pub struct BackupReport(Arc<Shared>);
 struct Shared {
     state: Mutex<BackupState>,
     answer: AnswerSource,
+    // The value is false until Dispatch-R has opened the database and found no
+    // damage. If a copy fails because of the database, the value is false until
+    // a copy works.
+    has_good_database: AtomicBool,
 }
 
 impl BackupReport {
     /// Starts with the answer that Dispatch-R has not tried a backup yet.
     pub fn new(answer: AnswerSource) -> Self {
         let state = Mutex::default();
-        let report = Self(Arc::new(Shared { state, answer }));
+        let report = Self(Arc::new(Shared {
+            state,
+            answer,
+            has_good_database: AtomicBool::new(false),
+        }));
         report.change(|_| {});
         report
     }
 
+    pub(crate) fn set_has_good_database(&self, is_good: bool) {
+        self.0.has_good_database.store(is_good, Ordering::Relaxed);
+    }
+
     pub(crate) fn worked(&self) {
+        self.set_has_good_database(true);
         self.change(|state| {
             *state = BackupState {
                 was_tried: true,
@@ -62,7 +76,27 @@ impl BackupReport {
         });
     }
 
+    /// Reports a copy that failed.
+    pub(crate) fn copy_failed(
+        &self,
+        problem: &Problem,
+        access: &LayoutAccess,
+        last_backup: Option<UtcDateTime>,
+    ) {
+        if let Some(DatabaseCopyError::Database(error)) = problem.downcast_ref()
+            && !error.is_disk_full()
+        {
+            self.set_has_good_database(false);
+        }
+
+        self.failed(reason_for(problem, access), last_backup);
+    }
+
     pub(crate) fn failed(&self, reason: BackupProblem, last_backup: Option<UtcDateTime>) {
+        // On a full disk, Dispatch-R cannot save a new change.
+        let are_changes_saved = self.0.has_good_database.load(Ordering::Relaxed)
+            && reason != BackupProblem::OwnDiskFull;
+
         self.change(|state| {
             let earlier_tries = state.failure.as_ref().map_or(0, |last| last.failed_tries);
             state.was_tried = true;
@@ -70,6 +104,7 @@ impl BackupReport {
                 reason,
                 failed_tries: earlier_tries.saturating_add(1),
                 last_backup: last_backup.map(|time| time.unix_timestamp() * 1000),
+                are_changes_saved,
             });
         });
     }
@@ -88,7 +123,7 @@ impl BackupReport {
             || matches!(problem.downcast_ref(), Some(RunningMarkError::InUse));
 
         if !is_elsewhere || self.has_failure() {
-            self.failed(reason_for(problem, access), last_backup);
+            self.copy_failed(problem, access, last_backup);
         }
     }
 

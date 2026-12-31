@@ -36,7 +36,7 @@ use dispatchrr_core::{PermanentId, PermanentIdMaker};
 use dispatchrr_layout_data::{CopyError, LayoutDatabase, SaveMark};
 use time::UtcDateTime;
 
-use crate::backup_report::{BackupReport, reason_for};
+use crate::backup_report::BackupReport;
 use crate::backups::backup_folder;
 use crate::database_copy::{
     DatabaseCopyError, copy_database, delete_old_backups, newest_copy_number, write_database_copy,
@@ -180,9 +180,10 @@ impl DatabaseCopier {
 
             match &answer {
                 Ok(_) => self.report.worked(),
-                Err(problem) => self
-                    .report
-                    .failed(reason_for(problem, &self.access), self.known.last_contact()),
+                Err(problem) => {
+                    self.report
+                        .copy_failed(problem, &self.access, self.known.last_contact());
+                }
             }
 
             if is_last {
@@ -331,6 +332,7 @@ enum Logged {
     Nothing,
     OldCopy,
     NewCopy,
+    DamagedDatabase,
 }
 
 fn log_answer(answer: &Result<Option<Problem>, Problem>, logged: &mut Logged) {
@@ -348,6 +350,12 @@ fn new_log_line(answer: &Result<Option<Problem>, Problem>, logged: &mut Logged) 
             "solved: the copies of the database work again".to_owned(),
         ),
         Ok(Some(problem)) => (Logged::OldCopy, problem.to_string()),
+        Err(problem) if is_damage(problem) => (
+            Logged::DamagedDatabase,
+            format!(
+                "{problem}. If the layout's folder has a good copy, Dispatch-R repairs the database at its next start"
+            ),
+        ),
         Err(problem) => (Logged::NewCopy, problem.to_string()),
     };
 
@@ -355,9 +363,16 @@ fn new_log_line(answer: &Result<Option<Problem>, Problem>, logged: &mut Logged) 
     (last != current).then_some(line)
 }
 
+fn is_damage(problem: &Problem) -> bool {
+    matches!(problem.downcast_ref(), Some(DatabaseCopyError::Database(error)) if error.is_damage())
+}
+
 #[cfg(test)]
 mod tests {
+    use dispatchrr_layout_data::CopyError;
+
     use super::{Logged, new_log_line};
+    use crate::database_copy::DatabaseCopyError;
 
     #[test]
     fn a_problem_is_logged_only_when_it_starts_changes_or_ends() {
@@ -379,5 +394,17 @@ mod tests {
         for (answer, line) in answers {
             assert_eq!(new_log_line(&answer, &mut logged).as_deref(), line);
         }
+    }
+
+    // The page sends a person to the log if the database is damaged.
+    #[test]
+    fn the_log_names_damage_after_another_problem() {
+        let mut logged = Logged::NewCopy;
+        let damage = CopyError::Damaged("a bad row".to_owned());
+        let answer = Err(DatabaseCopyError::Database(damage).into());
+        let line = new_log_line(&answer, &mut logged).unwrap();
+        assert!(line.contains("is damaged: a bad row. If"), "{line}");
+        assert!(line.ends_with("repairs the database at its next start"));
+        assert_eq!(new_log_line(&answer, &mut logged), None);
     }
 }

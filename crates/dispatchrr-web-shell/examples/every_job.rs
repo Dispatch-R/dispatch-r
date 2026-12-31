@@ -8,6 +8,7 @@
 use dioxus::prelude::*;
 use dispatchrr_core::{MessageError, TextFile};
 use dispatchrr_web_shell::Home;
+use dispatchrr_web_shell::backup_message::BackupMessage;
 use dispatchrr_web_shell::browser::show_page;
 use dispatchrr_web_shell::frame::{Job, JobGroup};
 use dispatchrr_web_shell::looks::Look;
@@ -152,5 +153,6 @@ fn example_view(heading: Result<String, MessageError>) -> Element {
     rsx! {
         document::Title { "{heading} - Dispatch-R" }
         h1 { {heading} }
+        BackupMessage {}
     }
 }

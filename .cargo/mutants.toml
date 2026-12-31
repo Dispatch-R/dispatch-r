@@ -46,4 +46,8 @@ exclude_re = [
   # still closed when its value is dropped. Only the error from closing is lost.
   # A test cannot cause that error.
   "replace LayoutDatabase::close -> Result<\\(\\), OpenError> with Ok\\(\\(\\)\\)",
+  # Skip the change from `||` to `&&` in `Backups::hide`. The code there asks the
+  # browser two questions about the keyboard focus. `cargo test` runs without a
+  # browser. Both answers are then "no", and `&&` gives the same result as `||`.
+  "replace \\|\\| with && in Backups::hide",
 ]

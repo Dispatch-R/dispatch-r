@@ -118,13 +118,40 @@ main:focus-visible {
 .backup-line {
   border-block-end: 1px solid var(--border);
   background: var(--warning);
+}
+
+.backup-line button {
+  border: 1px solid var(--warning-text);
+  border-radius: 8px;
+  background: var(--warning);
   color: var(--warning-text);
+  cursor: pointer;
+  font: inherit;
   font-weight: 700;
 }
 
 .top-bar .backup-line {
   border: 0;
+  background: none;
+}
+
+.backup-message {
+  border: 1px solid var(--border);
   border-radius: 8px;
+  background: var(--surface);
+}
+
+.message-buttons button {
+  border: 1px solid var(--quiet-text);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.message-buttons button:hover {
+  background: var(--raised);
 }
 
 .job-group {
