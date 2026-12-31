@@ -21,10 +21,14 @@ If a pull request changes only the documents and the review scripts listed in
 - the speed tests, the mutation tests, and the coverage
 
 The other checks still run. The job `check` runs the tests of the review
-scripts. If a slow check starts to read one of the listed documents, take that
-document off the list. If a slow check starts to use one of the listed scripts,
-`scripts/tests/test-documents-only.sh` fails until you take that script off the
-list.
+scripts. If a slow check starts to read one of the listed documents or to use
+one of the listed scripts, take that file off the list. If you add a Markdown
+file, find out whether a slow check needs it. If no slow check needs the file,
+add it to the list. If a slow check needs the file, add the file and the name of
+the check to `scripts/tests/test-documents-only.sh`. That test fails if a
+Markdown file is neither on the list nor named in the test. The test also fails
+if it finds that a slow check uses a file on the list. The comments
+in the test give examples of uses that the test cannot find.
 
 First install [pre-commit](https://pre-commit.com) and a few other tools with
 `pip install -r tools/requirements-dev.txt`. Then run the command below. It

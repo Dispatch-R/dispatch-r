@@ -50,7 +50,8 @@ MORE_THAN_COMMENTS = [
     ("a comment that ends a command", "a.sh", "echo a \\\n  b\n", "echo a \\\n  # c\n  b\n"),
     ("a settings file", "a.toml", "# Old\n", "# New\n"),
     ("a README of a crate", "crates/a/README.md", "Old\n", "New\n"),
-    ("the document that a test reads", "docs/process/review.md", "Old\n", "New\n"),
+    ("the review document that a test reads", "docs/process/review.md", "Old\n", "New\n"),
+    ("the plugin page that a test reads", "agent-workflow/plugin/README.md", "Old\n", "New\n"),
     ("a new file", RUST, None, "// New.\n"),
     ("a deleted file", RUST, "// Old.\n", None),
 ]

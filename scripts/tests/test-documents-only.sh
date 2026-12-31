@@ -50,7 +50,11 @@ commit "Start"
 
 expect_files true docs/VISION.md
 expect_files true README.md _typos.toml docs/architecture/0001-outline.md docs/requirements/inventory.md
+expect_files true .agents/agents/reviewer.md .claude/agents/reviewer.md docs/process/review.md
+expect_files true agent-workflow/README.md agent-workflow/plugin/README.md
 expect_files false docs/VISION.md crates/server/src/main.rs README.md
+expect_files false agent-workflow/README.md agent-workflow/plugin/build.py
+expect_files false .claude/settings.json
 expect_files false Cargo.toml
 expect_files false crates/server/README.md
 expect_files false tools/screen-check/README.md
@@ -109,6 +113,24 @@ readers=$(awk '
 ' "$root/.github/workflows/ci.yml" | xargs)
 [ "$readers" = "$slow" ] || fail "these jobs read documents_only: $readers. The test expects: $slow"
 
+without_comments='/^[[:space:]]*\(#\|\/\/[\/!]*\)\([[:space:]]\|$\)/d'
+
+# Prints the text of the slow jobs. The function also prints the container files,
+# Cargo's settings, and the files in crates/ and tools/. It leaves out Markdown
+# files and lines that hold only a comment. The first argument is the folder of
+# the repository. Each argument after that names more files for git to leave out.
+slow_job_text() (
+    cd "$1" || exit 2
+    shift
+    # The job web-page-browser is slow too. It checks the page that the job
+    # web-page-build made.
+    for job in $slow web-page-browser; do
+        job_text .github/workflows/ci.yml "$job"
+    done | sed "$without_comments"
+    git ls-files -z -- Dockerfile .dockerignore Cargo.toml .cargo crates tools ':!*.md' "$@" |
+        xargs -0 sed "$without_comments"
+)
+
 # Prints every file in scripts/ that the slow jobs use. A job can run a script
 # itself. The container image, the code in crates/ and tools/, and the other
 # scripts can use scripts too. The function looks for the name of each script in
@@ -120,14 +142,7 @@ used_by_slow_jobs() (
     cd "$1" || exit 2
     text=$(mktemp)
     trap 'rm -f "$text"' EXIT
-    without_comments='/^[[:space:]]*\(#\|\/\/[\/!]*\)\([[:space:]]\|$\)/d'
-
-    # The browsers check the page that the slow job web-page-build made.
-    for job in $slow web-page-browser; do
-        job_text .github/workflows/ci.yml "$job"
-    done | sed "$without_comments" >"$text"
-    git ls-files -z -- Dockerfile .dockerignore Cargo.toml .cargo crates tools ':!*.md' |
-        xargs -0 sed "$without_comments" >>"$text"
+    slow_job_text . >"$text"
 
     unused=$(git ls-files -- scripts)
     found=yes
@@ -182,6 +197,92 @@ for script in $used; do
     echo "one more line" >>"$script"
     commit "$script"
     expect false HEAD^ "a slow job uses $script. Take it off the list in scripts/documents-only.sh"
+done
+
+is_listed() {
+    sh "$root/scripts/documents-only.sh" --is-document "$1"
+}
+
+# Prints each listed page that a slow job reads. The function looks for the name
+# of the page in the text of the slow jobs and in the scripts that they use.
+# Many folders have a README.md, so for a README.md the function looks for the
+# name of the folder together with the name of the file. The function skips
+# grade.py, try_jobs.py, and the tests of the screen checker, because no slow job
+# runs them. It also skips rubric.py, because only those skipped files import it.
+# The function cannot find a job that reads the README.md in the main folder,
+# reads a whole folder, or builds the name of a page from parts.
+listed_pages_read_by_slow_jobs() (
+    cd "$1" || exit 2
+    text=$(mktemp)
+    trap 'rm -f "$text"' EXIT
+    checker=:!tools/screen-check
+    slow_job_text . "$checker/tests" "$checker/grade.py" "$checker/try_jobs.py" "$checker/screencheck/rubric.py" >"$text"
+    for script in $(used_by_slow_jobs .); do
+        case $script in *.md) ;; *) sed "$without_comments" "$script" >>"$text" ;; esac
+    done
+
+    git ls-files -- '*.md' ':!README.md' | while IFS= read -r page; do
+        is_listed "$page" || continue
+        name=$(basename "$page")
+        [ "$name" != README.md ] || name=$(basename "$(dirname "$page")")/README.md
+        name=$(echo "$name" | sed 's/\./\\./g')
+        ! grep -aqE "(^|[^A-Za-z0-9_-])$name" "$text" || echo "$page"
+    done
+)
+
+# If a page is not on the list in scripts/documents-only.sh, every job runs after
+# a change to that page. For each page that a slow job needs, this function names
+# the job. If a slow job needs your new page, add the page and the job here. If no
+# slow job needs the page, put it on the list in scripts/documents-only.sh.
+job_that_needs() {
+    case $1 in
+        # The build of the container image copies the whole folder crates/.
+        crates/*) echo container ;;
+        docs/install.md) echo container ;;
+        docs/design/ux-foundation.md) echo web-page-browser ;;
+        # TODO: ask the project's owner whether these pages may go on the list. No
+        # slow job reads them, but a change to one of them still runs every job.
+        .github/pull_request_template.md | other-layouts/README.md) echo none ;;
+        scripts/comment-density/README.md) echo none ;;
+        tools/layout-roundtrip/README.md | tools/screen-check/README.md) echo none ;;
+        *) return 1 ;;
+    esac
+}
+
+# Prints each Markdown file that is neither on the list nor in `job_that_needs`.
+# The function also prints a file that is in both places.
+undecided_pages() {
+    git -C "$1" ls-files -- '*.md' | while IFS= read -r page; do
+        places=0
+        ! is_listed "$page" || places=$((places + 1))
+        ! job_that_needs "$page" >/dev/null || places=$((places + 1))
+        [ "$places" -eq 1 ] || echo "$page"
+    done
+}
+
+# This part of the test adds pages to the example. The scripts two.sh and three.py
+# each read one of the pages. A comment in one.sh names a third page. The
+# function `job_that_needs` names every page in crates/, but the page in
+# new-folder/ is neither in that function nor on the list.
+mkdir -p "$example/agent-workflow" "$example/crates/a" "$example/docs/process" "$example/new-folder"
+echo 'cat agent-workflow/README.md' >>"$example/scripts/two.sh"
+echo 'open("docs/process/checks.md")' >"$example/scripts/three.py"
+echo '# See docs/VISION.md.' >>"$example/scripts/one.sh"
+for page in agent-workflow/README.md crates/a/README.md docs/process/checks.md docs/VISION.md new-folder/page.md; do
+    touch "$example/$page"
+done
+git -C "$example" add .
+read_pages=$(listed_pages_read_by_slow_jobs "$example" | xargs)
+[ "$read_pages" = "agent-workflow/README.md docs/process/checks.md" ] ||
+    fail "the test should find the two pages that the slow job of the example reads, but it found: $read_pages"
+undecided=$(undecided_pages "$example")
+[ "$undecided" = new-folder/page.md ] || fail "the test should find only new-folder/page.md in the example, but it found: $undecided"
+
+for page in $(listed_pages_read_by_slow_jobs "$root"); do
+    fail "a slow job reads $page. Take it off the list in scripts/documents-only.sh, and add it to job_that_needs in this test"
+done
+for page in $(undecided_pages "$root"); do
+    fail "$page has to be in exactly one place: the list in scripts/documents-only.sh or job_that_needs in this test. If no slow job reads the page, use the list"
 done
 
 # The job `web-page` has to fail if no browser checked a change to the program.
