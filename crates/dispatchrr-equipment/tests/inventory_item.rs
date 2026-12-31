@@ -1,7 +1,12 @@
 //! Some locomotives have only an equipment record. Others have only a DCC
-//! record. These tests check that we can find both types of locomotive.
+//! record. These tests check that we can find both types of locomotive. Another
+//! test reads the values of a car.
 
-use dispatchrr_equipment::{InventoryItem, ItemKeys, ModelDetails, RecordKeys, RoadNumber};
+use std::num::NonZeroU8;
+
+use dispatchrr_equipment::{
+    CopyForm, InventoryItem, ItemKeys, ModelDetails, RecordKeys, RoadNumber, RoadNumberSettings,
+};
 
 fn item(keys: ItemKeys) -> InventoryItem {
     InventoryItem {
@@ -76,4 +81,37 @@ fn an_item_is_not_unpaired_if_its_dcc_record_could_not_be_read() {
         assert_eq!(item.dcc_key(), dcc_key);
         assert!(!item.is_unpaired());
     }
+}
+
+/// Returns the road number, the label code, and the comment.
+fn values_with_code(full_road_number: &str, code: Option<&str>, comment: &str) -> [String; 3] {
+    let mut item = item(ItemKeys::Car(RecordKeys::Equipment("PHW300".to_owned())));
+    full_road_number.clone_into(&mut item.details.common.full_road_number);
+    comment.clone_into(&mut item.details.common.comment);
+    item.label_code = code.map(ToOwned::to_owned);
+    let four_digits = RoadNumberSettings {
+        code_digits: Some(NonZeroU8::MIN.saturating_add(3)),
+        copy_form: CopyForm::Plain,
+    };
+    item.road_number = RoadNumber::read(full_road_number, four_digits);
+    let values = item.car_values();
+    [values.road_number, values.label_code, values.comment]
+}
+
+#[test]
+fn the_label_code_is_left_out_of_the_value_that_held_it() {
+    let code = Some("0042");
+    let after_number = values_with_code("300-0042", code, "0042 is the box");
+    assert_eq!(after_number, ["300", "0042", "0042 is the box"]);
+    let in_comment = values_with_code("300", code, "0042  Bent step");
+    assert_eq!(in_comment, ["300", "0042", "Bent step"]);
+
+    // The code is only in the DCC record.
+    for comment in [" Bent step", "00421 miles"] {
+        let in_dcc_record = values_with_code("300", code, comment);
+        assert_eq!(in_dcc_record, ["300", "0042", comment]);
+    }
+
+    let without_code = values_with_code("300-1", None, " 0042");
+    assert_eq!(without_code, ["300-1", "", " 0042"]);
 }

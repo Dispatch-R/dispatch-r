@@ -2,10 +2,12 @@
 //! server builds this list from the layout's files, and the browser reads it.
 //! The rules are in `docs/architecture/0005-inventory.md`.
 
+use std::num::NonZeroU8;
+
 use dispatchrr_core::PermanentId;
 use serde::{Deserialize, Serialize};
 
-use crate::{ModelDetails, RoadNumber, Role};
+use crate::{CarValues, LabelCodes, ModelDetails, RoadNumber, Role, code_in_comment};
 
 /// A car or locomotive on the Find screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +60,60 @@ impl InventoryItem {
         match record_keys {
             RecordKeys::Dcc(dcc) | RecordKeys::EquipmentAndDcc { dcc, .. } => Some(dcc),
             RecordKeys::Equipment(_) => None,
+        }
+    }
+
+    /// Returns `None` if the item has no label code, or if only its DCC record
+    /// has the code. Otherwise, the answer shows where the code is written.
+    pub fn code_position(&self) -> Option<LabelCodes> {
+        let code = self.label_code.as_deref()?;
+        let digits = u8::try_from(code.len()).ok().and_then(NonZeroU8::new)?;
+
+        if self.road_number.code.is_some() {
+            return Some(LabelCodes::AfterRoadNumber(digits));
+        }
+
+        let in_comment = code_in_comment(&self.details.common.comment, digits);
+        (in_comment == Some(code)).then_some(LabelCodes::InComment(digits))
+    }
+
+    /// Returns the item's values. A person can change them only for a car. The
+    /// label code has a field of its own and is left out of the value that held
+    /// it.
+    pub fn car_values(&self) -> CarValues {
+        let ModelDetails {
+            common,
+            type_name,
+            color,
+            length,
+            weight,
+            built,
+            ..
+        } = &self.details;
+        let label_code = self.label_code.clone().unwrap_or_default();
+        let mut road_number = &common.full_road_number;
+        let mut comment = common.comment.as_str();
+
+        match self.code_position() {
+            Some(LabelCodes::AfterRoadNumber(_)) => road_number = &self.road_number.base,
+            Some(LabelCodes::InComment(_)) => {
+                let rest = comment.strip_prefix(&label_code);
+                comment = rest.unwrap_or_default().trim_start();
+            }
+            Some(LabelCodes::Unused) | None => {}
+        }
+
+        CarValues {
+            road_name: common.road_name.clone(),
+            road_number: road_number.clone(),
+            label_code,
+            type_name: type_name.clone(),
+            length: *length,
+            color: color.clone(),
+            weight: weight.clone(),
+            built: built.clone(),
+            owner: common.owner.clone(),
+            comment: comment.to_owned(),
         }
     }
 
