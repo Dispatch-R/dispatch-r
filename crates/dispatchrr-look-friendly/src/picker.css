@@ -25,7 +25,7 @@
 
 .picker-name,
 .picker-hint,
-.picker-popup p {
+.below-choices p {
   color: var(--quiet-text);
 }
 
@@ -82,8 +82,24 @@
   outline-width: 3px;
 }
 
-/* This rule draws both outlines inside the border of the popup. */
+/* The outlines of a choice, of the list, and of the button below the list are
+   all inside the border of the popup. */
 .choices li[data-active="true"],
-.choices:focus-visible {
+.choices:focus-visible,
+.show-more:focus-visible {
   outline-offset: -3px;
+}
+
+.show-more {
+  border: 0;
+  border-block-start: 2px solid var(--quiet-text);
+  background: var(--surface);
+  color: var(--link);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.show-more:hover {
+  background: var(--raised);
 }

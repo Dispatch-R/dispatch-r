@@ -16,23 +16,12 @@ example-find-road = Find a road
 example-find-track = Find a track
 example-find-place = Find a place
 
-# These messages are below a long list. $count is the number of matching choices
-# that the list leaves out.
-example-more-roads =
-    { $count ->
-        [one] { $count } more road
-       *[other] { $count } more roads
-    }
-example-more-tracks =
-    { $count ->
-        [one] { $count } more track
-       *[other] { $count } more tracks
-    }
-example-more-places =
-    { $count ->
-        [one] { $count } more place
-       *[other] { $count } more places
-    }
+# The button below a long list shows one of these messages. The button adds the
+# next 50 choices to the list. $count is the number of matching choices that are
+# not in the list yet.
+example-more-roads = Show more roads ({ $count } left)
+example-more-tracks = Show more tracks ({ $count } left)
+example-more-places = Show more places ({ $count } left)
 
 # If no choice matches the typed words, people see one of these messages.
 example-no-road-matches = No road matches.

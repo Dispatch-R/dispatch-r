@@ -17,7 +17,7 @@ use dioxus::core::{ElementId, Mutations};
 use dioxus::prelude::*;
 use dioxus_html::{
     PlatformEventData, SerializedFormData, SerializedHtmlEventConverter, SerializedKeyboardData,
-    set_event_converter,
+    SerializedMouseData, set_event_converter,
 };
 use dispatchrr_core::TextFile;
 use dispatchrr_web_shell::frame::show_frame;
@@ -59,7 +59,7 @@ fn form() -> Element {
             id: "kept-at",
             name: "[Kept at]",
             find: "[Find a place]",
-            more: |count| Ok(format!("[{count} more places]")),
+            more: |count| Ok(format!("[Show more places, {count} left]")),
             nothing_matches: "[No place matches.]",
             choices,
             picked: picked(),
@@ -72,7 +72,7 @@ fn form() -> Element {
             id: "road",
             name: "[Road]",
             find: "[Find a road]",
-            more: |count| Ok(format!("[{count} more roads]")),
+            more: |count| Ok(format!("[Show more roads, {count} left]")),
             nothing_matches: "[No road matches.]",
             choices: numbered(2),
             picked: None,
@@ -187,13 +187,27 @@ impl Screen {
         self.html().contains("role=\"listbox\"")
     }
 
-    fn line_below(&self) -> String {
-        text_between(&self.html(), r#"role="status" data-announce="">"#, '<')
+    // Returns the text that a person sees below the choices. If this text
+    // changes, screen readers announce it.
+    fn text_below(&self) -> String {
+        let page = self.html();
+        let start = r#"role="status" data-announce="""#;
+        assert!(page.contains(start), "{page}");
+        let (_, rest) = page.split_once(start).unwrap_or_default();
+        let (below, _) = rest.split_once("</div>").unwrap_or_default();
+
+        if below.contains("data-hidden=true") {
+            return String::new();
+        }
+
+        let text = below.split('<').filter_map(|part| part.split_once('>'));
+        text.map(|(_, text)| text).collect()
     }
 }
 
 const BUTTON: &str = "kept-at";
 const FIELD: &str = "kept-at-field";
+const SHOW_MORE: &str = "kept-at-show-more";
 
 fn text_between(html: &str, start: &str, end: char) -> String {
     let (_, rest) = html.split_once(start).unwrap_or_default();
@@ -460,10 +474,10 @@ fn a_list_of_more_than_12_choices_has_a_field_that_finds_choices() {
 fn a_search_without_a_match_says_so_and_enter_picks_nothing() {
     let mut screen = Screen::open(numbered(13), None);
     screen.click(BUTTON);
-    assert_eq!(screen.line_below(), "");
+    assert_eq!(screen.text_below(), "");
 
     screen.type_text("caboose");
-    assert_eq!(screen.line_below(), "[No place matches.]");
+    assert_eq!(screen.text_below(), "[No place matches.]");
     assert_eq!(screen.labels(), [""; 0]);
     let page = screen.html();
     assert!(!page.contains("aria-activedescendant"), "{page}");
@@ -475,19 +489,19 @@ fn a_search_without_a_match_says_so_and_enter_picks_nothing() {
 }
 
 #[test]
-fn a_very_long_list_draws_50_choices_and_counts_the_others() {
+fn a_very_long_list_draws_50_choices_and_has_a_button_for_more() {
     let mut full = Screen::open(numbered(50), None);
     full.click(BUTTON);
-    assert_eq!((full.labels().len(), full.line_below().as_str()), (50, ""));
+    assert_eq!((full.labels().len(), full.text_below().as_str()), (50, ""));
 
     let mut long = Screen::open(numbered(1_250), None);
     long.click(BUTTON);
     assert_eq!(long.labels().len(), 50);
-    assert_eq!(long.line_below(), "[1200 more places]");
+    assert_eq!(long.text_below(), "[Show more places, 1200 left]");
 
     long.type_text("125");
     assert_eq!(long.labels()[0], "Shelf 125");
-    assert_eq!(long.line_below(), "");
+    assert_eq!(long.text_below(), "");
 }
 
 #[test]
@@ -504,6 +518,81 @@ fn a_picked_choice_that_would_not_fit_moves_to_the_top() {
     assert_eq!(last.active(), "Shelf 51");
     last.type_text(" ");
     assert_eq!(last.labels()[0], "Shelf 51");
+}
+
+#[test]
+fn the_button_below_the_list_adds_50_choices_at_a_time() {
+    let mut screen = Screen::open(numbered(130), None);
+    screen.click(BUTTON);
+
+    screen.click(SHOW_MORE);
+    assert_eq!(screen.labels().len(), 100);
+    assert_eq!(screen.active(), "Shelf 51");
+    assert_eq!(screen.text_below(), "[Show more places, 30 left]");
+    screen.press(FIELD, Key::PageDown);
+    assert_eq!(screen.active(), "Shelf 56");
+
+    screen.click(SHOW_MORE);
+    assert_eq!(screen.labels().len(), 130);
+    assert_eq!(screen.active(), "Shelf 101");
+    assert_eq!(screen.text_below(), "");
+
+    // If the button were gone, a double click would also click on a choice.
+    let page = screen.html();
+    let (_, hidden) = page.split_once("data-hidden=true").unwrap_or_default();
+    assert!(hidden.contains(">[Show more places, 30 left]<"), "{page}");
+
+    screen.press(FIELD, Key::Enter);
+    assert_eq!(PICKED.take(), ["shelf-101"]);
+}
+
+#[test]
+fn a_new_search_draws_50_choices_again() {
+    let mut screen = Screen::open(numbered(130), None);
+    screen.click(BUTTON);
+    screen.click(SHOW_MORE);
+    screen.type_text("shelf");
+    assert_eq!(screen.labels().len(), 50);
+    assert_eq!(screen.active(), "Shelf 1");
+    assert_eq!(screen.text_below(), "[Show more places, 80 left]");
+}
+
+#[test]
+fn the_picked_choice_stays_at_the_top_when_more_choices_appear() {
+    let mut screen = Screen::open(numbered(120), Some("shelf-70"));
+    screen.click(BUTTON);
+    let before = screen.labels();
+    screen.click(SHOW_MORE);
+    let after = screen.labels();
+    assert_eq!(after[..50], before);
+    assert_eq!((after[0].as_str(), after.len()), ("Shelf 70", 100));
+    assert_eq!(screen.active(), "Shelf 50");
+}
+
+#[test]
+fn keys_on_the_button_below_the_list_never_pick_a_choice() {
+    let mut screen = Screen::open(numbered(60), None);
+    screen.click(BUTTON);
+
+    for key in [Key::Enter, Key::ArrowDown] {
+        screen.press(SHOW_MORE, key);
+        assert_eq!(screen.active(), "Shelf 1");
+    }
+
+    assert_eq!(PICKED.take(), [""; 0]);
+
+    screen.press(SHOW_MORE, Key::Escape);
+    assert!(!screen.is_open());
+}
+
+#[test]
+fn the_mouse_does_not_move_the_focus_to_the_button_below_the_list() {
+    let mut screen = Screen::open(numbered(60), None);
+    screen.click(BUTTON);
+    screen.send(screen.control(SHOW_MORE), |page, id| {
+        let data = PlatformEventData::new(Box::new(SerializedMouseData::default()));
+        assert!(!send(page, id, "mousedown", data));
+    });
 }
 
 // If a translation is missing, the page shows gibberish in square brackets. The
