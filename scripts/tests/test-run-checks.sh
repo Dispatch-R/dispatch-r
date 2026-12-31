@@ -122,6 +122,14 @@ not_saved "an edit after the checks"
 export SKIP=check-branch-size
 expect 0 'did not run: check-branch-size' "SKIP names only check-branch-size"
 saved "SKIP names only check-branch-size"
+touch hopper.txt
+git add .
+export SKIP=check-tools,horn
+expect 0 'did not run: check-tools,horn' "SKIP names check-tools and another check"
+not_saved "SKIP names check-tools and another check"
+export SKIP=check-tools,check-branch-size
+expect 0 'did not run: check-tools' "SKIP names check-tools and check-branch-size"
+saved "SKIP names check-tools and check-branch-size"
 export SKIP=
 
 # The made-up hook `measure` prints the commit that the size check starts from.
