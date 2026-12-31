@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use std::{fs, io};
 
 use axum::Router;
-use dispatchrr_core::backup::{BackupProblem, BackupState};
+use dispatchrr_core::backup::{BackupFailure, BackupProblem, BackupState};
 use dispatchrr_core::{PermanentIdMaker, RequestStamp};
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, SaveMark, SavedRequest};
 use dispatchrr_server_shell::backup_report::BackupReport;
@@ -485,34 +485,84 @@ fn time_of_last_contact_stays(computer: &Computer, checks: &Receiver<()>) -> Tes
     Ok(())
 }
 
+// This copier waits an hour before it tries again by itself. Each press makes
+// it try at once.
 #[test]
 fn the_page_learns_why_copies_fail_and_when_they_work_again() -> TestResult {
     let computer = Computer::new()?;
-    let (sender, checks) = channel();
-    let copier = computer.start_with_check(OFTEN, move || Ok(sender.send(())?))?;
-    // The copier checks once before the copy, and again after the copy.
-    wait_for_checks(&checks, 2)?;
-    assert_eq!(computer.state()?, BackupState::default());
+    let pauses = Pauses {
+        after_failure: Duration::from_secs(3600),
+        ..NO_PAUSES
+    };
+    let copier = computer.start_copier(pauses)?;
+    let state = computer.wait_for_state(|state| state.was_tried)?;
+    assert_eq!(state.failure, None);
 
     let club = computer.path("Club.jmri");
     let away = computer.path("unplugged");
     move_folder(&club, &away)?;
     copier.database_changed();
-    let has_failed = |state: &BackupState, tries| {
-        let failure = state.failure.as_ref();
-        failure.is_some_and(|failure| failure.failed_tries >= tries)
-    };
-    let state = computer.wait_for_state(|state| has_failed(state, 3))?;
-    let failure = state.failure.ok_or("no failure")?;
-    assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+    let state = computer.wait_for_state(|state| state.failure.is_some())?;
 
     // Windows refuses to replace a file that a program has open. The copier
     // does not write the note while the folder is away. For this reason, the
     // test reads the note here and not earlier.
     let last_contact = computer.known()?.last_contact().ok_or("no time")?;
     let last_backup = last_contact.unix_timestamp() * 1000;
-    assert_eq!(failure.last_backup, Some(last_backup));
+    let failed = |tries| {
+        Some(BackupFailure {
+            reason: BackupProblem::FolderNotFound,
+            failed_tries: tries,
+            last_backup: Some(last_backup),
+        })
+    };
+    assert_eq!(state.failure, failed(1));
 
+    copier.try_again_now();
+    let state = computer.wait_for_state(|state| state.failure != failed(1))?;
+    assert_eq!(state.failure, failed(2));
+
+    move_folder(&away, &club)?;
+    copier.try_again_now();
+    computer.wait_for_state(|state| state.failure.is_none())?;
+    // Each failed try uses up one copy number.
+    assert_eq!(computer.copies()?, names(["layout-4.sqlite3"]));
+    finish(copier)
+}
+
+#[test]
+fn a_new_server_has_not_tried_a_backup() -> TestResult {
+    let state = Computer::new()?.state()?;
+    let not_tried = BackupState {
+        was_tried: false,
+        failure: None,
+    };
+    assert_eq!(state, not_tried);
+    Ok(())
+}
+
+// This copier checks the folder once an hour while backups work. Each call of
+// `try_again_now` starts a check at once.
+#[test]
+fn the_copier_checks_the_folder_more_often_after_a_failure() -> TestResult {
+    let computer = Computer::new()?;
+    let pauses = Pauses {
+        between_contacts: Duration::from_secs(3600),
+        ..NO_PAUSES
+    };
+    let (sender, checks) = channel();
+    let copier = computer.start_with_check(pauses, move || Ok(sender.send(())?))?;
+    computer.wait_for_state(|state| state.was_tried)?;
+    // At the second check, the copier has already looked for the last copy.
+    copier.try_again_now();
+    wait_for_checks(&checks, 2)?;
+    let club = computer.path("Club.jmri");
+    let away = computer.path("unplugged");
+    move_folder(&club, &away)?;
+    copier.try_again_now();
+
+    let failed_twice = |failure: &BackupFailure| failure.failed_tries >= 2;
+    computer.wait_for_state(|state| state.failure.as_ref().is_some_and(failed_twice))?;
     move_folder(&away, &club)?;
     computer.wait_for_state(|state| state.failure.is_none())?;
     finish(copier)
@@ -586,4 +636,68 @@ fn damage_requests(file: &Path) -> TestResult {
     }
 
     Ok(fs::write(file, bytes)?)
+}
+
+// A file server that loses its power can come back without the last copy.
+#[test]
+fn a_press_makes_a_new_copy_if_the_last_one_is_lost() -> TestResult {
+    let computer = Computer::new()?;
+    let (sender, checks) = channel();
+    let pauses = Pauses {
+        after_change: Duration::from_secs(3600),
+        ..OFTEN
+    };
+    let copier = computer.start_with_check(pauses, move || Ok(sender.send(())?))?;
+    // The copier waits an hour before the first copy. This call skips the wait.
+    copier.try_again_now();
+    wait_for_checks(&checks, 2)?;
+    fs::remove_file(computer.path("Club.jmri/dispatch-r/layout-1.sqlite3"))?;
+    computer.wait_for_state(|state| state.failure.is_some())?;
+    copier.try_again_now();
+    computer.wait_for_state(|state| state.failure.is_none())?;
+    assert_eq!(computer.copies()?, names(["layout-2.sqlite3"]));
+    finish(copier)
+}
+
+// The drive answers slowly, and a person presses the button again and again.
+#[test]
+fn many_presses_during_a_try_start_only_one_more_try() -> TestResult {
+    let computer = Computer::new()?;
+    let (answers, next_answer) = channel::<()>();
+    let (sender, checks) = channel();
+    let pauses = Pauses {
+        after_failure: Duration::from_secs(3600),
+        ..NO_PAUSES
+    };
+    let check = move || {
+        sender.send(())?;
+        next_answer.recv()?;
+        Err("the drive does not answer".into())
+    };
+    let copier = computer.start_with_check(pauses, check)?;
+    wait_for_checks(&checks, 1)?;
+
+    for _ in 0..5 {
+        copier.try_again_now();
+    }
+
+    answers.send(())?;
+    wait_for_checks(&checks, 1)?;
+    answers.send(())?;
+    let more = checks.recv_timeout(Duration::from_millis(200));
+    assert!(more.is_err(), "the copier tried a third time");
+    drop(answers);
+    assert!(finish(copier).is_err());
+    Ok(())
+}
+
+#[test]
+fn a_press_makes_no_copy_if_every_change_has_one() -> TestResult {
+    let computer = Computer::new()?;
+    let copier = computer.start_copier(NO_PAUSES)?;
+    computer.wait_for_copy("layout-1.sqlite3")?;
+    copier.try_again_now();
+    finish(copier)?;
+    assert_eq!(computer.copies()?, names(["layout-1.sqlite3"]));
+    Ok(())
 }

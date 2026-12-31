@@ -191,7 +191,8 @@ server as above.
 
 Dispatch-R has no sign-in yet. Anyone who can reach the server can open its page
 and read the list of your cars and locomotives. The list shows who owns each one
-and where it is. The list also has your comments on them.
+and where it is. The list also has your comments on them. A visitor can also ask
+Dispatch-R to back up the layout at once.
 
 - Do not forward the port in your router.
 - Do not put a proxy or a tunnel in front of the server. A proxy on another

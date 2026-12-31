@@ -35,6 +35,7 @@ ARCH-8. It also answers AI-1. A later record will cover live control (section
 | `POST /api/v0/requests` | Send a request |
 | `GET /api/v0/` and the name of a question, such as `equipment/items` | Ask a question |
 | `GET /api/v0/events` | Open the WebSocket for the events |
+| `POST /api/v0/layout/back_up_now` | Try a failed backup again at once |
 | `GET /api/v0/openapi.json` | Read the description of the interface |
 
 - Each module declares its requests, its questions, and its events (0001,
@@ -212,6 +213,34 @@ This request moves a car from one shelf to another:
   mistake, a person can bring it back from the trash.
 - **If the layout already has the values in `now`, the answer is `done`** (0001,
   section 1). Dispatch-R does not check `was` in that case.
+
+### Trying a backup again
+
+Dispatch-R copies its database into the layout's folder after each change (0007,
+section 7). If that copy fails, a person can ask for a new try at once. The page
+sends a `POST` with no content to `/api/v0/layout/back_up_now`. Section 2
+describes the requests that change the layout. This `POST` does not change the
+layout, and section 2 does not apply to it.
+
+| Answer | Meaning | HTTP status |
+|---|---|---|
+| `trying` | Dispatch-R tries again now | 202 |
+| `stopped` | Dispatch-R no longer makes copies. It may be quitting | 503 |
+
+- **If Dispatch-R cannot write in its data folder, this `POST` gets the HTTP
+  status 405.** Dispatch-R saves no changes then, and there is nothing to copy.
+- **The answer comes before the try ends.** A network drive can take a minute to
+  answer.
+- **To find out how the try ended, the page asks a question** with
+  `GET /api/v0/layout/backup`. If the last try worked, `failure` in the answer
+  is `null`. If the last try failed, `failure` has the reason and the number of
+  tries in a row that failed. It also has the last time when the folder had a
+  copy of every change.
+- **If `was_tried` in the answer is `false`, Dispatch-R has not finished a try
+  since it started.** `failure` is `null` then. Nobody can tell yet whether the
+  last change has a copy.
+- **If the last try worked and every change has a copy, Dispatch-R makes no new
+  copy.**
 
 ### Settling a change that waits
 

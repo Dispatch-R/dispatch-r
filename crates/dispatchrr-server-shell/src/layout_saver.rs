@@ -12,7 +12,8 @@
 //! 4. Start the copier, and share the database with the rest of the server.
 //!
 //! If a step fails, the thread waits five minutes and starts again at step 1.
-//! If another install takes the layout or if the folder goes away, the thread
+//! If a person presses "Back up now", the thread starts again at once. If
+//! another install takes the layout or if the folder goes away, the thread
 //! stops the copier and does the same.
 //!
 //! TODO: once Dispatch-R has a sign-in, set up a layout when a person's request
@@ -26,7 +27,7 @@
 
 use std::io;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -35,7 +36,7 @@ use dispatchrr_core::PermanentIdMaker;
 use dispatchrr_layout_data::CopyError;
 use time::UtcDateTime;
 
-use crate::backup_report::BackupReport;
+use crate::backup_report::{BackUpNow, BackupReport};
 use crate::backups::backup_name;
 use crate::database_copier::{DatabaseCopier, Pauses, Problem, RunningCopier, new_id};
 use crate::database_copy::newest_copy_number;
@@ -73,11 +74,18 @@ pub struct LayoutSaver {
 /// call [`finish`](Self::finish).
 #[derive(Debug)]
 pub struct RunningSaver {
-    stop: Sender<()>,
+    // Each message asks for a new try at once. The thread stops when this
+    // sender is dropped.
+    presses: Arc<SyncSender<()>>,
     thread: JoinHandle<Result<(), Problem>>,
 }
 
 impl RunningSaver {
+    /// Returns the button that asks for a new try at once.
+    pub fn back_up_now(&self) -> BackUpNow {
+        BackUpNow(Arc::downgrade(&self.presses))
+    }
+
     /// Copies the last changes into the layout's folder and removes the in-use
     /// mark. If the thread is opening the layout, or if a network drive does
     /// not answer, this function waits.
@@ -88,7 +96,7 @@ impl RunningSaver {
     /// in the database on this computer. If the layout was closed earlier, the
     /// log has the reason, and this function returns no error.
     pub fn finish(self) -> Result<(), Problem> {
-        drop(self.stop);
+        drop(self.presses);
         let answer = self.thread.join();
         answer.unwrap_or_else(|_| Err("the thread that saves the layout stopped".into()))
     }
@@ -133,17 +141,20 @@ impl LayoutSaver {
     ///
     /// Returns an error if the thread cannot be started.
     pub fn start(self) -> io::Result<RunningSaver> {
-        let (stop, is_stopped) = channel();
+        let (presses, new_presses) = sync_channel(1);
         let thread = thread::Builder::new().name("layout saver".to_owned());
-        let thread = thread.spawn(move || self.save_until_stopped(&is_stopped))?;
-        Ok(RunningSaver { stop, thread })
+        let thread = thread.spawn(move || self.save_until_stopped(&new_presses))?;
+        let presses = Arc::new(presses);
+        Ok(RunningSaver { presses, thread })
     }
 
-    fn save_until_stopped(mut self, stop: &Receiver<()>) -> Result<(), Problem> {
+    fn save_until_stopped(mut self, presses: &Receiver<()>) -> Result<(), Problem> {
         let mut last_line = String::new();
 
         loop {
-            let saved = self.open().map(|database| self.keep_saving(database, stop));
+            let saved = self
+                .open()
+                .map(|database| self.keep_saving(database, presses));
 
             match saved {
                 Ok(Some(answer)) => return answer,
@@ -155,7 +166,7 @@ impl LayoutSaver {
                 }
             }
 
-            if ends_within(stop, self.times.between_tries) {
+            if ends_within(presses, self.times.between_tries) {
                 return Ok(());
             }
         }
@@ -174,7 +185,8 @@ impl LayoutSaver {
         // If Dispatch-R cannot read a note, the log already has that problem.
         if let Ok(Some(known)) = find_known(&self.data_folder, self.access.layout_folder()) {
             let last_contact = known.last_contact();
-            self.report.has_problem(problem, &self.access, last_contact);
+            self.report
+                .report_problem(problem, &self.access, last_contact);
         }
     }
 
@@ -182,11 +194,18 @@ impl LayoutSaver {
     fn keep_saving(
         &self,
         database: OpenDatabase,
-        stop: &Receiver<()>,
+        presses: &Receiver<()>,
     ) -> Option<Result<(), Problem>> {
         self.database.open(database);
         tracing::info!("the layout is open for changes");
-        let lost = self.refresh_until(stop);
+
+        // The copier normally waits a few seconds before its first copy. If a
+        // backup failed earlier, a person may be waiting for this copy.
+        if self.report.has_failure() {
+            self.try_again_now();
+        }
+
+        let lost = self.refresh_until(presses, || self.try_again_now());
         // The database is now closed for new changes. The last copy of the
         // database then has every change.
         let copier = self.database.close();
@@ -199,6 +218,12 @@ impl LayoutSaver {
         tracing::warn!("the layout is no longer open for changes: {reason}");
         log_problem(copier.and_then(|copier| self.finish_copier(copier)));
         None
+    }
+
+    // Asks the copier for a new try at once. If the layout is closed, there is
+    // no copier to ask.
+    fn try_again_now(&self) {
+        self.database.with(OpenDatabase::try_again_now);
     }
 
     fn open(&mut self) -> Result<OpenDatabase, Problem> {
@@ -307,11 +332,18 @@ impl LayoutSaver {
     }
 
     // Returns the reason if this program loses the layout. Returns `None` once
-    // the channel `stop` is closed.
-    fn refresh_until(&self, stop: &Receiver<()>) -> Option<Problem> {
+    // the channel `presses` is closed. A message in the channel means that a
+    // person pressed "Back up now".
+    fn refresh_until(&self, presses: &Receiver<()>, on_press: impl Fn()) -> Option<Problem> {
         let mut last_line = String::new();
 
-        while !ends_within(stop, self.times.between_refreshes) {
+        loop {
+            match presses.recv_timeout(self.times.between_refreshes) {
+                Ok(()) => on_press(),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return None,
+            }
+
             let mut line = String::new();
 
             match self.running_mark.check() {
@@ -328,21 +360,20 @@ impl LayoutSaver {
 
             log_if_new(line, &mut last_line);
         }
-
-        None
     }
 
     // The last copy can take longer than 25 seconds on a slow drive. If the
     // mark did not change during that time, another install would take the
     // layout.
     fn finish_copier(&self, copier: RunningCopier) -> Result<(), Problem> {
-        let (finished, is_finished) = channel();
+        let (finished, is_finished) = sync_channel(0);
 
         thread::scope(|scope| {
             let thread = thread::Builder::new().name("last refresh".to_owned());
-            let thread = thread.spawn_scoped(scope, move || self.refresh_until(&is_finished))?;
+            let thread =
+                thread.spawn_scoped(scope, move || self.refresh_until(&is_finished, || {}))?;
             let answer = copier.finish();
-            drop::<Sender<()>>(finished);
+            drop::<SyncSender<()>>(finished);
             let lost = thread
                 .join()
                 .unwrap_or_else(|_| Some("the last refresh stopped".into()));
@@ -408,9 +439,11 @@ pub fn new_id_maker() -> io::Result<PermanentIdMaker> {
     Ok(PermanentIdMaker::new(u16::from_le_bytes(random)))
 }
 
-// Returns true if the channel closes before the pause ends.
-fn ends_within(stop: &Receiver<()>, pause: Duration) -> bool {
-    stop.recv_timeout(pause) == Err(RecvTimeoutError::Disconnected)
+// Returns true if the channel closes before the pause ends. A press ends the
+// pause early. If the channel closed after the press, the result is true too.
+fn ends_within(presses: &Receiver<()>, pause: Duration) -> bool {
+    presses.recv_timeout(pause) == Err(RecvTimeoutError::Disconnected)
+        || presses.try_recv() == Err(TryRecvError::Disconnected)
 }
 
 #[cfg(test)]
@@ -427,7 +460,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
-    use std::sync::mpsc::channel;
+    use std::sync::mpsc::{channel, sync_channel};
     use std::time::{Duration, Instant};
 
     use axum::Router;
@@ -443,7 +476,8 @@ mod tests {
     use super::backup_state::backup_state;
     use super::folder_contents::contents;
     use super::{
-        LayoutSaver, NEW_COPY, RunningSaver, Times, log_if_new, log_problem, log_restored,
+        LayoutSaver, NEW_COPY, RunningSaver, Times, ends_within, log_if_new, log_problem,
+        log_restored,
     };
     use crate::backup_report::BackupReport;
     use crate::database_copier::{Pauses, Problem};
@@ -564,12 +598,10 @@ mod tests {
             Ok(backup_state(&self.pages)?.failure)
         }
 
-        fn wait_for_failure(
-            &self,
-            is_right: impl Fn(&BackupFailure) -> bool,
-        ) -> Result<BackupFailure, Problem> {
+        fn wait_for_failed_try(&self, number: u32) -> Result<BackupFailure, Problem> {
+            let is_right = |failure: &BackupFailure| failure.failed_tries >= number;
             wait_until(
-                "a try fails",
+                &format!("try {number} fails"),
                 || matches!(self.failure(), Ok(Some(failure)) if is_right(&failure)),
             )?;
             Ok(self.failure()?.ok_or("no failure")?)
@@ -921,6 +953,16 @@ mod tests {
     }
 
     #[test]
+    fn the_saver_quits_even_if_a_person_pressed_the_button_before() {
+        let (presses, new_presses) = sync_channel(2);
+        presses.send(()).unwrap();
+        assert!(!ends_within(&new_presses, LONGEST_WAIT));
+        presses.send(()).unwrap();
+        drop(presses);
+        assert!(ends_within(&new_presses, LONGEST_WAIT));
+    }
+
+    #[test]
     fn a_line_is_logged_only_if_it_is_new() -> TestResult {
         let lines = logged(|| {
             let mut last = String::new();
@@ -1091,7 +1133,7 @@ mod tests {
         let computer = Computer::with_copy()?;
         remove_folder(&computer.path("Club.jmri"))?;
         let saver = computer.start()?;
-        let failure = computer.wait_for_failure(|failure| failure.failed_tries > 1)?;
+        let failure = computer.wait_for_failed_try(2)?;
         assert_eq!(failure.reason, BackupProblem::FolderNotFound);
         let last_backup = utc_datetime!(2026-12-24 18:00).unix_timestamp() * 1000;
         assert_eq!(failure.last_backup, Some(last_backup));
@@ -1106,7 +1148,7 @@ mod tests {
         fs::write(computer.path("Club.jmri/roster.xml"), "<roster/>")?;
         remove_folder(&computer.path("Club.jmri/dispatch-r"))?;
         let saver = computer.start()?;
-        let failure = computer.wait_for_failure(|_| true)?;
+        let failure = computer.wait_for_failed_try(1)?;
         assert_eq!(failure.reason, BackupProblem::Other);
         finish(saver)
     }
@@ -1118,7 +1160,7 @@ mod tests {
         let saver = computer.start()?;
         computer.wait_for(NEXT_COPY)?;
         remove_folder(&computer.path("Club.jmri"))?;
-        let failure = computer.wait_for_failure(|_| true)?;
+        let failure = computer.wait_for_failed_try(1)?;
         assert_eq!(failure.reason, BackupProblem::FolderNotFound);
         // The copier can report the missing folder while the layout is still
         // open. If the test stopped the saver at that moment, the last copy
@@ -1159,17 +1201,23 @@ mod tests {
     }
 
     // The folder goes away before the change has a copy. The saver closes the
-    // layout, and each later try to open it counts as a failed try.
+    // layout, and each later try to open it counts as a failed try. If nobody
+    // presses "Back up now", this saver waits an hour before each copy and
+    // before each try.
     #[test]
-    fn the_page_learns_that_the_drive_is_gone_and_that_it_is_back() -> TestResult {
+    fn a_press_opens_a_layout_again_whose_drive_is_back() -> TestResult {
         let computer = Computer::with_copy()?;
         let club = computer.path("Club.jmri");
         // The next copy fails, because a folder already has its name.
         fs::create_dir(computer.path("Club.jmri/dispatch-r/layout-2.sqlite3.new"))?;
         let mut saver = computer.saver()?;
+        saver.times.copier.after_change = Duration::from_secs(3600);
         saver.times.copier.after_failure = Duration::from_secs(3600);
+        saver.times.between_tries = Duration::from_secs(3600);
         let saver = saver.start()?;
-        let first = computer.wait_for_failure(|_| true)?;
+        let button = saver.back_up_now();
+        assert!(button.press());
+        let first = computer.wait_for_failed_try(1)?;
 
         // Dispatch-R first removes unfinished files of earlier copies. The
         // folder has the name of such a file. Linux reports that it is a
@@ -1180,21 +1228,27 @@ mod tests {
             BackupProblem::NoPermission
         };
 
-        assert_eq!((first.reason, first.failed_tries), (first_reason, 1));
+        assert_eq!(first.reason, first_reason);
 
         // On a Mac or on Linux, the folder of a drive can stay when the drive
         // is gone. The folder is then empty.
         move_folder(&club, &computer.path("unplugged"))?;
         fs::create_dir(&club)?;
-        let failure = computer.wait_for_failure(|failure| failure.failed_tries > 2)?;
+        let failure = computer.wait_for_failed_try(2)?;
         assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+
+        assert!(button.press());
+        computer.wait_for_failed_try(3)?;
 
         fs::remove_dir(computer.path("unplugged/dispatch-r/layout-2.sqlite3.new"))?;
         remove_folder(&club)?;
         move_folder(&computer.path("unplugged"), &club)?;
+        assert!(button.press());
         wait_until("every change has a copy", || {
             matches!(computer.failure(), Ok(None))
         })?;
-        finish(saver)
+        finish(saver)?;
+        assert!(!button.press());
+        Ok(())
     }
 }

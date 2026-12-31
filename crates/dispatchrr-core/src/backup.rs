@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 /// The server sends this answer when the page asks about the backups.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupState {
+    /// If this is false, the server has not finished a try since it started.
+    /// Nobody can tell then whether the last change has a backup.
+    pub was_tried: bool,
     /// If the last try worked, there is no failure.
     pub failure: Option<BackupFailure>,
 }

@@ -1002,7 +1002,10 @@ change any of them, but nobody reopens one without asking.
     the person who was signed in there last (SETUP-6);
   - until sign-in is built, the read-only inventory screen. That screen is
     offered on the local network only and never through a reverse proxy or a
-    tunnel. The exception ends with the first version that has sign-in.
+    tunnel. The exception ends with the first version that has sign-in;
+  - until sign-in is built, whether the last backup worked, and the request to
+    back up at once. Dispatch-R offers this answer and this request only where
+    that screen is.
 - The open throttle protocols have no sign-in, so they stay on the local
   network. WiThrottle is an example. Dispatch-R never offers these protocols
   through a proxy. The role a throttle app is given is for convenience, and
