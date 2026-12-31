@@ -304,6 +304,13 @@ on its own from the repository root:
   commit that has an `Assisted-by:` line. It checks the description only if the
   description ends with that line or Claude Code wrote the description. To run
   the check yourself, use `python3 scripts/check-agent-wording.py FILE`.
+- Pull requests: `python3 scripts/open-pull-request.py` opens a pull request or
+  replaces its description. If an agent's description fails the wording check,
+  the script changes nothing on GitHub. The script also refuses to open a pull
+  request for a branch that has a conflict with its base branch. If your branch
+  has a conflict with another open pull request, the script opens your pull
+  request and lists the files that have a conflict. To make only the checks, add
+  `--dry-run`.
 - Accessible documents: [markdownlint](https://github.com/DavidAnson/markdownlint)
   refuses a skipped heading level, a second top heading, bold text used as a
   heading, an image with no alt text, and link text such as "click here".
@@ -446,6 +453,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-outside-links.py`,
   `python3 scripts/tests/test-check-roadmap.py`,
   `python3 scripts/tests/test-find-related-passages.py`,
+  `python3 scripts/tests/test-open-pull-request.py`,
   `python3 scripts/tests/test-report-finished-checks.py`,
   `python3 scripts/tests/test-update-names.py`,
   `python3 scripts/tests/test-vale-in-tests.py` (needs Vale),
