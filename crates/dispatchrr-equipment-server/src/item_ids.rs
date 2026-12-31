@@ -1,5 +1,5 @@
-//! Compares the cars, locomotives, and DCC records on the layout with the
-//! permanent IDs that Dispatch-R has saved. See section 5 of
+//! Compares the places, cars, locomotives, and DCC records on the layout with
+//! the permanent IDs that Dispatch-R has saved. See section 5 of
 //! `docs/architecture/0001-architecture-outline.md` and section 8 of
 //! `docs/architecture/0005-inventory.md` for the rules.
 
@@ -11,8 +11,9 @@ use dispatchrr_equipment::{ItemKeys, RecordKeys, RecordType};
 /// The type of a record and its key in the layout's program.
 pub type ItemKey = (RecordType, String);
 
-/// The permanent ID of each car, locomotive, and DCC record. If an equipment
-/// record is linked to a DCC record, both keys can lead to the same ID.
+/// The permanent ID of each place, car, locomotive, and DCC record. If an
+/// equipment record is linked to a DCC record, both keys can lead to the same
+/// ID.
 pub type ItemIds = BTreeMap<ItemKey, PermanentId>;
 
 /// The function [`compare_items`] returns this type. It lists the items that
@@ -50,8 +51,9 @@ pub fn item_key(keys: &ItemKeys) -> ItemKey {
     }
 }
 
-// The first key is the result of `item_key`.
-fn all_keys(keys: &ItemKeys) -> Vec<ItemKey> {
+/// Returns the key of each record of a car or locomotive. The first key is the
+/// result of [`item_key`].
+pub fn all_keys(keys: &ItemKeys) -> Vec<ItemKey> {
     let mut all = vec![item_key(keys)];
 
     if let ItemKeys::Car(RecordKeys::EquipmentAndDcc { dcc, .. })
@@ -82,16 +84,16 @@ pub fn add_keys(ids: &mut ItemIds, keys: Vec<ItemKey>, id: PermanentId) {
     }
 }
 
-/// Compares the items on the layout with the items that have an ID. `gone` has
+/// Compares the keys of places, cars, and locomotives with `ids`. `gone` has
 /// the IDs that earlier comparisons reported as gone. If `dcc_was_read` is
 /// false, an item with a DCC record is never reported as gone.
-pub fn compare_items<'a>(
-    items: impl Iterator<Item = &'a ItemKeys>,
+pub fn compare_items(
+    items: impl Iterator<Item = Vec<ItemKey>>,
     ids: &ItemIds,
     gone: &BTreeSet<PermanentId>,
     dcc_was_read: bool,
 ) -> ItemDifferences {
-    let mut without_id: Vec<_> = items.map(all_keys).collect();
+    let mut without_id: Vec<_> = items.collect();
     let present: BTreeSet<_> = without_id.iter().flatten().cloned().collect();
     let mut found = BTreeMap::new();
 

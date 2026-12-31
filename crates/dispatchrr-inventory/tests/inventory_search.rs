@@ -176,6 +176,7 @@ fn list(items: Vec<InventoryItem>) -> ItemList {
         unreadable: unreadable.to_vec(),
         layout: "3lzy4tq2wsk2b".parse().ok(),
         next_code: Some("0043".to_owned()),
+        places: vec![],
     }
 }
 

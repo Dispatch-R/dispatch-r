@@ -208,9 +208,15 @@ impl LayoutSettings {
         }
     }
 
+    /// Looks for a role at a place first, and then at each place around it.
+    /// Returns the first role found.
+    pub fn role_of(&self, key: &str, places: &PlaceLookup<'_>) -> Option<Role> {
+        self.innermost_role(&places.path(key))
+    }
+
     // Looks for a role at the item's place first, and then at each place around
     // it. Returns the first role found. `path` lists the places in that order.
-    pub(crate) fn innermost_role(&self, path: &[&Place]) -> Option<Role> {
+    fn innermost_role(&self, path: &[&Place]) -> Option<Role> {
         path.iter()
             .find_map(|place| self.places.get(&place.key)?.role)
     }

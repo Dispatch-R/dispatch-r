@@ -7,7 +7,9 @@ use std::error::Error;
 
 use dispatchrr_core::{PermanentId, PermanentIdMaker};
 use dispatchrr_equipment::{ItemKeys, RecordKeys, RecordType};
-use dispatchrr_equipment_server::{ItemDifferences, ItemIds, ItemKey, add_keys, compare_items};
+use dispatchrr_equipment_server::{
+    ItemDifferences, ItemIds, ItemKey, add_keys, all_keys, compare_items as compare_keys,
+};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -28,6 +30,15 @@ fn linked(equipment: &str, dcc: &str) -> ItemKeys {
 
 fn key(record_type: RecordType, key: &str) -> ItemKey {
     (record_type, key.to_owned())
+}
+
+fn compare_items<'a>(
+    items: impl Iterator<Item = &'a ItemKeys>,
+    ids: &ItemIds,
+    gone: &BTreeSet<PermanentId>,
+    dcc_was_read: bool,
+) -> ItemDifferences {
+    compare_keys(items.map(all_keys), ids, gone, dcc_was_read)
 }
 
 fn known(keys: &[ItemKey]) -> Result<ItemIds, Box<dyn Error>> {
@@ -75,6 +86,28 @@ fn an_item_with_an_id_is_not_new() -> TestResult {
         ..ItemDifferences::default()
     };
     assert_eq!(found, expected);
+    Ok(())
+}
+
+// A place, a car, and a DCC record can all have the key `10`.
+#[test]
+fn a_place_never_shares_its_id_with_a_car() -> TestResult {
+    let [place, car] = first_two()?;
+    let place_key = key(RecordType::Place, "10");
+    let car_key = key(RecordType::Car, "10");
+    let ids = known(&[place_key.clone(), car_key.clone()])?;
+    let compare = |keys: &[&ItemKey]| {
+        let keys = keys.iter().map(|key| vec![(*key).clone()]);
+        compare_keys(keys, &ids, &BTreeSet::new(), true)
+    };
+
+    let same = ItemDifferences {
+        ids: ids.clone(),
+        ..ItemDifferences::default()
+    };
+    assert_eq!(compare(&[&place_key, &car_key]), same);
+    assert_eq!(compare(&[&car_key]).gone, [place]);
+    assert_eq!(compare(&[&place_key]).gone, [car]);
     Ok(())
 }
 

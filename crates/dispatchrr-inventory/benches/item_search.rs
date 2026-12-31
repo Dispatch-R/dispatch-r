@@ -142,6 +142,7 @@ fn made_up_list() -> String {
         unreadable: Vec::new(),
         layout: None,
         next_code: None,
+        places: vec![],
     };
     let answer = serde_json::to_string(&list).unwrap_or_default();
     let read = serde_json::from_str::<ItemList>(&answer).ok();
