@@ -19,7 +19,7 @@ use changes::{add, change};
 use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
     ChangeProblem, CommonDetails, CopyForm, DccRecord, EquipmentRecord, LabelCodes, LayoutSettings,
-    ModelDetails, RecordType,
+    ModelDetails, Place, PlaceSettings, RecordType, Role,
 };
 use dispatchrr_equipment_server::{InventoryRecords, item_key};
 use dispatchrr_inventory::ItemList;
@@ -253,6 +253,91 @@ async fn the_list_has_the_ids_that_a_request_needs() -> TestResult {
     let ids: Vec<_> = items.iter().map(|item| item.id).collect();
     let expected = [saved.keys().next().copied(), Some(OTHER_CAR.parse()?)];
     assert_eq!(ids, expected);
+    server.saver.finish()?;
+    Ok(())
+}
+
+fn place(key: &str, name: &str, inside: Option<&str>) -> Place {
+    Place {
+        key: key.to_owned(),
+        name: name.to_owned(),
+        inside: inside.map(str::to_owned),
+        track_type: None,
+    }
+}
+
+// Somebody renames Drawer 1 and removes Drawer 2 in the other program.
+#[tokio::test]
+async fn a_place_keeps_its_id_after_a_new_name_and_a_restart() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    layout(folder.path(), vec![])?;
+    let mut settings = settings();
+    let storage = PlaceSettings {
+        role: Some(Role::Storage),
+        ..PlaceSettings::default()
+    };
+    settings.places.insert("4".to_owned(), storage);
+    let server = Server::with_settings(folder.path(), Some(settings.clone()))?;
+    let mut records = cars(&["100"]);
+    records.places = vec![
+        place("4", "Cabinet", None),
+        place("4s1", "Drawer 1", Some("4")),
+        place("4s2", "Drawer 2", Some("4")),
+        place("5", "Barstow", None),
+        // In a damaged file, two places can have the same key.
+        place("5", "Winslow", None),
+    ];
+    server.inventory.replace(Some(records.clone()), vec![]);
+    let first = list(&server.ask_for_list).await?.places;
+    assert_eq!(first[4].id, None);
+    let ids: BTreeSet<_> = first.iter().filter_map(|place| place.id).collect();
+    assert_eq!(ids.len(), 4);
+    let roles: Vec<_> = first.iter().map(|place| place.role).collect();
+    let storage = Some(Role::Storage);
+    assert_eq!(roles, [storage, storage, storage, None, None]);
+    assert_eq!(first[1].inside.as_deref(), Some("4"));
+    server.saver.finish()?;
+
+    let server = Server::with_settings(folder.path(), Some(settings))?;
+    records.places = vec![
+        place("4", "Cabinet", None),
+        place("4s1", "Top drawer", Some("4")),
+    ];
+    server.inventory.replace(Some(records), vec![]);
+    let second = list(&server.ask_for_list).await?.places;
+    assert_eq!(second.len(), 2);
+    assert_eq!(second[1].name, "Top drawer");
+    let old: Vec<_> = first.iter().take(2).map(|place| place.id).collect();
+    let new: Vec<_> = second.iter().map(|place| place.id).collect();
+    assert_eq!(new, old);
+
+    let gone = server.facts("equipment/is_gone")?;
+    let gone: Vec<_> = gone.into_keys().map(Some).collect();
+    assert_eq!(gone, [first[2].id, first[3].id]);
+    server.saver.finish()?;
+    Ok(())
+}
+
+// The roster is on a drive that is not connected.
+#[tokio::test]
+async fn a_new_place_gets_an_id_without_the_dcc_records() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let server = open_layout(folder.path(), &["100"])?;
+    let cars_before = server.car_ids()?;
+    let mut records = cars(&["200"]);
+    records.places = vec![place("4", "Cabinet", None)];
+    records.dcc = None;
+
+    for _ in 0..2 {
+        server.inventory.replace(Some(records.clone()), vec![]);
+        let places = list(&server.ask_for_list).await?.places;
+        let saved = server.facts("equipment/place_key")?;
+        let saved: Vec<_> = saved.into_keys().map(Some).collect();
+        assert_eq!(saved, [places[0].id]);
+    }
+
+    assert_eq!(server.car_ids()?, cars_before);
+    assert_eq!(server.facts("equipment/is_gone")?, BTreeMap::new());
     server.saver.finish()?;
     Ok(())
 }

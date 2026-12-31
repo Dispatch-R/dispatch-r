@@ -13,14 +13,14 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use dispatchrr_core::{PermanentId, PermanentIdMaker};
 use dispatchrr_equipment::{
-    CarChange, CarLimits, CopyForm, InventoryItem, LabelCodes, LayoutSettings, RecordType,
-    SavedCodes,
+    CarChange, CarLimits, CopyForm, InventoryItem, LabelCodes, LayoutSettings, PlaceLookup,
+    RecordType, SavedCodes,
 };
 use dispatchrr_equipment_server::{
-    ChangesResult, InventoryRecords, ItemDifferences, ItemIds, ItemKey, add_keys, apply_changes,
-    compare_items, item_key,
+    ChangesResult, InventoryRecords, ItemDifferences, ItemIds, ItemKey, add_keys, all_keys,
+    apply_changes, compare_items, item_key,
 };
-use dispatchrr_inventory::{ItemList, UnreadablePart};
+use dispatchrr_inventory::{ItemList, ListedPlace, UnreadablePart};
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, RequestState, WaitingChange};
 use dispatchrr_server_shell::database_copier::{Problem, new_id};
 use dispatchrr_server_shell::open_layout::DatabaseFolders;
@@ -33,20 +33,22 @@ use crate::car_requests::{
     Answer, CarRequest, Refusal, answer_to_problems, changes_with_new_codes, saved_changes,
 };
 
-// The home program gives each car, locomotive, and DCC record a key. The
+// The home program gives each place, car, locomotive, and DCC record a key. The
 // database saves this key as a fact about the item. This list has the name of
 // the fact for each type of record. If you change a name, Dispatch-R no longer
 // finds the IDs in the databases that people already have.
-const KEY_NAMES: [(RecordType, &str); 3] = [
+const KEY_NAMES: [(RecordType, &str); 4] = [
+    (RecordType::Place, "equipment/place_key"),
     (RecordType::Car, "equipment/car_key"),
     (RecordType::Locomotive, "equipment/locomotive_key"),
     (RecordType::Dcc, "equipment/dcc_key"),
 ];
 
-// The value is `true` for an item that is gone from the layout's files.
+// The value is `true` for a place or an item that is gone from the layout's
+// files.
 //
-// TODO: Put the item in the trash, with its last values from the files. A
-// person can then restore the item.
+// TODO: Put the place or the item in the trash, with its last values from the
+// files. A person can then restore it.
 const GONE: &str = "equipment/is_gone";
 
 /// Keeps the list of the cars and locomotives on the open layout, and changes
@@ -274,6 +276,24 @@ impl Inventory {
         items
     }
 
+    fn listed_places(&self, records: &InventoryRecords, saved: &Saved) -> Vec<ListedPlace> {
+        let lookup = PlaceLookup::new(&records.places);
+        let settings = self.settings();
+        let mut used = BTreeSet::new();
+        let places = records.places.iter().map(|place| {
+            let id = saved.ids.get(&(RecordType::Place, place.key.clone()));
+            ListedPlace {
+                // If two places have the same key, the second place gets no ID.
+                id: id.copied().filter(|id| used.insert(*id)),
+                key: place.key.clone(),
+                name: place.name.clone(),
+                inside: place.inside.clone(),
+                role: settings.and_then(|settings| settings.role_of(&place.key, &lookup)),
+            }
+        });
+        places.collect()
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -318,11 +338,14 @@ impl Inventory {
                 codes.earlier.extend(in_files);
                 records.next_label_code(&settings, &codes)
             });
+        let places = records.as_ref().map(|it| self.listed_places(it, saved));
+        let places = places.unwrap_or_default();
         let list = ItemList {
             items: records.map(|records| self.items_with_ids(records, saved)),
             unreadable: state.files.unreadable.clone(),
             layout: saved.layout,
             next_code,
+            places,
         };
 
         if let Err(error) = self.list.replace(&list) {
@@ -353,12 +376,14 @@ impl State {
         self.saved = Saved::of(database)?;
 
         // A locomotive or a car can have a DCC record that could not be read.
-        // Its ID is not gone, and the locomotive or the car is not new.
-        if records.dcc.is_none() {
-            return Ok(());
-        }
+        // Its ID is not gone, and the locomotive or the car is not new. A place
+        // never has a DCC record. New places still get their IDs.
+        let found = if records.dcc.is_some() {
+            self.saved.compare(records, settings)
+        } else {
+            self.saved.compare_places(records)
+        };
 
-        let found = self.saved.compare(records, settings);
         let mut ids = found.ids;
         self.make_ids(&mut ids, found.new)?;
         let mut facts = changed_keys(&self.saved.ids, &ids);
@@ -442,13 +467,20 @@ impl Saved {
 
     fn compare(&self, records: &InventoryRecords, settings: &LayoutSettings) -> ItemDifferences {
         let items = records.clone().items(Some(settings));
-        // The roster can have two entries with the same name. The server cannot
-        // tell them apart. Only the first entry counts here. If both counted,
-        // each read would give the second entry a new ID.
-        let mut found = BTreeSet::new();
-        let keys = items.iter().map(|item| &item.keys);
-        let keys = keys.filter(|keys| found.insert(item_key(keys)));
+        let items = items.iter().map(|item| all_keys(&item.keys));
+        let keys = without_repeats(place_keys(records).chain(items));
         compare_items(keys, &self.ids, &self.gone, records.dcc.is_some())
+    }
+
+    // Leaves the IDs of the cars, locomotives, and DCC records as they are.
+    fn compare_places(&self, records: &InventoryRecords) -> ItemDifferences {
+        let ids = self.ids.clone().into_iter();
+        let (places, others): (ItemIds, ItemIds) =
+            ids.partition(|(key, _)| key.0 == RecordType::Place);
+        let keys = without_repeats(place_keys(records));
+        let mut found = compare_items(keys, &places, &self.gone, true);
+        found.ids.extend(others);
+        found
     }
 
     fn read(database: &LayoutDatabase) -> Result<Self, Problem> {
@@ -477,6 +509,22 @@ impl Saved {
             changes: changes.map(car_change).collect::<Result<_, _>>()?,
         })
     }
+}
+
+fn place_keys(records: &InventoryRecords) -> impl Iterator<Item = Vec<ItemKey>> {
+    let places = records.places.iter();
+    places.map(|place| vec![(RecordType::Place, place.key.clone())])
+}
+
+// The roster can have two entries with the same name. The server cannot tell
+// them apart. Only the first entry counts here. If both counted, each read
+// would give the second entry a new ID. In a damaged file, a key can also
+// belong to two places.
+fn without_repeats(
+    items: impl Iterator<Item = Vec<ItemKey>>,
+) -> impl Iterator<Item = Vec<ItemKey>> {
+    let mut found = BTreeSet::new();
+    items.filter(move |keys| keys.first().is_some_and(|key| found.insert(key.clone())))
 }
 
 fn code_in(fields: &Map<String, Value>) -> Option<String> {

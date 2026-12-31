@@ -53,6 +53,7 @@ fn a_missing_list_is_not_an_empty_list() {
             unreadable,
             layout: None,
             next_code: None,
+            places: vec![],
         };
         assert_eq!(serde_json::to_string(&list).unwrap(), json);
         assert_eq!(serde_json::from_str::<ItemList>(json).unwrap(), list);

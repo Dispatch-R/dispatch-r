@@ -39,7 +39,7 @@ impl LayoutSettings {
         // coupler". That name does not show a person where the item is.
         let path = places.path(key);
         let around_shop = path.iter().find(|place| {
-            let role = self.innermost_role(&places.path(&place.key));
+            let role = self.role_of(&place.key, places);
             matches!(role, Some(Role::Layout | Role::Storage))
         });
         let marked_shop = || {
@@ -55,7 +55,7 @@ impl LayoutSettings {
     /// is `None` if the place is not in the shop or does not exist.
     pub fn shop_state(&self, key: &str, places: &PlaceLookup<'_>) -> Option<ShopState> {
         let item_place = ItemPlace::find(key, places)?;
-        let role = self.innermost_role(&places.path(key))?;
+        let role = self.role_of(key, places)?;
 
         // People name a shop track after a fault, such as "Broken coupler". If
         // someone marks a whole town as `Fault`, the name of the town does not

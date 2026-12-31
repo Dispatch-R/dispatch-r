@@ -2,7 +2,7 @@
 //! browser searches the list itself.
 
 use dispatchrr_core::PermanentId;
-use dispatchrr_equipment::InventoryItem;
+use dispatchrr_equipment::{InventoryItem, Role};
 use serde::{Deserialize, Serialize};
 
 use crate::LayoutPart;
@@ -31,6 +31,28 @@ pub struct ItemList {
     /// that can have a code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_code: Option<String>,
+    /// Every place on the layout. A person can pick one of them for a car.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<ListedPlace>,
+}
+
+/// A place on the layout, such as a town, a track, or a drawer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListedPlace {
+    /// The permanent ID of the place. A request that moves a car to this place
+    /// has to name this ID. A new place can have no ID yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<PermanentId>,
+    /// The key that the layout's program gives the place.
+    pub key: String,
+    /// The name that a person gave the place.
+    pub name: String,
+    /// The key of the place that contains this place. The value is `None` if no
+    /// other place contains it.
+    pub inside: Option<String>,
+    /// The role of the place, such as storage. If a place has no role in the
+    /// settings, it has the role of the next place around it that has one.
+    pub role: Option<Role>,
 }
 
 /// The server could not read this part of the layout.

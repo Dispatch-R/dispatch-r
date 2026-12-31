@@ -196,6 +196,7 @@ fn reply_with(
         unreadable,
         layout: None,
         next_code: None,
+        places: vec![],
     };
     let json = serde_json::to_string(&list).unwrap_or_default();
     reply(Reply::File { etag, json });
