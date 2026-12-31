@@ -127,6 +127,15 @@ class AgentWording(unittest.TestCase):
         result = self.run_in_folder("python3", script, "--path", "message.md", "notes.md", text=PLAIN)
         self.assertEqual(result.returncode, 2)
 
+    def test_a_crash_of_vale_is_not_a_refusal(self):
+        with (self.folder / ".vale.ini").open("a", encoding="utf-8") as settings:
+            settings.write("\n[*.md]\nBasedOnStyles = NoSuchStyle\n")
+
+        script = str(ROOT / "scripts/check-agent-wording.py")
+        result = self.run_in_folder("python3", script, "--path", "message.md", text=PLAIN)
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("NoSuchStyle", result.stderr)
+
     def test_the_mark_at_the_end_of_a_description_passes(self):
         self.write(PLAIN, "Assisted-by: LLM")
         self.assertEqual(self.run_in_folder("vale", "--output=line", "notes.md").stdout, "")

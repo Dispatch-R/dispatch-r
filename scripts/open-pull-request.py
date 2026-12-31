@@ -39,6 +39,7 @@ For those reasons, the checks are in this script.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,11 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 PULL_REQUESTS = "repos/{owner}/{repo}/pulls"
 CONFLICT = 1
+# Finds the exit code that pre-commit prints for a failed hook. If Vale
+# (https://vale.sh/) refuses a text, the code is 1. If Vale cannot run, the code
+# is 2.
+EXIT_CODE = re.compile(r"^- exit code: (\d+)$", re.MULTILINE)
+REFUSED = "1"
 WORDING_RULES = (".vale", ".vale.ini", "scripts/check-agent-wording.py", "scripts/vale-sync.sh")
 
 
@@ -93,11 +99,19 @@ def wording_problems(text):
             "GIT_CONFIG_COUNT": str(count + 1),
             f"GIT_CONFIG_KEY_{count}": "dispatchr.agent",
             f"GIT_CONFIG_VALUE_{count}": "true",
+            "PRE_COMMIT_COLOR": "never",
         }
         output("pre-commit", "run", "vale-sync")
         done = run("pre-commit", "run", "vale", "--files", str(path), env=os.environ | setting)
 
-    return [f"The wording check refuses the description:\n{done.stdout}{done.stderr}"] if done.returncode else []
+    if done.returncode == 0:
+        return []
+
+    report = f"{done.stdout}{done.stderr}"
+    if set(EXIT_CODE.findall(done.stdout)) != {REFUSED}:
+        raise CheckError(f"The wording check could not run:\n{report}")
+
+    return [f"The wording check refuses the description:\n{report}"]
 
 
 def conflicts(one, other):

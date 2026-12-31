@@ -21,6 +21,9 @@ commit that wrote them.
 
 If git does not track a file, the script checks every line. With --path, the
 script reads text from standard input and checks every line of the text.
+
+If an agent's line breaks a rule, the script exits with status 1. If Vale cannot
+check the text, the script exits with status 2.
 """
 
 import argparse
@@ -49,7 +52,10 @@ def vale(arguments, text=None):
     command = ["vale", "--output=JSON", "--minAlertLevel=warning", f"--filter={only_those}", *arguments]
     result = subprocess.run(command, input=text, capture_output=True, encoding="utf-8", check=False)
     if result.returncode not in (0, 1):
-        sys.exit(result.stderr or result.stdout)
+        # nomut: start - this check copies the scripts without the rules that Vale downloads
+        print(result.stderr or result.stdout, file=sys.stderr)
+        sys.exit(2)
+        # nomut: end
 
     return json.loads(result.stdout)
 
