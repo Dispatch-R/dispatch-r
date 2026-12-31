@@ -209,7 +209,7 @@ model.
 Claude Code, [Cursor](https://cursor.com/), and [GitHub
 Copilot](https://github.com/features/copilot) can show a rule when an agent
 opens a file that you chose. The plugin
-[hookify](https://github.com/anthropics/claude-code/tree/main/plugins/hookify)
+[hookify](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/hookify)
 can also show a rule for a command. If one of these programs shows a rule, the
 rule stays until somebody deletes it. If a command prints an error, none of
 these rules can react to the error. Claude Code can run a program of your own
