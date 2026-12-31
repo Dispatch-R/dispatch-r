@@ -545,9 +545,10 @@ this file" there covers this file too.
   types a new whole, every unit's length changes in proportion. The person can
   go back to the earlier lengths. A unit's length is its share of the car's
   length, and not the size of the container it takes. Each unit can carry its
-  own loads (INV-24). A unit can have a road number of its own. A search for
-  any of these numbers finds the car. INV-44 checks each of these numbers for
-  duplicates. JMRI gets one car, under the road number of the car itself.
+  own loads (INV-24). A unit can have a road number and a name of its own. A
+  search for any of these numbers or names finds the car. INV-44 checks each
+  of these numbers for duplicates. JMRI gets one car, under the road number of
+  the car itself.
 - **INV-61.** A person can filter the list of rolling stock to the items whose
   facts do not fit together. The list gives the reason for each item in a few
   words. Examples are a length that is unusual for the type, or one that
