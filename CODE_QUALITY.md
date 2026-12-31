@@ -44,14 +44,6 @@ make it more precise. You can still change the text if it is wrong, misleads a
 typical reader, or breaks a stated rule. You can also change it if the owner
 asks, or if the work you are doing needs the change.
 
-**Write new text the way you would say it.** Before you commit a new sentence
-or name, think how you would say it aloud to someone who cannot see the code.
-
-- If that person would ask "which one?" or "of what?", put the answer in.
-- Say what happens in friendly words, even if the sentence ends up less exact.
-  For example, write `The first backup usually starts after a few seconds`
-  instead of `The copier normally waits a few seconds before its first copy`.
-
 **The happy path runs down the left margin.** In a function, each bad
 condition is checked first and leaves early (return, `?`, `continue`); the
 work that follows stays at the outermost level, and the last statement is

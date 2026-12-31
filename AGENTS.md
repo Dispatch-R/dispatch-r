@@ -54,9 +54,12 @@ you need only the section "Rules that always apply".
 - **Write for people.** Everything that you make has to be accessible. A person
   must be able to carry on from your commits without an agent. Until they can,
   your work is not finished.
-- **Write as you would talk.** You tend to leave words out and to sound like
-  a contract, and writing code makes both worse. Before you commit a new sentence
-  or name, [say it the way a person would](CODE_QUALITY.md#write-for-people).
+- **Write as you would talk,** most of all in code. Before you commit a new
+  sentence or name, think how you would say it to someone who cannot see the
+  code. If they would ask "which one?" or "of what?", put the answer in the
+  sentence or the name. Friendly words are better than exact ones. For example,
+  write `The first backup usually starts after a few seconds` instead of `The
+  copier normally waits a few seconds before its first copy`.
 - **Talk to the person in plain words.** Recommend one clear option instead of
   listing several.
 
