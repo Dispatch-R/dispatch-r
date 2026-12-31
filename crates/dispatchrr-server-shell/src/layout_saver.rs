@@ -481,6 +481,7 @@ mod tests {
     };
     use crate::backup_report::BackupReport;
     use crate::database_copier::{Pauses, Problem};
+    use crate::database_copy::newest_copy_number;
     use crate::database_restore::RestoredCopy;
     use crate::in_use_mark::{InUseMark, InUseMarkError, Install};
     use crate::known_layouts::KnownLayout;
@@ -752,7 +753,9 @@ mod tests {
         saver.database.open(database);
         let copier = saver.database.close().ok_or("the layout is closed")?;
         saver.quit(copier)?;
-        assert!(computer.path(COPY).exists());
+        // On a slow computer, the copier can make copy 1 before the test saves
+        // its change. The newest copy is then copy 2.
+        assert_ne!(newest_copy_number(&computer.access())?, 0);
 
         let database = computer.saver()?.open()?;
         assert_eq!(database.layout_id(), first_id);
@@ -850,7 +853,11 @@ mod tests {
         let saver = saver.start()?;
         computer.wait_for(NEXT_COPY)?;
         let other = computer.other_install();
-        other.take()?;
+        // The saver can write its own mark once more at the same moment. The
+        // other install then has to try again.
+        wait_until("the other install takes the layout", || {
+            other.take().is_ok()
+        })?;
         let before = contents(&computer.path("Club.jmri"))?;
         computer.wait_until_closed()?;
         finish(saver)?;
@@ -1116,14 +1123,23 @@ mod tests {
         Ok(())
     }
 
-    // The file server lost its power and came back without copy 2.
+    // The file server lost its power and came back without copy 2 and without
+    // the in-use mark. To imitate this, the test moves the layout's folder
+    // away, waits until the saver has closed the layout, and then deletes both
+    // files. If the test deleted the mark while the layout was still open, the
+    // saver could write the mark again and keep the layout open.
     #[test]
     fn a_share_that_lost_the_last_copy_gets_a_new_one() -> TestResult {
         let computer = Computer::with_copy()?;
+        let club = computer.path("Club.jmri");
+        let server = computer.path("server");
         let saver = computer.start()?;
         computer.wait_for(NEXT_COPY)?;
-        fs::remove_file(computer.path(NEXT_COPY))?;
-        fs::remove_file(computer.path(MARK))?;
+        move_folder(&club, &server)?;
+        computer.wait_until_closed()?;
+        fs::remove_file(server.join("dispatch-r/layout-2.sqlite3"))?;
+        fs::remove_file(server.join("dispatch-r/in-use.json"))?;
+        move_folder(&server, &club)?;
         computer.wait_for("Club.jmri/dispatch-r/layout-3.sqlite3")?;
         finish(saver)
     }
