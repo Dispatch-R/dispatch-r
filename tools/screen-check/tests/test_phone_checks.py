@@ -948,6 +948,113 @@ class ForcedColorsChoices(unittest.TestCase):
     def test_a_chosen_radio_with_a_thicker_border_passes_even_though_it_is_already_selected(self):
         self.assertEqual(self.lines("border: 3px solid #000; background: #fc0"), [])
 
+    NATIVE = '<label><input type="radio" name="u" checked data-control="u-ft"><span>ft</span></label><label><input type="radio" name="u" data-control="u-cm"><span>cm</span></label>'
+
+    def native_lines(self, css):
+        return problems(
+            "forced-colors", "input {width: 24px; height: 24px; border: 1px solid #000} " + css, self.NATIVE
+        )
+
+    def test_a_picked_radio_button_that_differs_only_by_a_background_is_flagged(self):
+        for style in ("", "border-radius: 6px", "border-radius: 50%", "border-radius: 50%; width: 44px; height: 44px"):
+            with self.subTest(style):
+                css = f"input {{appearance: none; {style}}} input:checked {{background: #06c}}"
+                found = self.native_lines(css)
+                self.assertTrue([line for line in found if "u-cm looks the same in both states" in line], found)
+
+    def test_a_picked_label_that_differs_only_by_a_background_is_flagged(self):
+        pill = (
+            "label {padding: 12px 40px; border: 2px solid; border-radius: 30px} label:has(:checked) {background: #06c}"
+        )
+        self.assertTrue(self.native_lines("input {appearance: none} " + pill))
+
+    # Forced colors removes the background, so nobody sees this mark.
+    LABEL_DOT = (
+        "input:checked + span::before {content: ''; display: inline-block; width: %s; height: %s; background: #06c}"
+    )
+
+    def test_an_empty_mark_that_moves_the_button_is_flagged(self):
+        # When a person picks the button for cm, the button for ft loses its mark.
+        # Then the button for cm moves by a part of a pixel.
+        for size in ("0.5em", "0.6em", "0.75em", "12px"):
+            with self.subTest(size):
+                css = "input {appearance: none; border-radius: 50%} " + self.LABEL_DOT % (size, size)
+                self.assertTrue(self.native_lines(css))
+
+    def test_an_empty_mark_that_moves_a_long_label_is_flagged(self):
+        # The browser smooths the letters in another way when the text moves by a
+        # part of a pixel.
+        body = self.NATIVE.replace("<span>cm", "<span>Metric units")
+        for size in ("0.6em", "0.7em", "0.8em"):
+            with self.subTest(size):
+                css = "label {display: block} input {appearance: none; width: 24px; height: 24px; border: 1px solid} "
+                self.assertTrue(problems("forced-colors", css + self.LABEL_DOT % (size, size), body))
+
+    def test_a_check_mark_over_the_border_of_a_round_button_passes(self):
+        # The mark covers a part of the border, so the amount of ink hardly
+        # changes.
+        css = "input {appearance: none; border-radius: 50%} input:checked::before {content: '✓'}"
+        self.assertEqual(self.native_lines(css), [])
+
+    def test_a_mark_that_forced_colors_removes_is_flagged(self):
+        # Forced colors removes backgrounds and shadows, so nobody sees these marks.
+        dot = "input {appearance: none; display: grid; place-items: center} input:checked::before {content: ''; display: block; width: 12px; height: 12px; %s}"
+        for css in ("background: #06c", "box-shadow: inset 0 0 0 9px #06c"):
+            for radius in ("0", "50%"):
+                with self.subTest(css, radius=radius):
+                    self.assertTrue(self.native_lines(f"input {{border-radius: {radius}}} " + dot % css))
+
+    def test_a_picked_radio_button_that_a_person_can_tell_apart_passes(self):
+        dot = "input::before {content: ''; display: block; width: 0; border: 6px solid; transform: scale(%s)} "
+        for css in (
+            "input:checked::before {content: '✓'}",
+            "input:checked {border-width: 3px}",
+            "input:checked {border-left-width: 8px}",
+            "label:has(:checked) {border: 3px solid #000}",
+            "input:checked + span {border: 3px solid #000}",
+            "input:checked + span::after {content: ' ✓'}",
+            dot % 0 + "input:checked::before {transform: scale(1)}",
+        ):
+            with self.subTest(css):
+                self.assertEqual(self.native_lines("input {appearance: none} " + css), [])
+
+    def test_a_hidden_radio_button_with_the_choice_on_its_label(self):
+        clipped = "input {position: absolute; width: 1px; height: 1px; clip-path: inset(50%)} "
+        for hidden in ("input {opacity: 0} ", clipped):
+            with self.subTest(hidden):
+                self.assertEqual(self.native_lines(hidden + "input:checked + span {border: 3px solid #000}"), [])
+                self.assertTrue(self.native_lines(hidden + "input:checked + span {background: #fc0}"))
+
+    def test_a_hidden_copy_with_the_same_id_does_not_count(self):
+        copy = "<div hidden>" + self.NATIVE.replace('name="u"', 'name="v"') + "</div>"
+        css = "input {appearance: none; width: 24px; height: 24px; border: 1px solid} input:checked {border-width: 4px}"
+        self.assertEqual(problems("forced-colors", css, copy + self.NATIVE), [])
+
+    def test_radio_buttons_inside_an_element_that_moves_them(self):
+        # Inside such an element, `position: fixed` starts at the edge of the element.
+        css = "input {appearance: none; width: 24px; height: 24px; border: 1px solid} label {display: block} "
+        dialog = "div {position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%)} "
+        body = "<div>" + self.NATIVE.replace("<span>cm", "<span>Metric units") + "</div>"
+        for size in ("0.5em", "0.75em"):
+            with self.subTest(size):
+                self.assertTrue(problems("forced-colors", css + dialog + self.LABEL_DOT % (size, size), body))
+        good = css + "input:checked {border-width: 4px} "
+        for style in ("transform: translateY(0)", "contain: content", "content-visibility: auto"):
+            with self.subTest(style):
+                far = f"div {{margin-top: 1500px; {style}}}"
+                self.assertEqual(problems("forced-colors", good + far, body), [])
+
+    def test_a_radio_button_with_no_label_below_the_first_screen(self):
+        css = (
+            "input {appearance: none; width: 24px; height: 24px; border: 1px solid; margin-top: 1500px} input:checked "
+        )
+        one = '<input type="radio" name="u" aria-label="cm" data-control="u-cm">'
+        self.assertEqual(problems("forced-colors", css + "{border-width: 4px}", one), [])
+        self.assertTrue(problems("forced-colors", css + "{background: #06c}", one))
+
+    def test_a_radio_button_that_the_browser_draws_passes(self):
+        self.assertEqual(self.native_lines(""), [])
+
     def test_a_page_with_two_states_is_checked_in_a_browser_that_cannot_run_color_blind(self):
         body = '<span data-state="on">Track</span> <span data-state="off">Track</span>'
         self.assertEqual(problems("forced-colors", "", body), [])

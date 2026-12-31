@@ -31,7 +31,11 @@ class NativeControls(unittest.TestCase):
     @needs("forced-colors")
     def test_only_the_built_in_look_counts_as_a_boundary_in_forced_colors(self):
         self.assertEqual(reported("forced-colors", "", "radio"), [])
-        self.assertEqual(len(reported("forced-colors", NO_LOOK, "radio")), 1)
+        # Without its own look, this radio button has no boundary, and it shows no choice either.
+        found = reported("forced-colors", NO_LOOK, "radio")
+        self.assertEqual(len(found), 2)
+        for words in ("no visible boundary", "looks the same in both states"):
+            self.assertEqual(len([line for line in found if words in line]), 1)
 
 
 class PointerCursor(unittest.TestCase):

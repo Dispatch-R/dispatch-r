@@ -79,6 +79,7 @@ CONTROLS = (
 # leaves it out.
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title><style>
 body {{margin: 0; font: 16px sans-serif}} main > * {{display: block; margin: 12px; min-height: 44px}}
+input[data-control$=radio-2] {{appearance: none; width: 24px; height: 24px; border: 1px solid}}
 #corner {{position: fixed; top: 0; left: 0; width: 8px; height: 8px}}
 </style></head><body><button id="corner" data-control="corner" data-estop aria-label="Stop"></button><main><h1>T</h1>{controls}<p data-result-count>2</p><p data-announce role="status">Ready</p>
 <div id="types" role="listbox" aria-label="Types" hidden><button data-control="choice">Boxcar</button></div></main><script>
@@ -173,7 +174,7 @@ class LeavesMarkedControlsAlone(unittest.TestCase):
 
     def test_the_checks_that_change_the_text_or_the_colors(self):
         found = pressed(LOOKS)
-        self.assert_only_free(found, "toggle", "switch", "opener")
+        self.assert_only_free(found, "toggle", "switch", "opener", "radio-2")
 
     def test_every_other_check(self):
         # A new check runs in this test until a list above names it.

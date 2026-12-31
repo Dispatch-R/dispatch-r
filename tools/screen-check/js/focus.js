@@ -70,6 +70,109 @@
     ].join('|');
   },
 
+  // Returns the radio buttons made with an `input` element that the tool may
+  // choose and that a person can see. A visible label is enough. The list leaves
+  // out the buttons that the browser draws itself, because the browser always
+  // shows which one is chosen.
+  drawnRadioInputs() {
+    return [...document.querySelectorAll('input[type=radio][data-control]')].filter(
+      (e) =>
+        !e.disabled && this.mayPress(e) && this.shown(this.radioFace(e)) && !(this.shown(e) && this.hasBuiltInLook(e)),
+    );
+  },
+
+  // Returns the ID of one radio button that is not chosen in each group.
+  drawnRadios() {
+    const ids = new Map();
+    for (const e of this.drawnRadioInputs().filter((x) => !x.checked)) {
+      const group = this.radioGroup(e)[0];
+      if (!ids.has(group)) ids.set(group, e.getAttribute('data-control'));
+    }
+    return [...ids.values()].slice(0, 15);
+  },
+
+  // A page can hide the radio button itself, and draw the choice on its label.
+  radioFace(e) {
+    return this.shown(e) ? e : (e.labels && e.labels[0]) || e;
+  },
+
+  // Several elements can share an ID, and a page can hide some of them.
+  radio(id) {
+    return this.drawnRadioInputs().find((e) => e.getAttribute('data-control') === id);
+  },
+
+  radioPoint(id) {
+    const face = this.radioFace(this.radio(id));
+    face.scrollIntoView({ block: 'center', inline: 'center' });
+    return this.pressPoint(face);
+  },
+
+  // Returns true if the radio button is chosen. Takes the focus away, because an
+  // outline around the focus does not show the choice.
+  leaveRadio(id) {
+    document.activeElement.blur();
+    return this.radio(id).checked;
+  },
+
+  // Returns the part of the window that some elements take up, with room for an
+  // outline.
+  partAround(elements) {
+    const ROOM = 3;
+    const boxes = elements.map((x) => x.getBoundingClientRect());
+    const x = Math.max(Math.floor(Math.min(...boxes.map((r) => r.left)) - ROOM), 0);
+    const y = Math.max(Math.floor(Math.min(...boxes.map((r) => r.top)) - ROOM), 0);
+    const right = Math.min(Math.ceil(Math.max(...boxes.map((r) => r.right)) + ROOM), window.innerWidth);
+    const bottom = Math.min(Math.ceil(Math.max(...boxes.map((r) => r.bottom)) + ROOM), window.innerHeight);
+    return { x, y, width: right - x, height: bottom - y };
+  },
+
+  // Shows a radio button alone, in a corner of the window, so that two pictures
+  // of it can be compared pixel by pixel. A popover is drawn above the page and
+  // is placed from the edge of the window, so nothing else on the page can move
+  // it or cover it. Returns the part of the window that the button takes up, or
+  // null if the page hides the button. putBack() undoes the change.
+  showButton(id) {
+    const e = this.radio(id);
+    if (!this.shown(e)) return null;
+    this.setAside(
+      e,
+      '* {visibility: hidden !important}' +
+        '[data-sc-aside] {visibility: visible !important; position: fixed !important; overflow: visible !important;' +
+        'inset: 20px auto auto 20px !important; margin: 0 !important}',
+    );
+    e.popover = 'manual';
+    e.showPopover();
+    return this.partAround([e]);
+  },
+
+  // Hides a radio button, and leaves its label where it is. Returns the part of
+  // the window that the label takes up, or null if a person can't see a label.
+  // putBack() undoes the change.
+  showLabel(id) {
+    const e = this.radio(id);
+    const labels = [...(e.labels || [])].filter((x) => this.shown(x));
+    if (!labels.length) return null;
+    labels[0].scrollIntoView({ block: 'center', inline: 'center' });
+    this.setAside(e, '[data-sc-aside] {visibility: hidden !important}');
+    return this.partAround(labels);
+  },
+
+  // Marks an element, and adds style rules that can use the mark.
+  setAside(e, rules) {
+    e.setAttribute('data-sc-aside', '');
+    const style = document.createElement('style');
+    style.id = 'sc-aside';
+    style.textContent = rules;
+    document.head.append(style);
+  },
+
+  putBack() {
+    document.getElementById('sc-aside').remove();
+    const e = document.querySelector('[data-sc-aside]');
+    e.removeAttribute('data-sc-aside');
+    e.popover = null;
+  },
+
   // Radio groups: [selected id, an unselected id] for each, to compare how the chosen one is drawn.
   choicePairs() {
     const out = [];
