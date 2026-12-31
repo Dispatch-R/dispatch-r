@@ -198,6 +198,12 @@ class CheckUntestedLines(unittest.TestCase):
         self.write("scripts/scratch.py", "print(len('train'))\n")
         self.assertEqual(self.check().stdout, "Python scripts checked: 0\n")
 
+    def test_a_copy_of_the_script_in_an_ignored_folder_is_left_out(self):
+        new = "\ndef double(cars):\n    return size(cars) * 2\n"
+        self.write(".gitignore", "/target/\n")
+        self.write("target/files/scripts/train.py", OLD + new)
+        self.assertEqual(self.reported(new), [9])
+
     def test_a_line_with_an_accent_is_reported(self):
         self.assertEqual(self.reported("\nNAME = 'Orléans', size('abc')\n"), [8])
 

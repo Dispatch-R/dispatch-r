@@ -11,6 +11,7 @@ import subprocess
 from copy import deepcopy
 from pathlib import Path
 
+from poodle import mutate
 from poodle.mutate import builtin_mutators
 
 # Poodle has no option that takes a list of lines. The check passes the list in an
@@ -87,8 +88,17 @@ def edits_of_changed_lines(config, parsed_ast, file_lines):
     return [edit for edit in edits if edit.lineno in CHANGED_LINES and is_worth_a_test(edit, file_lines)]
 
 
+def the_script(work):
+    """Returns the only file that poodle edits."""
+    return {folder: [Path(os.environ["UNTESTED_SCRIPT"])] for folder in work.config.source_folders}
+
+
 source_folders = ["."]
-only_files = [os.environ["UNTESTED_SCRIPT"]]
+# If another folder holds a copy of the script, poodle on its own edits that copy
+# too, even if git ignores the folder. scripts/check-with-main.py makes a copy in
+# target/. Poodle has no setting to skip a folder when it looks for the files in
+# `only_files`, so we replace its search function.
+mutate.get_target_files = the_script
 # Without this setting, poodle leaves one processor free. On a computer with one
 # processor, poodle would then stop with an error.
 max_workers = os.cpu_count()  # nomut - needs a computer with one processor
