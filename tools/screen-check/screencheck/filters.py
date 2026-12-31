@@ -3,15 +3,15 @@
 import json
 
 from .report import Place
-from .session import SETTLE_MS, js
+from .session import SETTLE_MS, click, js
 
 
 def option_is_dead(page, index, value):
     """True if choosing this option of a filter leaves the results empty. None if the page has no
     data-result-count and no data-results."""
     point = js(page, f"chooseFilterOption({index}, {json.dumps(value)})")
-    if point:
-        page.mouse.click(*point)
+    if point and not click(page, *point):
+        return None
     page.wait_for_timeout(SETTLE_MS)
     return js(page, "resultsEmpty()")
 

@@ -59,14 +59,15 @@
         this.visible(x),
       );
       const c = row && (row.matches('[data-control]') ? row : row.querySelector('[data-control]'));
-      if (c && !c.disabled) out.push(c.getAttribute('data-control'));
+      if (c && !c.disabled && this.mayPress(c)) out.push(c.getAttribute('data-control'));
     }
     return [...new Set(out)];
   },
 
   // [home]: returns where the Home control is. If no Home control is showing, the result is null.
   home() {
-    const e = [...document.querySelectorAll('[data-home]')].find((x) => this.visible(x));
+    const all = this.showing('[data-home]'),
+      e = all.find((x) => this.mayPress(x)) || all[0];
     if (!e) return null;
     const r = e.getBoundingClientRect(),
       vw = document.documentElement.clientWidth,
@@ -99,6 +100,12 @@
     return !!e && this.isChosen(e);
   },
 
+  // Lists the options that the tool may press, for every setting on the page.
+  settings() {
+    const options = [...document.querySelectorAll('[data-setting]')];
+    return options.filter((e) => this.mayPress(e)).map((e) => e.getAttribute('data-setting'));
+  },
+
   // Lists the options that are picked for one setting. The list has the `data-setting` text of each picked option, such
   // as `dr-theme=dark`.
   pickedOptions(key) {
@@ -119,33 +126,60 @@
   },
 
   // Returns false for the emergency stop and for anything inside
-  // data-check-skip. The tool must never press them.
-  mayPress(e) {
-    return !e.closest('[data-estop], [data-check-skip]');
+  // data-check-skip. The tool must never press them. If `estop` is true, the
+  // function allows the emergency stop. If a person clicks a label, the browser
+  // also clicks the control of the label, so the function looks at that control
+  // too.
+  mayPress(e, estop = false) {
+    const label = e.closest('label');
+    const marks = '[data-check-skip]' + (estop ? '' : ', [data-estop]');
+    return ![e, label && label.control].some((x) => x && x.closest(marks));
+  },
+
+  // Scrolls to a control, and returns the point in the middle of the control.
+  // Returns null if a click there would reach something that the tool must not
+  // press, such as an emergency stop in front of the control.
+  pressPoint(e, estop = false) {
+    e.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = e.getBoundingClientRect();
+    const point = [r.left + r.width / 2, r.top + r.height / 2];
+    return this.mayPressAt(point, estop) ? point : null;
+  },
+
+  // Returns false if a click at the point would reach something that the tool
+  // must not press.
+  mayPressAt(point, estop = false) {
+    const hit = document.elementFromPoint(...point);
+    return !hit || this.mayPress(hit, estop);
   },
 
   // Returns the point to tap on a control. The selector picks the control. If the selector matches several controls,
   // the function uses the first match that a person can see and press. The function never uses a control marked
   // `data-check-skip`. The function skips the emergency stop unless `estop` is true.
   tapTarget(selector, estop = false) {
-    const allowed = (x) => (estop ? !x.closest('[data-check-skip]') : this.mayPress(x));
-    const e = this.showing(selector).find((x) => !x.disabled && allowed(x));
-    if (!e) return null;
-    e.scrollIntoView({ block: 'center', inline: 'center' });
-    const r = e.getBoundingClientRect();
-    return [r.left + r.width / 2, r.top + r.height / 2];
+    const e = this.toPress(selector, estop);
+    return e ? this.pressPoint(e, estop) : null;
+  },
+
+  toPress(selector, estop = false) {
+    return this.showing(selector).find((x) => !x.disabled && this.mayPress(x, estop));
+  },
+
+  // Returns the place of the control that `tapTarget` picks among all the elements
+  // that match the selector. Returns -1 if the tool may press none of them.
+  tapIndex(selector) {
+    return [...document.querySelectorAll(selector)].indexOf(this.toPress(selector));
   },
 
   center(id) {
     // Several elements can share an ID. Prefer one that a person can still
     // choose.
-    const shown = [...document.querySelectorAll('[data-control="' + id + '"]')].filter((x) => this.visible(x));
+    const shown = [...document.querySelectorAll('[data-control="' + id + '"]')].filter(
+      (x) => this.visible(x) && this.mayPress(x),
+    );
     const notCurrent = shown.find((x) => !this.isChosen(x) && !x.disabled);
     const e = notCurrent || shown[0];
-    if (!e) return null;
-    e.scrollIntoView({ block: 'center', inline: 'center' });
-    const r = e.getBoundingClientRect();
-    return [r.left + r.width / 2, r.top + r.height / 2];
+    return e ? this.pressPoint(e) : null;
   },
 
   // [replayed-animation]: remember when an interaction starts.
@@ -383,9 +417,9 @@
     return [];
   },
 
-  // The cards that have exactly one control. Each result has the ID of the
-  // control and a point near a corner of the card.
-  cards() {
+  // Finds every card that has exactly one control. Returns pairs, each with the
+  // ID of the control and the card.
+  cardsWithControl() {
     const out = [];
     for (const c of document.querySelectorAll('[data-card]')) {
       if (!this.visible(c) || !this.mayPress(c) || c.querySelector('[data-estop], [data-check-skip]')) continue;
@@ -395,12 +429,25 @@
           .map((x) => x.getAttribute('data-control')),
       );
       if (c.hasAttribute('data-control')) ids.add(c.getAttribute('data-control'));
-      if (ids.size !== 1) continue;
-      c.scrollIntoView({ block: 'center' });
-      const r = c.getBoundingClientRect();
-      out.push([Math.min(r.left + 8, window.innerWidth - 1), Math.min(r.top + 8, window.innerHeight - 1), [...ids][0]]);
+      if (ids.size === 1) out.push([[...ids][0], c]);
     }
     return out;
+  },
+
+  cards() {
+    return this.cardsWithControl().map(([control]) => control);
+  },
+
+  // Scrolls to one of the cards that `cards` lists, and returns a point near a
+  // corner of that card. Returns null if the tool must not press what is at that
+  // point.
+  cardCorner(index) {
+    const card = (this.cardsWithControl()[index] || [])[1];
+    if (!card) return null;
+    card.scrollIntoView({ block: 'center' });
+    const r = card.getBoundingClientRect();
+    const point = [Math.min(r.left + 8, window.innerWidth - 1), Math.min(r.top + 8, window.innerHeight - 1)];
+    return this.mayPressAt(point) ? point : null;
   },
 
   // After Escape: menus and sheets still showing.

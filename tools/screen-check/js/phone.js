@@ -210,30 +210,39 @@
     );
   },
 
-  // The filters (data-filter, not data-filter-new) and the options of each: [{index, options: [value]}].
+  // Returns the filters that the tool may press. `data-filter-new` marks a control
+  // that enters a new record.
+  filters() {
+    return this.showing('[data-filter]:not([data-filter-new])').filter((e) => this.mayPress(e));
+  },
+
+  // Returns the options of each filter as [{index, options: [value]}].
   filterOptions() {
-    return this.showing('[data-filter]:not([data-filter-new])').map((e, index) => ({
+    return this.filters().map((e, index) => ({
       index,
       options:
         e.tagName === 'SELECT'
           ? [...e.options].slice(0, this.FILTER_OPTIONS_MAX).map((o) => o.value)
-          : [...e.querySelectorAll('[data-filter-option]')].slice(0, this.FILTER_OPTIONS_MAX).map((o, k) => String(k)),
+          : this.pickerOptions(e)
+              .slice(0, this.FILTER_OPTIONS_MAX)
+              .map((o, k) => String(k)),
     }));
+  },
+
+  pickerOptions(filter) {
+    return [...filter.querySelectorAll('[data-filter-option]')].filter((e) => this.mayPress(e));
   },
 
   // Chooses one option of a filter; returns the middle of a picker option to click, or null for a select.
   chooseFilterOption(index, value) {
-    const e = this.showing('[data-filter]:not([data-filter-new])')[index];
+    const e = this.filters()[index];
     if (e.tagName === 'SELECT') {
       e.value = value;
       e.dispatchEvent(new Event('input', { bubbles: true }));
       e.dispatchEvent(new Event('change', { bubbles: true }));
       return null;
     }
-    const option = [...e.querySelectorAll('[data-filter-option]')][Number(value)];
-    option.scrollIntoView({ block: 'center' });
-    const r = option.getBoundingClientRect();
-    return [r.left + r.width / 2, r.top + r.height / 2];
+    return this.pressPoint(this.pickerOptions(e)[Number(value)]);
   },
 
   // A page marks its result count with data-result-count, or its list of results with data-results.

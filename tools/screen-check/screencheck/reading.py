@@ -15,7 +15,7 @@ from .checklist import LAYOUT_CHECKS
 from .explore import wait_until_still
 from .phone_font import count_cause, more_places, root_cause
 from .report import Place
-from .session import bool_js, each_view, js
+from .session import bool_js, click, each_view, js
 from .sizes import is_phone
 from .steps import find_settings
 
@@ -83,9 +83,8 @@ def opened_state(run, ctx, target, here, opener):
     page = run.open(ctx, target, here)
     try:
         position = js(page, f"center({json.dumps(opener)})")
-        if not position:
+        if not position or not click(page, *position):
             return None
-        page.mouse.click(*position)
         wait_until_still(page)
         return sweep_problems(page, here.size)
     finally:

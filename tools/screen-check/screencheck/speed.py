@@ -10,7 +10,7 @@ from statistics import median
 
 from .output import say
 from .report import Place
-from .session import bool_js, js, js_with, wait_for_text
+from .session import bool_js, click, js, js_with, wait_for_text
 
 THROTTLE = 4
 # The budgets, in milliseconds, with the CPU throttled.
@@ -119,8 +119,7 @@ def check_tap(ctx, target, place, report, tap):
     page = slow_page(ctx, target, place)
     wait_for_text(page)
     pos = js(page, f"tapTarget({json.dumps(selector)}, {bool_js(control == ESTOP)})")
-    if pos:
-        page.mouse.click(*pos)
+    if pos and click(page, *pos, estop=control == ESTOP):
         js(page, "afterTap()")
         took = page.evaluate("window.__scInp || 0")  # the interaction time web-vitals measured
         if took > budget:

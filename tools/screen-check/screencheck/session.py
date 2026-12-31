@@ -54,6 +54,18 @@ def js(page, expr):
     return page.evaluate(CALL + "." + expr)
 
 
+def click(page, x, y, estop=False):
+    """Clicks a point of the window. Every click of the page check goes through this function.
+
+    Returns False without a click if the point is on something that the tool must not press. `estop` allows a click on
+    the emergency stop.
+    """
+    if not js(page, f"mayPressAt([{x}, {y}], {bool_js(estop)})"):
+        return False
+    page.mouse.click(x, y)
+    return True
+
+
 def js_with(page, method, argument):
     """Calls a page-side method with one argument (a number, a list, or a dict), e.g. ("meanLuma", base64 text)."""
     return page.evaluate("(argument) => " + CALL + "." + method + "(argument)", argument)

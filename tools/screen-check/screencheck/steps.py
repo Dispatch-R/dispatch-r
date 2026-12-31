@@ -2,9 +2,8 @@
 
 import json
 
-from .session import SETTLE_MS, each_view, go_to, js, load_again
+from .session import SETTLE_MS, click, each_view, go_to, js, load_again
 
-ALL_SETTINGS = "[...document.querySelectorAll('[data-setting]')].map(e => e.getAttribute('data-setting'))"
 SAVED = "(key) => localStorage.getItem(key)"
 SETTINGS_MENUS = 6  # how many menus to open while looking for settings
 
@@ -36,31 +35,31 @@ def open_menus(page, count=SETTINGS_MENUS, until=None):
             return
         pos = js(page, f"center({json.dumps(control)})")
         if pos:
-            page.mouse.click(*pos)
+            click(page, *pos)
             page.wait_for_timeout(150)
 
 
 def find_settings(run, target, ctx, place):
     """Every data-setting="key=value" on the page, including those in menus, in the order the page has them."""
     page = run.open(ctx, target, place)
-    settings = page.evaluate(ALL_SETTINGS)
+    settings = js(page, "settings()")
     for control in js(page, "openers()")[:SETTINGS_MENUS]:
         pos = js(page, f"center({json.dumps(control)})")
         if pos:
-            page.mouse.click(*pos)
+            click(page, *pos)
             page.wait_for_timeout(150)
-            settings += page.evaluate(ALL_SETTINGS)
+            settings += js(page, "settings()")
     page.close()
     return list(dict.fromkeys(settings))
 
 
-def pick_another(page, key, spec):
-    """Switches a setting to a different value. A page saves a setting when the value changes."""
-    for other in page.query_selector_all(f'[data-setting^="{key}="]:not([data-setting="{spec}"])'):
-        if other.is_visible():
-            other.click()
-            page.wait_for_timeout(200)
-            return
+def press(page, selector):
+    """Clicks the first match that the tool may press. Returns False if there is none."""
+    point = js(page, f"tapTarget({json.dumps(selector)})")
+    if not point or not click(page, *point):
+        return False
+    page.wait_for_timeout(200)
+    return True
 
 
 def check_first_visit(run, target, ctx, place, keys):
@@ -83,14 +82,10 @@ def pick_option(page, spec):
     choice = f'[data-setting="{spec}"]'
     open_menus(page, until=choice)
     if js(page, f"isPicked({json.dumps(choice)})"):
-        pick_another(page, key, spec)
+        # A page saves a setting only when its value changes, so the tool first switches the setting to another value.
+        press(page, f'[data-setting^="{key}="]:not({choice})')
         open_menus(page, until=choice)
-    option = page.query_selector(choice)
-    if not option or not option.is_visible():
-        return False
-    option.click()
-    page.wait_for_timeout(200)
-    return True
+    return press(page, choice)
 
 
 def check_setting(run, target, ctx, place, spec_and_other_view):
