@@ -62,6 +62,11 @@ class RepeatedNames(unittest.TestCase):
         self.add_crate("records", CAR_VALUE)
         self.assertEqual(len(self.findings()), 1)
 
+    def test_the_crate_with_the_dependency_can_come_second(self):
+        self.add_crate("cars", CAR)
+        self.add_crate("records", CAR_VALUE, "cars.workspace = true")
+        self.assertEqual(len(self.findings()), 1)
+
     def test_types_of_two_crates_with_no_link_between_them_pass(self):
         self.add_crate("dispatchrr-cars", CAR)
         self.add_crate("records", CAR_VALUE)
@@ -76,6 +81,33 @@ class RepeatedNames(unittest.TestCase):
         car = f"struct Car {{ {same}, length: A, weight: A, load: A }}\n"
         train = f"struct Train {{ {same}, number: A, engineer: A, track: A }}\n"
         self.add_crate("records", car + train)
+        self.assertEqual(self.findings(), [])
+
+    def test_six_shared_names_out_of_ten_are_reported(self):
+        same = "road_name: A, owner: A, color: A, built: A, length: A, weight: A"
+        car = f"struct Car {{ {same}, load: A, model: A, comment: A, place: A }}\n"
+        train = f"struct Train {{ {same}, number: A, engineer: A, track: A, route: A }}\n"
+        self.add_crate("records", car + train)
+        self.assertEqual(len(self.findings()), 1)
+
+    def test_a_name_matches_the_same_name_with_an_ending(self):
+        car = "struct Car { road_name: A, unit: A, color_code: A, place_id: A, dcc: A, note_text: A }\n"
+        self.add_crate("records", car + "enum CarValue { Road, UnitNumber, Color, Place, DccKey, Note }\n")
+        expected = (
+            "crates/records/src/lib.rs:1: the struct records::Car and the enum records::CarValue"
+            " (crates/records/src/lib.rs:2) share 6 names: unit (UnitNumber), dcc (DccKey), road_name (Road),"
+            " color_code (Color), place_id (Place), note_text (Note)"
+        )
+        self.assertEqual(self.findings(), [expected])
+
+    def test_two_names_with_different_endings_do_not_match(self):
+        car = "struct Car { road_name: A, owner: A, color: A, built: A }\n"
+        self.add_crate("records", car + "struct Train { road_number: A, owner: A, color: A, built: A }\n")
+        self.assertEqual(self.findings(), [])
+
+    def test_one_name_does_not_match_two_names(self):
+        car = "struct Car { road_name: A, road_number: A, owner: A, color: A }\n"
+        self.add_crate("records", car + "struct Train { road: A, owner: A, color: A }\n")
         self.assertEqual(self.findings(), [])
 
     def test_code_that_only_tests_use_is_left_out(self):
