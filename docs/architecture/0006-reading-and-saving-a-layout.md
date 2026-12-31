@@ -86,13 +86,13 @@ another program follows the files and behavior of that program instead.
 
 ## 2. Reading
 
-- **Each type of record is read separately.** For now, a storage module reads
-  four types of records: places, cars, the equipment records of locomotives, and
-  the DCC records of cars and locomotives. For each type, the storage module
-  gives the records or the reason it cannot read them now. If the DCC records
-  are on a drive that is not connected, Dispatch-R still updates the cars. If
-  the module cannot read the places, each car's record still has the key that
-  the program saved for the car's place.
+- **Each type of record is read separately.** A storage module reads four
+  types of records: places, cars, the equipment records of locomotives, and the
+  DCC records of cars and locomotives. For each type, the storage module gives
+  the records or the reason it cannot read them now. If the DCC records are on a
+  drive that is not connected, Dispatch-R still updates the cars. If the module
+  cannot read the places, each car's record still has the key that the program
+  saved for the car's place.
 - **The module reports each file that it cannot read.** If a program does not
   save DCC records, its storage module gives an empty list. Other programs save
   DCC records in a file. If that file is missing, the storage module reports

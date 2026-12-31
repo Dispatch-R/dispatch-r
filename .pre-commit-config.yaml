@@ -540,6 +540,23 @@ repos:
         pass_filenames: false
         files: ^scripts/(check-roadmap\.py|tests/test-check-roadmap\.py)$
 
+      - id: check-temporary-wording
+        name: sentences that can go out of date are listed
+        entry: python scripts/check-temporary-wording.py
+        language: python
+        additional_dependencies: [*tomli]
+        pass_filenames: false
+        always_run: true
+
+      - id: temporary-wording-tests
+        alias: program-tests
+        name: the tests of check-temporary-wording.py
+        entry: python scripts/tests/test-check-temporary-wording.py
+        language: python
+        additional_dependencies: [*tomli]
+        pass_filenames: false
+        files: ^scripts/(check-temporary-wording\.py|tests/test-check-temporary-wording\.py)$
+
       - id: related-passages-tests
         alias: program-tests
         name: the tests of find-related-passages.py
