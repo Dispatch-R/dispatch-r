@@ -14,7 +14,7 @@ use changes::{add, change};
 use common::{dcc, equipment};
 use dispatchrr_equipment::{
     CarLimits, CarValues, CommonType, CopyForm, EquipmentRecord, InventoryItem, LabelCodes,
-    LayoutSettings, RecordType,
+    LayoutSettings, Place, PlaceSettings, RecordType,
 };
 use dispatchrr_equipment_server::{InventoryRecords, ItemIds, SavedValues};
 use serde_json::{Value, json};
@@ -172,6 +172,48 @@ fn a_changed_color_leaves_the_other_values_alone() -> TestResult {
     let boxcar = boxcar.ok_or("the car is missing")?;
     assert_eq!(boxcar.values.label_code, "0042");
     assert_eq!(boxcar.values.comment, "Runs well");
+    Ok(())
+}
+
+// The car got its code before it moved to the shelf. The shelf has another
+// setting for label codes.
+#[test]
+fn a_car_keeps_its_code_after_a_move() -> TestResult {
+    let changes: Vec<_> = serde_json::from_value(json!([change(
+        BOXCAR,
+        &json!({ "color": "Red" }),
+        &json!({ "color": "Blue" }),
+    )]))?;
+
+    for (of_layout, of_shelf, number, comment) in [
+        (after_number(), in_comment(), "100-0042", "Runs well"),
+        (in_comment(), after_number(), "100", "0042 Runs well"),
+    ] {
+        let mut settings = settings(of_layout);
+        let shelf = PlaceSettings {
+            label_codes: Some(of_shelf),
+            ..PlaceSettings::default()
+        };
+        settings.places.insert("shelf".into(), shelf);
+        let mut car = boxcar(number, comment);
+        car.place = Some("shelf".into());
+        let mut before = records(vec![car]);
+        before.places.push(Place {
+            key: "shelf".into(),
+            name: "Shelf".into(),
+            inside: None,
+            track_type: None,
+        });
+        let shown = before.with_saved_changes(&changes, &ids()?, &settings, &MadeUpLimits);
+        let boxcar = shown.items.get(&BOXCAR.parse()?);
+        let boxcar = boxcar.ok_or("the car is missing")?;
+        assert_eq!(boxcar.label_codes, of_layout);
+        assert_eq!(boxcar.values.label_code, "0042");
+        let common = &shown.records.cars[0].details.common;
+        assert_eq!(common.full_road_number, number);
+        assert_eq!(common.comment, comment);
+    }
+
     Ok(())
 }
 
