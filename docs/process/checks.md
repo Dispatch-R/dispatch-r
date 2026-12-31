@@ -462,7 +462,16 @@ on its own from the repository root:
   instead. Only the owner can let a bigger change through. To do that,
   commit it with `check-change-size` added to `SKIP` (for example
   `SKIP=check-change-size git commit`), then give its pull request the "large
-  change" label.
+  change" label. If an LLM agent pushes, a hook measures every commit on the
+  pushed branch that is not on the main branch yet. A branch can go past the
+  limit even if each of its commits is under the limit. If the branch builds on
+  the branch of another pull request, run `CHANGE_BASE=origin/BRANCH git push`.
+  The hook then measures only the commits on top of that branch. The hook does
+  not measure a branch whose name starts with `mvp` and a slash. Such a branch
+  holds an early demonstration of a feature, and its code reaches the main
+  branch in pull requests that are under the limit. If the owner approved a
+  large change, a person pushes the branch, because the hook runs only for
+  agents.
 - Risk of a change: `python3 scripts/describe-risk.py origin/main` prints a risk
   level and lists what your branch edits, such as protected files, checks, and
   requirements. When you open or update a pull request, the workflow

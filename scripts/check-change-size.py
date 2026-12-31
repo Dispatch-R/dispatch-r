@@ -12,6 +12,14 @@ too.
     python3 scripts/check-change-size.py                  what is staged
     python3 scripts/check-change-size.py origin/main      a branch's pull request
     python3 scripts/check-change-size.py --cached TREE    what is staged on top of TREE
+    python3 scripts/check-change-size.py --before-push    the commits that you push
+
+With --before-push, the script measures every commit since your branch left
+origin/main. If your branch builds on the branch of another pull request, set
+CHANGE_BASE to that branch. The script then measures only your commits on top of
+it. If the name of the pushed branch starts with `mvp/`, the script measures
+nothing. Such a branch holds an early demonstration of a feature, and it never
+merges into main as a whole.
 
 In a Rust file, the script finds the line where the test module starts. It skips
 that line and everything below it. Clippy
@@ -29,12 +37,15 @@ script exits with status 2.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
 from pathlib import PurePosixPath
 
 LIMIT = 400
+MAIN = "refs/remotes/origin/main"
+NO_LIMIT = "refs/heads/mvp/"
 SHIPPED_SUFFIXES = (".rs", ".css", ".js", ".html")
 TEST_FOLDERS = frozenset({"tests", "benches", "examples"})
 # A test module starts at the left margin. There can be other attributes between
@@ -120,11 +131,22 @@ def test_lines(revisions, old_revision, new_revision, old, new):
     return total
 
 
-def check(args):
+def branch_point(base, commit):
+    """Returns the newest commit that the histories of `base` and `commit` share."""
+    try:
+        return git("merge-base", base, commit).strip()
+    except GitError as error:
+        raise GitError(
+            f"git could not find where your branch left {base}. Run `git fetch origin`."
+            f" If your clone is shallow, run `git fetch --unshallow`.\n{error}"
+        ) from error
+
+
+def check(args, commit="HEAD"):
     """Returns the number of changed lines that count."""
     if args.base:
-        old_revision = git("merge-base", args.base, "HEAD").strip()
-        new_revision, revisions = "HEAD", [old_revision, "HEAD"]
+        old_revision = branch_point(args.base, commit)
+        new_revision, revisions = commit, [old_revision, commit]
     else:
         # "git show :path" prints the staged copy of a file. To get that copy, pass an
         # empty string as the revision.
@@ -149,10 +171,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("base", nargs="?", help="measure everything since this commit")
     parser.add_argument("--cached", metavar="TREE", help="measure what is staged on top of TREE")
+    parser.add_argument("--before-push", action="store_true", help="measure the commits that you push")
     args = parser.parse_args()
+    commit = "HEAD"
+
+    if args.before_push:
+        # pre-commit puts the pushed commit and the name of the branch in these variables.
+        if os.environ.get("PRE_COMMIT_REMOTE_BRANCH", "").startswith(NO_LIMIT):
+            return 0
+
+        commit = os.environ.get("PRE_COMMIT_TO_REF", "HEAD")
+        args.base = os.environ.get("CHANGE_BASE") or MAIN
 
     try:
-        total = check(args)
+        total = check(args, commit)
     except GitError as error:
         print(f"check-change-size: {error}", file=sys.stderr)
         return 2
@@ -166,6 +198,14 @@ def main():
         '(CONTRIBUTING.md, "Steps for every change").',
         file=sys.stderr,
     )
+
+    if args.before_push:
+        print(
+            "check-change-size: if your branch builds on the branch of another pull request, "
+            "run `CHANGE_BASE=origin/BRANCH git push` with the name of that branch.",
+            file=sys.stderr,
+        )
+
     return 1
 
 

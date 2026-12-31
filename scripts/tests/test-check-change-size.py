@@ -16,7 +16,10 @@ from pathlib import Path
 
 # When a commit starts this test, git sets variables such as GIT_DIR. Those
 # variables would make the git commands in this test change your own repository.
-ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+# pre-commit and scripts/run-checks.sh also set variables. With those variables,
+# check-change-size.py would measure other commits.
+PREFIXES = ("GIT_", "PRE_COMMIT_", "CHANGE_BASE")
+ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith(PREFIXES)}
 SCRIPT = Path(__file__).resolve().parent.parent / "check-change-size.py"
 CODE = "crates/a/src/lib.rs"
 
@@ -51,10 +54,21 @@ class ChangeSize(unittest.TestCase):
     def commit(self):
         self.git("commit", "-q", "-m", "change")
 
-    def status(self, *arguments):
+    def run_script(self, *arguments, **variables):
         command = [sys.executable, str(SCRIPT), *arguments]
-        done = subprocess.run(command, cwd=self.folder, env=ENVIRONMENT, check=False, capture_output=True)
-        return done.returncode
+        environment = {**ENVIRONMENT, **variables}
+        return subprocess.run(command, cwd=self.folder, env=environment, check=False, capture_output=True, text=True)
+
+    def status(self, *arguments, **variables):
+        return self.run_script(*arguments, **variables).returncode
+
+    def commit_two_changes(self):
+        """Makes a branch with two commits. Each commit is under the limit, but the two together are over it."""
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("switch", "-qc", "work")
+        for name in ("crates/a/src/a.css", "crates/a/src/b.css"):
+            self.write(name, lines(220))
+            self.commit()
 
     def test_the_limit_is_400_lines(self):
         for count, status in ((400, 0), (401, 1)):
@@ -98,6 +112,51 @@ class ChangeSize(unittest.TestCase):
             self.commit()
         self.assertEqual(self.status("main"), 1)
         self.assertEqual(self.status("HEAD~1"), 0)
+
+    def test_a_push_is_refused_if_the_commits_together_are_too_big(self):
+        self.commit_two_changes()
+        self.assertEqual(self.status(), 0)
+        pushed = self.run_script("--before-push")
+        self.assertEqual(pushed.returncode, 1)
+        self.assertIn("edits 440 lines", pushed.stderr)
+        self.assertIn("CHANGE_BASE=origin/BRANCH git push", pushed.stderr)
+        self.assertEqual(self.status("--before-push", CHANGE_BASE=""), 1)
+
+    def test_the_pushed_commit_is_measured_and_not_the_branch_you_are_on(self):
+        self.commit_two_changes()
+        self.assertEqual(self.status("--before-push", PRE_COMMIT_TO_REF="HEAD~1"), 0)
+        self.git("switch", "-q", "main")
+        self.assertEqual(self.status("--before-push", PRE_COMMIT_TO_REF="work"), 1)
+
+    def test_the_test_module_of_the_pushed_commit_does_not_count(self):
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("switch", "-qc", "work")
+        self.write(CODE, lines(300) + "#[cfg(test)]\nmod tests {\n" + lines(300) + "}\n")
+        self.commit()
+        self.git("switch", "-q", "main")
+        self.assertEqual(self.status("--before-push", PRE_COMMIT_TO_REF="work"), 0)
+
+    def test_a_push_on_top_of_another_branch_is_measured_from_that_branch(self):
+        self.commit_two_changes()
+        self.git("update-ref", "refs/remotes/origin/lower", "HEAD~1")
+        self.assertEqual(self.status("--before-push", CHANGE_BASE="origin/lower"), 0)
+
+    def test_only_a_branch_in_the_folder_mvp_has_no_limit(self):
+        self.commit_two_changes()
+        for branch, status in (("mvp/cars", 0), ("fix/mvp/cars", 1), ("mvp-cars", 1)):
+            with self.subTest(branch=branch):
+                remote = f"refs/heads/{branch}"
+                self.assertEqual(self.status("--before-push", PRE_COMMIT_REMOTE_BRANCH=remote), status)
+
+    def test_a_push_without_a_copy_of_main_says_what_to_run(self):
+        pushed = self.run_script("--before-push")
+        self.assertEqual(pushed.returncode, 2)
+        self.assertIn("Run `git fetch origin`", pushed.stderr)
+
+    def test_a_base_that_is_not_here_is_named(self):
+        pushed = self.run_script("--before-push", CHANGE_BASE="origin/lower")
+        self.assertEqual(pushed.returncode, 2)
+        self.assertIn("left origin/lower. Run `git fetch origin`", pushed.stderr)
 
     def test_a_change_staged_on_another_is_measured_from_its_tree(self):
         self.write("crates/a/src/a.css", lines(300))
