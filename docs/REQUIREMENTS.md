@@ -805,15 +805,19 @@ The inventory and shop requirements, INV-1 onward, are in
     input on the work starts three fresh rounds. A finding that would change
     a decision the person made waits for them. More rounds never hurt.
   - Work done by an AI agent reaches the main branch only through a pull
-    request, which a person reviews and merges. Nothing is committed without
+    request, which a person reviews and merges. The next item lists
+    the two cases in which no person has to review it. Nothing is committed without
     a person in the loop: someone has followed the work and reacted to it,
     corrected it, or steered it. A person need not approve each commit.
   - A person's change is reviewed by at least one other person. A change sent
     in from outside is reviewed that way by the owner. The owner reviews and
-    merges every pull request, with one exception. If every commit in a pull
-    request is from
-    [Dependabot](https://docs.github.com/code-security/dependabot), an AI agent
-    that works for the owner may review and merge it.
+    merges every pull request, with two exceptions:
+    - If every commit in a pull request is from
+      [Dependabot](https://docs.github.com/code-security/dependabot), an AI agent
+      that works for the owner may review and merge it.
+    - If a change makes the checks fail on the main branch, a program may take
+      that change out again without a review. The program may do this only if its
+      pull request undoes exactly that change and passes the checks.
 - **PROJ-7. Nothing committed depends on something outside the repository.** A
   committed file never points at a plan, a phase number, a work-package ID, or
   the contents of any other private working note. When a committed file mentions

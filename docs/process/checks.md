@@ -479,6 +479,24 @@ on its own from the repository root:
 - The merge queue: if a check fails in GitHub's merge queue, GitHub takes the pull
   request out of the queue. The workflow `.github/workflows/left-the-queue.yml` then
   writes the reason in a comment on the pull request.
+- A change that breaks main: if `.github/workflows/ci.yml` fails on the main branch,
+  the workflow `.github/workflows/back-out-red-change.yml` looks for the pull request
+  that broke it. It first runs the failed jobs again. If they pass, it adds them to
+  the issue "Checks that failed at random". If they fail again, it runs the checks on
+  the last known good commit, and on each later pull request alone. If it finds that
+  one pull request is the cause, it opens a new pull request that undoes that whole
+  pull request. If the new pull request is an exact revert, the workflow puts it in
+  the merge queue without the owner's approval. If the workflow cannot take the cause
+  out, it writes a comment that asks someone to repair main.
+  `python3 scripts/back-out-red-change.py --dry-run` prints the next step and changes nothing.
+  The comment at the top of the script gives the rules. The workflow signs in as a
+  [GitHub App](https://docs.github.com/en/apps). The app is installed on this
+  repository, and it may write to `Actions`, `Contents`, `Merge queues`, and
+  `Pull requests`. The rules of the main branch have to let a pull request merge without
+  an approval, and the app must not be able to bypass them. The environment `back-out`
+  holds the variable `BACK_OUT_APP_ID` with the client ID of the app, and the secret
+  `BACK_OUT_APP_KEY` with its private key. Only the main branch may use that
+  environment. Otherwise, everyone who can push a branch could read the key.
 - Workflow files: `zizmor --offline .github/workflows` ([zizmor](https://docs.zizmor.sh/)) and
   `actionlint` ([actionlint](https://github.com/rhysd/actionlint)) check them for
   mistakes and security weaknesses. Every action is pinned by commit.
