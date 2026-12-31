@@ -12,6 +12,9 @@ on:
       - tools/screen-check/**
       - "!tools/screen-check/README.md"
       - crates/dispatchrr-web-shell/src/frame.css
+      - crates/jmri-records/tests/layouts/mega.jmri/**
+      - docs/ROADMAP.md
+      - docs/design/ux-foundation.md
       - .agents/agents/phone-tester.md
       - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml
@@ -20,6 +23,9 @@ on:
       - tools/screen-check/**
       - "!tools/screen-check/README.md"
       - crates/dispatchrr-web-shell/src/frame.css
+      - crates/jmri-records/tests/layouts/mega.jmri/**
+      - docs/ROADMAP.md
+      - docs/design/ux-foundation.md
       - .agents/agents/phone-tester.md
       - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml

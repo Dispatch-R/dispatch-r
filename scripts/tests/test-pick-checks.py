@@ -1,0 +1,551 @@
+#!/usr/bin/env python3
+"""Tests scripts/pick-checks.py and the jobs in ci.yml that wait for its answer.
+
+To run the tests from the repository root:
+
+    pip install -r tools/requirements-dev.txt
+    python3 scripts/tests/test-pick-checks.py
+
+The first tests use made-up crates, and the last ones read this repository. The
+last ones look for a job on GitHub (https://github.com/) that uses a file and would
+not run after a change to that file.
+"""
+
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from github_workflow import jobs_after, read_yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/pick-checks.py"
+spec = importlib.util.spec_from_file_location("pick_checks", SCRIPT)
+pick_checks = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pick_checks)
+
+# If a git hook runs these tests, variables such as GIT_DIR point the script at this
+# repository, so the tests remove them.
+ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+EVERY_CHECK = set(pick_checks.CHECKS)
+
+# The made-up crate `omrif` is in neither the page nor the server. The page needs
+# `dispatchrr-core` through `dispatchrr-equipment`. Only the tests of
+# `dispatchrr-equipment` use `railroad-names`.
+USES = {
+    "dispatchrr-web": [("dispatchrr-equipment", None), ("dioxus", None)],
+    "dispatchrr-server": [("dispatchrr-equipment", None), ("omrif", "dev"), ("page-builder", "build")],
+    "dispatchrr-equipment": [("dispatchrr-core", None), ("railroad-names", "dev")],
+    "dispatchrr-inventory": [],
+    "dispatchrr-core": [],
+    "railroad-names": [("words", None), ("sorter", "dev")],
+    "words": [],
+    "sorter": [],
+    "page-builder": [],
+    "alias-search": [],
+    "jmri-records": [],
+    "omrif": [],
+}
+BENCHMARKS = {"jmri-records", "alias-search", "dispatchrr-equipment"}
+METADATA = {
+    "workspace_root": "/clone",
+    "packages": [
+        {
+            "name": name,
+            "manifest_path": f"/clone/crates/{name}/Cargo.toml",
+            "dependencies": [{"name": used, "kind": kind} for used, kind in uses],
+            "targets": [{"kind": ["lib"]}, {"kind": ["bench"]}] if name in BENCHMARKS else [{"kind": ["lib"]}],
+        }
+        for name, uses in USES.items()
+    ],
+}
+RUST = {"rust-steps", "oldest-rust", "rust-version-not-too-high", "windows", "coverage"}
+CODE = RUST | {"tools-lint", "mutants-diff"}
+# Each row has a file and the checks that a change to the file has to start.
+CASES = [
+    ("crates/dispatchrr-core/src/lib.rs", CODE | {"web-page-build", "container", "speed"}),
+    ("crates/dispatchrr-web/src/main.rs", CODE | {"web-page-build", "container"}),
+    ("crates/dispatchrr-server/src/main.rs", CODE | {"container"}),
+    ("crates/page-builder/src/lib.rs", CODE | {"container"}),
+    ("crates/jmri-records/src/cars.rs", CODE | {"speed"}),
+    ("crates/omrif/src/plan.rs", CODE),
+    ("crates/railroad-names/src/lib.rs", CODE | {"speed"}),
+    ("crates/words/src/lib.rs", CODE | {"speed"}),
+    ("crates/sorter/src/lib.rs", CODE),
+    ("crates/dispatchrr-core/tests/id.rs", RUST | {"tools-lint"}),
+    ("crates/dispatchrr-core/examples/show.rs", RUST | {"tools-lint"}),
+    ("crates/alias-search/benches/search.rs", RUST | {"tools-lint", "speed"}),
+    ("crates/dispatchrr-core/tests/made-up.json", RUST | {"tools-lint", "web-page-build", "container", "speed"}),
+    ("crates/dispatchrr-web/src/page.css", RUST | {"tools-lint", "web-page-build", "container"}),
+    ("crates/omrif/Cargo.toml", RUST | {"tools-lint", "advisories"}),
+    ("crates/omrif/README.md", {"rust-steps", "oldest-rust"}),
+    ("crates/deleted-crate/src/lib.rs", EVERY_CHECK),
+    ("Cargo.lock", RUST | {"advisories", "container", "web-page-build", "speed"}),
+    ("rust-toolchain.toml", RUST | {"advisories", "container", "web-page-build", "speed"}),
+    ("clippy.toml", {"rust-steps"}),
+    ("deny.toml", {"rust-steps", "advisories"}),
+    ("Dockerfile", {"container"}),
+    ("docs/install.md", {"container"}),
+    ("docs/design/ux-foundation.md", {"web-page-build"}),
+    ("tools/screen-check/check.py", {"web-page-build", "tools-lint"}),
+    ("tools/screen-check/tests/test_words.py", {"tools-lint"}),
+    ("tools/bench-limits/at_most.rs", RUST | {"speed", "tools-lint"}),
+    ("scripts/check-roadmap.py", {"tools-lint"}),
+    ("scripts/tests/test-review-gate.py", {"tools-lint"}),
+    ("scripts/comment-density/README.md", {"rust-steps", "tools-lint"}),
+    (".github/workflows/ci.yml", EVERY_CHECK),
+    (".github/workflows/risk.yml", {"workflows"}),
+    (".pre-commit-config.yaml", set()),
+    (".vale/DispatchR/OldBehavior.yml", set()),
+    ("a-new-file.toml", EVERY_CHECK),
+    ("new-folder/page.md", EVERY_CHECK),
+    ("docs/VISION.md", set()),
+    ("README.md", set()),
+    ("agent-workflow/plugin/README.md", set()),
+    ("_typos.toml", set()),
+    (".gitignore", set()),
+    (".gitmodules", set()),
+    (".editorconfig", {"tools-lint"}),
+    ("LICENSE-MIT", set()),
+]
+
+
+def answers(text):
+    """Returns the checks that have to run."""
+    lines = dict(line.split("=") for line in text.splitlines())
+    names = {f"skip_{check.replace('-', '_')}": check for check in EVERY_CHECK}
+    if set(lines) != set(names) or not set(lines.values()) <= {"true", "false"}:
+        raise ValueError(f"The script printed: {text}")
+
+    return {names[line] for line, value in lines.items() if value == "false"}
+
+
+class Files(unittest.TestCase):
+    def test_each_file_starts_the_checks_that_read_it(self):
+        crates = pick_checks.Crates(pick_checks.read_json(json.dumps(METADATA)))
+        for file, checks in CASES:
+            with self.subTest(file=file):
+                self.assertEqual(set(pick_checks.checks_for(file, crates)), checks)
+
+    def test_every_check_runs_if_cargo_lists_no_crates(self):
+        self.assertEqual(set(pick_checks.checks_for("crates/omrif/src/plan.rs", None)), EVERY_CHECK)
+
+
+@unittest.skipIf(os.name == "nt", "the pretend cargo is a shell script")
+class Changes(unittest.TestCase):
+    """Each test runs the script in a throwaway repository with a pretend `cargo`."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        top = Path(folder.name)
+        self.repo = top / "clone"
+        self.repo.mkdir()
+        tools = top / "tools"
+        tools.mkdir()
+        (top / "metadata.json").write_text(json.dumps(METADATA), encoding="utf-8")
+        self.cargo = tools / "cargo"
+        self.cargo.write_text(f"#!/bin/sh\ncat {top}/metadata.json\n", encoding="utf-8")
+        self.cargo.chmod(0o755)
+        self.environment = ENVIRONMENT | {"PATH": f"{tools}:{ENVIRONMENT['PATH']}"}
+        self.git("init", "-q")
+        self.commit("Start", "docs/VISION.md", "crates/omrif/src/plan.rs", "crates/dispatchrr-core/src/id.rs")
+
+    def git(self, *arguments):
+        names = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+        subprocess.run(["git", *names, *arguments], cwd=self.repo, env=self.environment, check=True)
+
+    def commit(self, title, *files):
+        for file in files:
+            path = self.repo / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as opened:
+                opened.write(f"{file}\n")
+
+        self.git("add", "--all")
+        self.git("commit", "-q", "--allow-empty", "-m", title)
+
+    def run_script(self, *arguments):
+        command = [sys.executable, SCRIPT, *arguments]
+        return subprocess.run(
+            command, cwd=self.repo, env=self.environment, capture_output=True, encoding="utf-8", check=False
+        )
+
+    def picked(self, *arguments):
+        done = self.run_script(*arguments)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return answers(done.stdout)
+
+    def test_a_change_to_documents_skips_every_check(self):
+        self.commit("Edit", "docs/VISION.md", "README.md")
+        self.assertEqual(self.picked("HEAD^"), set())
+
+    def test_a_deleted_document_skips_every_check(self):
+        self.git("rm", "-q", "docs/VISION.md")
+        self.commit("Delete")
+        self.assertEqual(self.picked("HEAD^"), set())
+
+    def test_one_other_file_starts_its_checks_and_the_script_tests(self):
+        self.commit("Edit", "docs/VISION.md", ".vale.ini", "scripts/check-roadmap.py")
+        self.assertEqual(self.picked("HEAD^"), {"tools-lint", "script-tests"})
+
+    def test_two_slow_checks_of_code_wait_for_the_merge_queue(self):
+        self.commit("Edit", "crates/dispatchrr-core/src/id.rs")
+        waiting = {"container", "rust-version-not-too-high"}
+        in_the_queue = self.picked("HEAD^")
+        self.assertLessEqual(waiting, in_the_queue)
+        self.assertEqual(self.picked("HEAD^", "--pull-request"), in_the_queue - waiting)
+
+    def test_the_two_slow_checks_run_on_a_pull_request_that_edits_their_own_files(self):
+        self.commit("Edit", "crates/omrif/src/plan.rs", "Dockerfile")
+        self.assertIn("container", self.picked("HEAD^", "--pull-request"))
+        self.commit("Edit", "crates/omrif/Cargo.toml")
+        self.assertIn("rust-version-not-too-high", self.picked("HEAD^", "--pull-request"))
+
+    def test_the_old_place_of_a_moved_file_counts(self):
+        (self.repo / "docs/process").mkdir()
+        self.git("mv", "crates/omrif/src/plan.rs", "docs/process/plan.md")
+        self.commit("Move")
+        self.assertEqual(self.picked("HEAD^"), CODE | {"script-tests"})
+
+    def test_a_file_name_with_other_letters_counts(self):
+        self.commit("Edit", "docs/process/gleisplan-für-später.md")
+        self.assertEqual(self.picked("HEAD^"), set())
+
+    def test_an_earlier_commit_of_the_change_counts(self):
+        self.commit("Edit", "scripts/check-roadmap.py")
+        self.commit("Edit", "docs/VISION.md")
+        self.assertEqual(self.picked("HEAD~2"), {"tools-lint", "script-tests"})
+
+    def test_every_check_runs_if_the_script_cannot_compare(self):
+        self.commit("Edit", "docs/VISION.md")
+        for base in ("", "missing", "HEAD"):
+            with self.subTest(base=base):
+                self.assertEqual(self.picked(base), EVERY_CHECK)
+
+        self.assertEqual(self.picked(), EVERY_CHECK)
+
+    def test_every_check_runs_if_the_change_undoes_an_earlier_one(self):
+        self.commit("Edit the vision", "docs/VISION.md")
+        self.git("revert", "--no-edit", "HEAD")
+        self.assertEqual(self.picked("HEAD^", "--pull-request"), EVERY_CHECK)
+        self.git("revert", "--no-edit", "HEAD")
+        self.assertEqual(self.picked("HEAD^", "--pull-request"), EVERY_CHECK)
+        self.commit('Back out "Edit the vision"', "docs/VISION.md")
+        self.commit("Edit", "docs/VISION.md")
+        self.assertEqual(self.picked("HEAD~2", "--pull-request"), EVERY_CHECK)
+
+    def test_a_failed_cargo_starts_every_check_of_the_crates(self):
+        self.commit("Edit", "crates/omrif/src/plan.rs")
+        self.cargo.write_text("#!/bin/sh\necho 'no such crate' >&2\nexit 1\n", encoding="utf-8")
+        done = self.run_script("HEAD^")
+        self.assertEqual(answers(done.stdout), EVERY_CHECK)
+        self.assertIn("no such crate", done.stderr)
+
+    def test_the_script_says_why_it_cannot_read_the_answer_of_cargo(self):
+        self.commit("Edit", "crates/omrif/src/plan.rs")
+        self.cargo.write_text("#!/bin/sh\necho 'not JSON'\n", encoding="utf-8")
+        done = self.run_script("HEAD^")
+        self.assertEqual(answers(done.stdout), EVERY_CHECK)
+        self.assertIn("Expecting value", done.stderr)
+
+    def test_a_change_outside_the_crates_does_not_need_cargo(self):
+        self.commit("Edit", "docs/VISION.md")
+        self.cargo.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        self.assertEqual(self.run_script("HEAD^").stderr, "")
+
+    def test_the_script_names_a_file_for_each_check(self):
+        self.commit("Edit", "Dockerfile")
+        self.assertIn("container runs, because Dockerfile changed.", self.run_script("HEAD^").stderr)
+
+    def test_the_script_says_whether_a_file_is_a_document(self):
+        for file, status in (("docs/VISION.md", 0), ("docs/install.md", 1), ("scripts/check-roadmap.py", 1), ("", 1)):
+            with self.subTest(file=file):
+                self.assertEqual(self.run_script("--is-document", file).returncode, status)
+
+
+# If a job's condition does not read the answer of pick-checks.py, the job runs after
+# every change. The job `container` always runs, so each of its two slow steps reads
+# the answer. The comment above that job in ci.yml gives the reason.
+WORKFLOW = read_yaml((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+JOBS = WORKFLOW["jobs"]
+
+
+def reads_answer(check, condition):
+    return f"needs.pick-checks.outputs.skip_{check.replace('-', '_')} != 'true'" in str(condition)
+
+
+def steps_of(check):
+    """Returns the steps that ci.yml skips if the change cannot affect the check."""
+    if check == "rust-steps":
+        steps = JOBS["check"]["steps"] + JOBS["hygiene"]["steps"]
+        return [step for step in steps if reads_answer(check, step.get("if"))]
+
+    if check == "web-page-build":
+        return JOBS[check]["steps"] + JOBS["web-page-browser"]["steps"]
+
+    return JOBS[check]["steps"]
+
+
+class Workflow(unittest.TestCase):
+    def test_the_job_hands_on_every_answer(self):
+        outputs = {f"skip_{check.replace('-', '_')}" for check in EVERY_CHECK}
+        wanted = {name: f"${{{{ steps.pick.outputs.{name} }}}}" for name in outputs}
+        self.assertEqual(JOBS["pick-checks"]["outputs"], wanted)
+
+    def test_each_job_reads_its_own_answer(self):
+        for check in EVERY_CHECK - {"rust-steps", "script-tests", "container"}:
+            with self.subTest(check=check):
+                self.assertEqual(JOBS[check]["needs"], "pick-checks")
+                self.assertTrue(reads_answer(check, JOBS[check].get("if")))
+
+        slow_steps = [step for step in JOBS["container"]["steps"] if "run" in step]
+        self.assertEqual(len(slow_steps), 2)
+        self.assertNotIn("if", JOBS["container"])
+        for step in slow_steps:
+            self.assertTrue(reads_answer("container", step.get("if")))
+
+    def test_the_steps_that_read_no_rust_code_always_run(self):
+        skipped = str(steps_of("rust-steps"))
+        kept = str([step for job in ("check", "hygiene") for step in JOBS[job]["steps"] if "if" not in step])
+        for command in ("pre-commit run --all-files", 'lychee" --offline'):
+            self.assertIn(command, kept)
+
+        for command in ("cargo clippy", "cargo nextest", "cargo hack", "cargo doc", "cargo-deny-action"):
+            self.assertIn(command, skipped)
+            self.assertNotIn(command, kept)
+
+    def test_the_notes_for_a_reviewer_run_on_every_pull_request(self):
+        conditions = {step["run"].split()[1]: step.get("if") for step in JOBS["check"]["steps"] if "run" in step}
+        for script in ("scripts/check-protected-files.sh", "scripts/changed-assertions.py"):
+            with self.subTest(script=script):
+                self.assertEqual(conditions[script], "github.event_name == 'pull_request'")
+
+    def test_the_web_page_job_fails_unless_every_browser_passed_or_was_skipped(self):
+        step = JOBS["web-page"]["steps"][0]
+        self.assertEqual(step["env"]["SKIPPED"], "${{ needs.pick-checks.outputs.skip_web_page_build }}")
+        cases = [("success", "false", 0), ("skipped", "true", 0), ("failure", "false", 1), ("skipped", "false", 1)]
+        for result, skipped, status in [*cases, ("skipped", "", 1)]:
+            with self.subTest(result=result, skipped=skipped):
+                environment = ENVIRONMENT | {"RESULT": result, "SKIPPED": skipped}
+                done = subprocess.run(["sh", "-c", step["run"]], env=environment, check=False)
+                self.assertEqual(done.returncode, status)
+
+    @unittest.skipIf(os.name == "nt", "the stand-ins are shell scripts")
+    def test_the_script_tests_are_skipped_only_if_they_read_no_changed_document(self):
+        """Runs the step that starts the hooks, with stand-ins for `python` and `pre-commit`."""
+        [step] = [step for step in JOBS["check"]["steps"] if step.get("name") == "Pre-commit hooks on every file"]
+        answer = "github.event_name == 'pull_request' && needs.pick-checks.outputs.skip_script_tests"
+        self.assertEqual(step["env"]["SKIP_SCRIPT_TESTS"], f"${{{{ {answer} }}}}")
+        with tempfile.TemporaryDirectory() as folder:
+            command = "scripts/compare-without-comments.py HEAD^ HEAD"
+            stand_ins = {
+                "python": f'#!/bin/sh\n[ "$*" = "{command}" ] && exit "$COMPARED"\n',
+                "pre-commit": '#!/bin/sh\necho "$SKIP"\n',
+            }
+            for name, text in stand_ins.items():
+                (Path(folder) / name).write_text(text, encoding="utf-8")
+                (Path(folder) / name).chmod(0o755)
+
+            for skip, compared, wanted in (
+                ("true", "0", "program-tests"),
+                ("true", "1", ""),
+                ("false", "0", ""),
+                ("", "0", ""),
+            ):
+                with self.subTest(skip=skip, compared=compared):
+                    path = f"{folder}:{ENVIRONMENT['PATH']}"
+                    settings = {"SKIP_SCRIPT_TESTS": skip, "COMPARED": compared, "SKIP": "", "PATH": path}
+                    done = subprocess.run(
+                        ["sh", "-c", step["run"]],
+                        env=ENVIRONMENT | settings,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    )
+                    self.assertEqual(done.stdout.strip(), wanted)
+
+
+class Runs(unittest.TestCase):
+    """The run on main has to find a mistake that got through because a needed job was skipped."""
+
+    def test_a_run_starts_after_every_push_to_main(self):
+        self.assertEqual(WORKFLOW["on"]["push"], {"branches": ["main"]})
+
+    def test_the_runs_on_main_take_turns(self):
+        """If each merge canceled the run before it, the last known good commit would fall behind during a busy hour."""
+        first_try = "github.event_name == 'push' && github.run_attempt == 1"
+        own_group = f"(github.event_name == 'pull_request' || ({first_try})) && github.ref || github.run_id"
+        self.assertEqual(
+            WORKFLOW["concurrency"],
+            {
+                "group": f"${{{{ github.workflow }}}}-${{{{ {own_group} }}}}",
+                "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+            },
+        )
+
+    def test_main_runs_every_job_of_the_merge_queue(self):
+        """The run on main is allowed to leave out the job `advisories`.
+
+        A new advisory can make that job fail although nobody changed our files.
+        """
+        self.assertEqual(set(jobs_after("push", JOBS)), set(jobs_after("merge_group", JOBS)) - {"advisories"})
+
+    def test_the_nightly_run_has_the_jobs_that_can_fail_without_a_change_of_ours(self):
+        nightly = {"advisories", "links", "mirror", "mutants", "newest-jmri", "other-layouts"}
+        self.assertEqual(set(jobs_after("schedule", JOBS)), nightly | {"copied-text"})
+        self.assertEqual(set(jobs_after("schedule", JOBS)) - set(jobs_after("push", JOBS)), nightly)
+
+
+COMMENT_LINE = re.compile(r"^\s*(#|//[/!]*)(\s.*)?$", re.MULTILINE)
+CHECKER = "tools/screen-check/"
+# The job web-page-browser runs none of these files. It starts only check.py, which does
+# not import rubric.py, measures.py, or railroad.py.
+NOT_IN_THE_JOB = (
+    "tests/",
+    "grade.py",
+    "try_jobs.py",
+    "screencheck/rubric.py",
+    "screencheck/measures.py",
+    "screencheck/railroad.py",
+)
+
+
+def tracked_files():
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, env=ENVIRONMENT, capture_output=True, check=True)
+    files = listed.stdout.decode().split("\0")[:-1]
+    return [file for file in files if (ROOT / file).is_file()]
+
+
+def text_of(file):
+    """Returns the file without the lines that hold only a comment."""
+    return COMMENT_LINE.sub("", (ROOT / file).read_text(encoding="utf-8", errors="replace"))
+
+
+def names_in(text):
+    """Returns each file name in the text.
+
+    Because many folders have a README.md, the result gives each README.md with its
+    folder.
+    """
+    found = set()
+    for path in re.findall(r"[\w-][\w./-]*[\w-]", text):
+        parts = path.split("/")
+        found.add("/".join(parts[-2:]) if parts[-1] == "README.md" else parts[-1])
+
+    return found
+
+
+def used_files(text, files):
+    """Returns the files that the text names, and the files that those files name."""
+    left = {file: names_in(file) for file in files}
+    used = []
+    waiting = [text]
+    while waiting:
+        names = names_in(waiting.pop())
+        for file in [file for file, name in left.items() if name <= names]:
+            del left[file]
+            used.append(file)
+            waiting.append("" if file.endswith(".md") else text_of(file))
+
+    return used
+
+
+class ThisRepository(unittest.TestCase):
+    """Compares the tables in scripts/pick-checks.py with the files that the jobs use.
+
+    If one of these tests fails, it names a check and a file. Add the check to the row of
+    the file in scripts/pick-checks.py.
+
+    The tests look for the names of files in the jobs, in the crates, and in the scripts
+    that the jobs run. They cannot find a job that reads a whole folder, or one that
+    builds the name of a file from parts.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.files = tracked_files()
+        cls.crates = pick_checks.read_crates()
+
+    def test_every_file_that_a_job_uses_starts_the_job(self):
+        candidates = [file for file in self.files if file.startswith(("scripts/", "docs/", "tools/bench-limits/"))]
+        crates = "\n".join(text_of(file) for file in self.files if re.match(r"crates/.*\.(rs|toml)$", file))
+        checker = "\n".join(
+            text_of(file)
+            for file in self.files
+            if file.startswith(CHECKER)
+            and not file.endswith(".md")
+            and not file.removeprefix(CHECKER).startswith(NOT_IN_THE_JOB)
+        )
+        found = set()
+        for check in sorted(EVERY_CHECK - {"script-tests"}):
+            text = str(steps_of(check))
+            if check in pick_checks.RUST_BUILDS | {"speed"}:
+                text += crates
+            elif check == "web-page-build":
+                text += checker
+            elif check == "container":
+                text += text_of("Dockerfile")
+
+            for file in used_files(text, candidates):
+                found.add((check, file))
+                with self.subTest(check=check, file=file):
+                    self.assertIn(check, pick_checks.checks_for(file, self.crates))
+
+        # If the code that searches for file names breaks, this test fails, because
+        # these files are missing from the result.
+        self.assertLessEqual(
+            {
+                ("container", "docs/install.md"),
+                ("container", "scripts/fetch-tool.sh"),
+                ("oldest-rust", "scripts/download-mingw.sh"),
+                ("speed", "tools/bench-limits/at_most.rs"),
+                ("web-page-build", "docs/design/ux-foundation.md"),
+            },
+            found,
+        )
+
+    def test_the_speed_tests_run_after_a_change_to_a_crate_with_a_benchmark(self):
+        benchmarks = [file for file in self.files if re.match(r"crates/[^/]+/benches/", file)]
+        self.assertTrue(benchmarks)
+        for file in benchmarks:
+            with self.subTest(file=file):
+                source = f"{file.partition('/benches/')[0]}/src/lib.rs"
+                self.assertIn("speed", self.crates.checks_for(source))
+
+    def test_every_markdown_file_has_a_place(self):
+        """If a Markdown file is in no table, a change to it starts every check.
+
+        If no check reads the file, put it in DOCUMENTS.
+        """
+        pages = [file for file in self.files if file.endswith(".md")]
+        self.assertTrue(pages)
+        lost = [page for page in pages if set(pick_checks.checks_for(page, self.crates)) == EVERY_CHECK]
+        self.assertEqual(lost, [])
+
+    def test_every_file_of_a_table_exists(self):
+        patterns = [*pick_checks.DOCUMENTS, *(pattern for row, _ in pick_checks.READERS for pattern in row)]
+        unused = [pattern for pattern in patterns if not any(pick_checks.fnmatchcase(f, pattern) for f in self.files)]
+        self.assertEqual(unused, [])
+
+    def test_the_program_uses_no_test_file_of_another_crate(self):
+        """If only the tests of a crate change, GitHub does not build the web page or the container image.
+
+        It also skips the speed tests.
+        """
+        shipped = [file for file in self.files if re.match(r"crates/[^/]+/(src|benches)/.*\.rs$", file)]
+        self.assertTrue(shipped)
+        for file in shipped:
+            for path in re.findall(r'(?:path = |include\w*!\()"([^"]+)"', text_of(file).partition("#[cfg(test)]")[0]):
+                used = os.path.relpath((ROOT / file).parent / path, ROOT)
+                with self.subTest(file=file, used=used):
+                    self.assertNotRegex(used, r"^crates/[^/]+/(tests|examples)/.*\.rs$")
+
+
+if __name__ == "__main__":
+    unittest.main()
