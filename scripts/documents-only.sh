@@ -29,11 +29,19 @@ set -u
 # If a slow job reads a document, leave the document out of this list. The
 # container check reads docs/install.md, and the screen check reads
 # docs/design/ux-foundation.md. Some crates have tests that read their own
-# README. _typos.toml is a settings file, and it is on the list because only the
-# spelling check reads it.
+# README. The settings file _typos.toml is on the list because only the spelling
+# check reads it. In the patterns below, `*` also matches a slash, so
+# `agent-workflow/*.md` includes agent-workflow/plugin/README.md.
+#
+# If a Markdown file is not on this list and the function `job_that_needs` in
+# scripts/tests/test-documents-only.sh does not name it, that test fails. If no
+# slow job reads your new file, add a pattern for the file to this list. If a
+# slow job reads the file, add the file and the name of the job to that
+# function.
 is_document() {
     case $1 in
         docs/architecture/*.md | docs/process/*.md | docs/reference/*.md | docs/requirements/*.md) ;;
+        .agents/agents/*.md | .claude/agents/*.md | agent-workflow/*.md) ;;
         docs/REQUIREMENTS.md | docs/ROADMAP.md | docs/VISION.md | _typos.toml) ;;
         */*) return 1 ;;
         *.md) ;;

@@ -52,7 +52,7 @@ COMMENTS = {"rust": ("line_comment", "block_comment"), "python": ("comment",), "
 MARK_FOR_A_CHECK = re.compile(r"nomut|no mutate")
 # scripts/documents-only.sh lists these files as documents. But some of our tests
 # read them, so those tests have to run after a change to them.
-READ_BY_A_TEST = {"docs/process/review.md"}
+READ_BY_A_TEST = {"docs/process/review.md", "agent-workflow/plugin/README.md"}
 DOCUMENTS_ONLY = Path(__file__).with_name("documents-only.sh")
 
 
