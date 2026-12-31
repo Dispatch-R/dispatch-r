@@ -64,11 +64,12 @@ pub struct CarChange<'a> {
 ///
 /// If you change a car's weight or length but not its `weight_tons`, the file's
 /// `weightTons` stays as it was. If a JMRI train uses a car that you rename,
-/// JMRI's clone of the car keeps the old road name and number. Before you call
-/// this function, make sure that no locomotive has a new road name and number.
-/// Make sure that JMRI accepts each new road number, and that JMRI's trains can
-/// handle each changed car. If you keep your own record of a car by its key,
-/// give the record the new key.
+/// JMRI's clone of the car keeps the old road name and number. If the file has
+/// a second entry for a car that you rename, this function deletes the second
+/// entry. Before you call this function, make sure that no locomotive has a new
+/// road name and number. Make sure that JMRI accepts each new road number, and
+/// that JMRI's trains can handle each changed car. If you keep your own record
+/// of a car by its key, give the record the new key.
 ///
 /// The function does not compare `before` with the file. If someone else may
 /// have changed the car, compare the two before you call this function.
@@ -102,6 +103,27 @@ pub fn change_cars(contents: &[u8], changes: &[CarChange<'_>]) -> Result<String,
     let mut rewrites: Vec<_> = rewrites.into_values().collect();
     set_ids(list, &mut rewrites)?;
     let mut edits = Edits::new(&document);
+
+    // If a car gets a new road name or number and its second entry stays, JMRI
+    // loads the second entry as another car.
+    let renamed: Vec<_> = rewrites
+        .iter()
+        .filter(|rewrite| {
+            let new = (rewrite.get("roadName"), rewrite.get("roadNumber"));
+            new != road_name_and_number(rewrite.car)
+        })
+        .map(|rewrite| rewrite.car)
+        .collect();
+    let mut removed = entries_of(list, &renamed);
+
+    for car in &renamed {
+        removed.remove(car);
+    }
+
+    for entry in &removed {
+        edits.remove(*entry)?;
+    }
+
     write_back(&mut edits, list, rewrites)?;
     let root = document.root_element();
     add_names::<CarEditError>(&mut edits, root, CAR_FILE.name, names)?;
@@ -137,13 +159,8 @@ pub fn delete_cars(contents: &[u8], keys: &[&str]) -> Result<String, CarEditErro
         loaded.push(car);
     }
 
-    // The file can have two entries for one car. If we deleted only the first
-    // entry, JMRI would load the second entry. A different car can have the
-    // same ID. We keep that car.
-    let deleted: HashSet<_> = loaded.iter().copied().map(road_name_and_number).collect();
-    let removed: HashSet<_> = originals(list)
-        .filter(|entry| deleted.contains(&road_name_and_number(*entry)))
-        .collect();
+    // If we deleted only the first entry, JMRI would load the second entry.
+    let removed = entries_of(list, &loaded);
 
     for entry in &removed {
         edits.remove(*entry)?;
@@ -183,6 +200,19 @@ fn new_leads<'a, 'input>(
 /// makes of a car that a train will set out on the way.
 fn originals<'a, 'input>(list: Node<'a, 'input>) -> impl Iterator<Item = Node<'a, 'input>> {
     children(list, "car").filter(|car| !is_true(*car, "clone"))
+}
+
+/// Returns every entry of the cars in `cars`. The file can have two entries for
+/// one car. If another car has the same ID as a car in `cars`, the function
+/// skips the other car's entry.
+fn entries_of<'a, 'input>(
+    list: Node<'a, 'input>,
+    cars: &[Node<'a, 'input>],
+) -> HashSet<Node<'a, 'input>> {
+    let names: HashSet<_> = cars.iter().copied().map(road_name_and_number).collect();
+    originals(list)
+        .filter(|entry| names.contains(&road_name_and_number(*entry)))
+        .collect()
 }
 
 /// If two cars have the same ID, JMRI keeps the first car.
