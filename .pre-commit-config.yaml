@@ -756,6 +756,18 @@ repos:
         # If the hook skips a step, this setting shows the reason.
         verbose: true
 
+      # A branch can go past the size limit even if each commit is under the limit.
+      # GitHub (https://github.com/) measures the whole pull request. If an LLM agent
+      # pushes, this hook measures the whole branch. The hook comes after the one
+      # above, because that hook fetches main.
+      - id: check-change-size-push
+        name: the whole branch is under the size limit
+        entry: sh scripts/run-for-agents.sh python3 scripts/check-change-size.py --before-push
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
       # If an LLM agent pushes a branch that can change the web page, this hook builds
       # the page and checks it in Firefox (https://www.firefox.com/). If the page does
       # not build, or if Firefox shows a problem, the hook refuses the push.
