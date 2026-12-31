@@ -1,6 +1,8 @@
 # Cases for the rules beside this file. Vale reads each one in the format the
 # case names, with the project's settings in .vale.ini. Run them with
 # `vale test --coverage .vale/DispatchR`.
+# Each rule needs a case with `contains` and a case with `absent`.
+# For an example of each type of case, see scripts/check-wording-rule-tests.py.
 - name: an aside in a doc comment
   format: rs
   input: |
@@ -19,6 +21,7 @@
   input: |
     // If the command station does not answer, for any reason, do not resend.
   want: ""
+  absent: DispatchR.SubjectAside
 - name: code in backticks is not prose
   format: rs
   input: |
@@ -79,6 +82,7 @@
     //! Where a [JMRI](https://www.jmri.org/) profile keeps its Operations files and
     //! roster, as determined from its `profile.properties` files.
   want: ""
+  absent: DispatchR.TackedOnParticiple
 - name: an example wedged before a clause
   format: rs
   input: |
@@ -101,6 +105,7 @@
   input: |
     /// The dispatcher knows which trains are on the main.
   want: ""
+  absent: DispatchR.Personified
 - name: two choices after a colon split by a comma
   format: rs
   input: |
@@ -112,6 +117,7 @@
     /// A path setting in a profile: either a plain path or a prefix followed by a
     /// path.
   want: ""
+  absent: DispatchR.EitherOr
 - name: a source note tacked on after a comma
   format: rs
   input: |
@@ -139,6 +145,7 @@
   input: |
     /// The reply carries the address (see section 2.1 of S-9.2.1).
   want: ""
+  absent: DispatchR.SeeTheSection
 - name: a decoder that remembers
   format: rs
   input: |
@@ -269,6 +276,7 @@
     found no roster. A search for "caboose" found no cars. The operator
     found no tool to open the car.
   want: ""
+  absent: DispatchR.StaleClaim
 - name: a possessive said twice
   format: rs
   input: |
@@ -376,6 +384,7 @@
     The setting covers editing a flow, installing a plugin or an extension, and
     approving a script. The page shows the car, its road and number, or the box.
   want: ""
+  absent: DispatchR.SerialComma
 - name: lists with their serial commas, and pairs that are not lists
   format: md
   input: |
@@ -631,6 +640,7 @@
     An engine is read the same way as a car. Every switch works the same way,
     from a locomotive's horn to a module in the office.
   want: ""
+  absent: DispatchR.PointsBack
 - name: a list in a Python docstring
   format: py
   input: |
@@ -821,6 +831,7 @@
     //! locomotive. Each address is kept. Each bus has a name. One axis moves.
     //! Each settings file is read. One always-on server runs the layout.
   want: ""
+  absent: DispatchR.StandIn
 - name: a sentence that opens with "Each always"
   format: md
   input: |
@@ -911,6 +922,7 @@
   input: |
     All these commands must pass, and every one stops at the first mistake.
   want: ""
+  absent: DispatchR.EveryOneOf
 - name: a heading with a capital on every word
   format: md
   input: |
@@ -941,6 +953,7 @@
 
     ## Build from the Dockerfile
   want: ""
+  absent: DispatchR.HeadingCapitals
 - name: a sentence that opens with "this" and its noun
   format: md
   input: |
@@ -976,6 +989,7 @@
   input: |
     echo "only repeats the name; describe what the item does not do"
   want: ""
+  absent: DispatchR.CutShort
 - name: a message passed to an awk program
   format: sh
   input: |
@@ -1087,6 +1101,7 @@
 
     ## Contents
   want: ""
+  absent: DispatchR.QuestionHeading
 - name: a label that asks what "it" is
   format: md
   input: |
@@ -1112,6 +1127,7 @@
   input: |
     **Type of work:** a record on storage. Similar tools: rustfmt joins no lines.
   want: ""
+  absent: DispatchR.QuestionLabel
 - name: a claim about every maintained tool
   format: md
   input: |
@@ -1213,6 +1229,7 @@
   input: |
     See `CODE_QUALITY.md` for what makes a test worth having.
   want: ""
+  absent: DispatchR.DocumentSays
 - name: a locomotive's record that shows where
   format: md
   input: |
@@ -1228,11 +1245,13 @@
   input: |
     The dispatcher says why a car is held, and a reviewer says what is wrong.
   want: ""
+  absent: DispatchR.WhatIsWrong
 - name: an order to say why
   format: md
   input: |
     Say why, not what.
   want: ""
+  absent: DispatchR.EchoedContrast
 - name: a colon, then two statements
   format: md
   input: |
@@ -1267,6 +1286,7 @@
     [JMRI](https://www.jmri.org/) keeps its files in two folders: a user-files
     folder and a roster folder.
   want: ""
+  absent: DispatchR.ColonAfterPreposition
 - name: a colon, then a list of three
   format: md
   input: |
@@ -1282,6 +1302,7 @@
   input: |
     A label prints in three places: on a phone, on a desktop, and on a tablet.
   want: ""
+  absent: DispatchR.ColonPair
 - name: a colon, then a list of three states
   format: md
   input: |
@@ -1339,6 +1360,7 @@
     The decoder was replaced by a newer one, so its CVs are read again. A train
     that was considered late is no longer listed.
   want: ""
+  absent: DispatchR.HistoryNote
 - name: a noun used for a purpose
   format: md
   input: |
@@ -1384,6 +1406,7 @@
     The Lionel Legacy base answers on its serial port. A TMCC 2 Legacy engine has
     a two-digit address.
   want: ""
+  absent: DispatchR.OldBehavior
 - name: a rule that names the word it refuses
   format: md
   input: |
@@ -1442,6 +1465,7 @@
   input: |
     An LLM must have the same permission a person needs.
   want: ""
+  absent: DispatchR.AgentOnly
 - name: a station agent on a railroad
   format: md
   input: |
@@ -1471,6 +1495,7 @@
     Run `Prettier` first. [Prettier](https://prettier.io/) formats the scripts,
     and Prettier needs no settings.
   want: ""
+  absent: DispatchR.UnlinkedProject
 - name: a project named only in a step's code block
   format: md
   input: |
@@ -1794,6 +1819,7 @@
     // TODO: read the cars too. A train is empty without them.
     pub struct Train;
   want: ""
+  absent: DispatchR.UnfinishedWork
 - name: a FIXME in a comment
   format: rs
   input: |
@@ -1864,6 +1890,7 @@
   input: |
     Open the roster and pick a locomotive.
   want: ""
+  absent: DispatchR.TwoOrders
 - name: a script that prints what is wrong
   format: sh
   input: |
@@ -1894,6 +1921,7 @@
   input: |
     # Lists every found problem. If anything is wrong, the script exits with status 1.
   want: ""
+  absent: DispatchR.ExitStatus
 - name: a file that says something
   format: rs
   input: |
@@ -1914,6 +1942,7 @@
   input: |
     // The dispatcher says when the train may leave.
   want: ""
+  absent: DispatchR.Says
 - name: a thing paired with a question about it
   format: rs
   input: |
@@ -1929,6 +1958,7 @@
   input: |
     // The report has the road name, the number, and where the car was last seen.
   want: ""
+  absent: DispatchR.PairedClause
 - name: a label that ends in a claim about being the only one
   format: rs
   input: |
@@ -1997,6 +2027,7 @@
     /// program that may write is the server. On a phone, the only copy stays on
     /// the server.
   want: ""
+  absent: DispatchR.LabelWithClaim
 - name: a comparison with "the same"
   format: md
   input: |
@@ -2057,6 +2088,7 @@
     Each [Rust](https://www.rust-lang.org/) file opens with a short paragraph
     describing what that file does.
   want: ""
+  absent: DispatchR.WhatItIsFor
 - name: a sentence about what sorts of things a file handles
   format: md
   input: |
@@ -2136,6 +2168,7 @@
     The car goes to the yard, where a crew sorts the train. The map shows where
     each car is.
   want: ""
+  absent: DispatchR.WhereForIf
 - name: 'a question that opens with "where"'
   format: md
   input: |
@@ -2157,6 +2190,7 @@
     Each type of car has its own list. The software comes without warranty of any
     kind.
   want: ""
+  absent: DispatchR.Kind
 - name: a clause with "except where" after a comma
   format: md
   input: |
@@ -2173,6 +2207,7 @@
   input: |
     Every car except the caboose has a load.
   want: ""
+  absent: DispatchR.TackedOnException
 - name: a sentence that takes back part of the sentence before it
   format: rs
   input: |
@@ -2233,6 +2268,7 @@
     it. The map hides the siding. But if the siding has a car on it, the map
     still lists the siding.
   want: ""
+  absent: DispatchR.TakenBack
 - name: 'two conditions and the word "still" without "but if"'
   format: md
   input: |
@@ -2251,6 +2287,7 @@
     In an emergency, Dispatch-R stops the locomotives one by one. Then Dispatch-R
     reads the speed of each locomotive.
   want: ""
+  absent: DispatchR.AsideBetweenActions
 - name: a sentence that ends in "did it"
   format: md
   input: |
@@ -2272,6 +2309,7 @@
     A dispatcher can hold a train, and should do so before a crew works on the
     track.
   want: ""
+  absent: DispatchR.UnnamedAction
 - name: a clause that ends in "has looked"
   format: md
   input: |
@@ -2290,6 +2328,7 @@
     version is accurate. Dispatch-R shows both versions side by side. The person
     picks one version, and Dispatch-R saves that version.
   want: ""
+  absent: DispatchR.MissingObject
 - name: a clause that ends in "had none to send"
   format: md
   input: |
@@ -2306,6 +2345,7 @@
     The server could send pages, but the program had no pages in it. None of the
     cars has a load. If there is none, the list is empty.
   want: ""
+  absent: DispatchR.HasNone
 - name: a label that ends in "that connect"
   format: md
   input: |
@@ -2325,6 +2365,7 @@
     The file lists the pieces of track that connect to each other. A cable that
     connects the station to the computer is in the box.
   want: ""
+  absent: DispatchR.MissingPartner
 - name: a sentence that opens with "The ones"
   format: rs
   input: |
@@ -2346,6 +2387,7 @@
   input: |
     That file is the one place for the version number. The train has one car.
   want: ""
+  absent: DispatchR.ElidedNoun
 - name: a role from the smallest place with a role
   format: md
   input: |
@@ -2363,6 +2405,7 @@
     role, Dispatch-R looks at the next place out. The number comes from the test
     script that writes the file. The name comes from the first line.
   want: ""
+  absent: DispatchR.SearchInAPhrase
 - name: a clause that ends in "are none to print"
   format: md
   input: |
@@ -2431,18 +2474,21 @@
     Pick a short name, for example a word that fits on a label. Pick a short name,
     for instance a word that fits on a label.
   want: ""
+  absent: DispatchR.AsideBeforeClause
 - name: a list of places is allowed
   format: md
   input: |
     The button is on the page, in a menu, or in a dialog that opens. The car goes
     from the shop, through the yard, to the track that is closest.
   want: ""
+  absent: [DispatchR.TackedOnDetail, DispatchR.TackedOnPlace]
 - name: a sentence that opens with 'A change to' or 'Clicking' is allowed
   format: md
   input: |
     A change to a file that two programs read takes longer. Clicking the link that
     appears opens the yard.
   want: ""
+  absent: DispatchR.ActionAsSubject
 - name: a method that belongs to the verb before it is allowed
   format: md
   input: |
@@ -2450,6 +2496,7 @@
     that was caused by reading the old file instead of the new file. A message that
     is recognized by checking the first byte needs no length.
   want: ""
+  absent: DispatchR.MisplacedMethod
 - name: a person with no reason to act is allowed
   format: md
   input: |
@@ -2495,6 +2542,7 @@
     If the two programs disagree, the server uses the track in the file. If the
     team trains well, the team wins the prize. If it rains, the club's team wins.
   want: ""
+  absent: DispatchR.WhoWins
 - name: a clause that ends with a verb and then "none"
   format: md
   input: |
@@ -2571,12 +2619,14 @@
     For example, if the reader is silent the block can still be clear. For a layout
     with several yards, if one yard is full then the train goes to the next yard.
   want: ""
+  absent: DispatchR.TackedOnCondition
 - name: a condition with no comma is allowed
   format: md
   input: |
     You can use the crate if you do not change it. Never send a command twice unless
     the repeated command does no harm.
   want: ""
+  absent: DispatchR.DontThenColon
 - name: "'if any', 'if not', and a time with 'when' are allowed after a comma"
   format: md
   input: |
@@ -2596,6 +2646,7 @@
     The clerk checks the card, if necessary by phone. The crew leaves at noon, if
     possible with the caboose.
   want: ""
+  absent: DispatchR.OptionalAside
 - name: a sentence that opens with "Or"
   format: rs
   input: |
@@ -2620,6 +2671,7 @@
   input: |
     Did the train stop? Or is the train still moving?
   want: ""
+  absent: DispatchR.OpensWithOr
 - name: '"Or" that opens a paragraph or a list item, and "Or" in quotation marks'
   format: md
   input: |
@@ -2650,3 +2702,24 @@
 
     // The dispatcher waits for the first train, but will not wait for the second.
   want: ""
+- name: a possessive said once before two things
+  format: md
+  input: |
+    Each locomotive is listed with its address and the type of decoder in
+    it.
+  want: ""
+  absent: DispatchR.RepeatedPossessive
+- name: a missing thing and then a thing that is wrong
+  format: md
+  input: |
+    The `id` field of the request is missing, or its value is not a
+    number.
+  want: ""
+  absent: DispatchR.TwoNames
+- name: a thing that is measured, and a thing that is not measured
+  format: md
+  input: |
+    The length is the length of the car, and not the size of the container it
+    takes.
+  want: ""
+  absent: DispatchR.AndNotA

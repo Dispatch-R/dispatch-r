@@ -146,3 +146,24 @@
     boxcar
   want: |
     1:1:CommentsOnly.Text:# Each line names one `car`.
+- name: code with a comment and a string of one word each
+  format: rs
+  input: |
+    fn cars() -> u32 {
+        let unit = "car"; // Count
+        3
+    }
+  want: ""
+  absent: CommentsOnly.Text
+- name: a Fluent line that starts with spaces and has no message above it
+  format: ftl
+  input: "    # A comment in Fluent starts at the edge.\n"
+  want: ""
+  absent: CommentsOnly.Fluent
+- name: an HTML page with slashes that open no comment
+  format: html
+  input: |
+    <p>No cars yet.</p><a href="https://example.org/cars">Cars</a>
+    <input accept="image/*,video/*">
+  want: ""
+  absent: CommentsOnly.Html

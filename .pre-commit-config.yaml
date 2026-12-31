@@ -318,6 +318,23 @@ repos:
         language: unsupported
         types: [text]
 
+      - id: check-wording-rule-tests
+        name: each wording rule has an example to report and one to leave alone
+        entry: python scripts/check-wording-rule-tests.py
+        language: python
+        additional_dependencies: [&pyyaml pyyaml==6.0.3]
+        pass_filenames: false
+        files: ^(\.vale/|scripts/check-wording-rule-tests\.py$)
+
+      - id: wording-rule-tests-tests
+        alias: program-tests
+        name: the tests of the check for the wording rules' examples
+        entry: python scripts/tests/test-check-wording-rule-tests.py
+        language: python
+        additional_dependencies: [*pyyaml]
+        pass_filenames: false
+        files: ^scripts/(check-wording-rule-tests\.py|tests/test-check-wording-rule-tests\.py)$
+
       - id: personal-details-tests
         alias: program-tests
         name: the personal-detail check's tests
@@ -867,6 +884,7 @@ repos:
           - *ast-grep-py
           - *compare-locales-pin
           - *tomli
+          - *pyyaml
           - *tree-sitter-core
           - *tree-sitter-rust
 

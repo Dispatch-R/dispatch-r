@@ -26,6 +26,7 @@
     The command was found to be safe. The crew waits until they know the track
     is safe.
   want: ""
+  absent: DispatchR.Defensive
 - name: sentences that put the orders first or say who acts
   format: md
   input: |
@@ -55,6 +56,7 @@
 
     First, stop the train. Then wait.
   want: ""
+  absent: DispatchR.OrdersAfterPhrase
 - name: a linking word and a comma
   format: md
   input: |
@@ -101,6 +103,7 @@
     signal. Most of the time, the train waits. The train leaves on time
     regardless of the weather.
   want: ""
+  absent: DispatchR.LooseOpening
 - name: an explanation in parentheses
   format: md
   input: |
@@ -121,6 +124,7 @@
   input: |
     The switch moves the points, the two rails that guide the wheels.
   want: ""
+  absent: DispatchR.ExplanationAfterComma
 
 # The owner rejected the sentences in these cases, or sentences with the same
 # shape.
@@ -330,6 +334,7 @@
 
     The yard stays quiet with nobody there.
   want: ""
+  absent: DispatchR.NobodyActing
 - name: other ways to write that nobody acts
   format: md
   input: |
@@ -348,6 +353,7 @@
 
     The copies are made on a separate thread by the server.
   want: ""
+  absent: DispatchR.UnnamedWorker
 - name: words after nobody that end in ing and are not actions
   format: md
   input: |
