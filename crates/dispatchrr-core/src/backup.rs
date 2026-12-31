@@ -26,6 +26,9 @@ pub struct BackupFailure {
     /// milliseconds since the start of 1970. If the server finds no backup, the
     /// value is `None`.
     pub last_backup: Option<i64>,
+    /// If this is false, a change may be lost. The database can be damaged, its
+    /// disk can be full, or Dispatch-R could not check it since it started.
+    pub are_changes_saved: bool,
 }
 
 /// The reason that a backup failed. Each reason needs a different repair.

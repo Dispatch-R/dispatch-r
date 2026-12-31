@@ -235,7 +235,9 @@ layout, and section 2 does not apply to it.
   `GET /api/v0/layout/backup`. If the last try worked, `failure` in the answer
   is `null`. If the last try failed, `failure` has the reason and the number of
   tries in a row that failed. It also has the last time when the folder had a
-  copy of every change.
+  copy of every change. If `are_changes_saved` in `failure` is `false`, a change
+  may be lost. The database may be damaged, its disk may be full, or Dispatch-R
+  could not check the database since it started.
 - **If `was_tried` in the answer is `false`, Dispatch-R has not finished a try
   since it started.** `failure` is `null` then. Nobody can tell yet whether the
   last change has a copy.

@@ -3,6 +3,7 @@
 use dioxus::core::anyhow;
 use dioxus::prelude::*;
 
+use crate::backup_message::BackupMessage;
 use crate::frame::{Job, ListedJobs, group_jobs};
 use crate::words::message;
 
@@ -32,6 +33,7 @@ pub fn Home() -> Element {
         return rsx! {
             document::Title { {page_title} }
             h1 { {heading} }
+            BackupMessage {}
             p { {no_screens} }
         };
     }
@@ -43,6 +45,7 @@ pub fn Home() -> Element {
     rsx! {
         document::Title { {page_title} }
         h1 { {heading} }
+        BackupMessage {}
         {groups.into_iter()}
     }
 }

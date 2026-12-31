@@ -4,6 +4,7 @@
 use dioxus::prelude::*;
 use dispatchrr_core::FluentArgs;
 use dispatchrr_inventory::LayoutPart;
+use dispatchrr_web_shell::backup_message::BackupMessage;
 use dispatchrr_web_shell::browser::show_from_top;
 use dispatchrr_web_shell::words::{message, message_with};
 
@@ -54,6 +55,7 @@ pub fn FindPage() -> Element {
                 aria_busy: notice == Some(Notice::GettingList),
                 {message("inventory-find")?}
             }
+            BackupMessage {}
         }
         // This box stays on the page while its text changes. A screen reader
         // then announces every change.

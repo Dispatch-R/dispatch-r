@@ -83,8 +83,14 @@ pub fn show_page(
 // the page then draws another view.
 fn use_fragment() -> Signal<String> {
     let mut fragment = use_signal(current_fragment);
+    let backups = try_use_context::<Backups>();
     let follow = use_callback(move |()| {
         fragment.set(current_fragment());
+
+        if let Some(backups) = backups {
+            backups.close_message();
+        }
+
         queue_effect(focus_view);
     });
 
@@ -215,13 +221,30 @@ fn current_fragment() -> String {
 /// Moves the keyboard focus to the open view. A screen reader then reads the
 /// view from the top.
 pub(crate) fn focus_view() {
-    let Some(view) = find("main") else {
+    focus("main");
+}
+
+/// Moves the keyboard focus to a part of the page, such as the title of a
+/// message. If that part is not on the screen, the page scrolls to it.
+pub(crate) fn focus(selector: &str) {
+    let Some(element) = find(selector) else {
         return;
     };
 
-    if let Err(problem) = view.focus() {
+    if let Err(problem) = element.focus() {
         web_sys::console::warn_1(&problem);
     }
+}
+
+/// Returns true if the keyboard focus is on the element that matches `selector`
+/// or on something inside that element.
+pub(crate) fn has_focus(selector: &str) -> bool {
+    find(selector).is_some_and(|element| {
+        let focused = element
+            .owner_document()
+            .and_then(|page| page.active_element());
+        element.contains(focused.as_deref())
+    })
 }
 
 /// Moves the keyboard focus to a part of the page, such as a button. The page

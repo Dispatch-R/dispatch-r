@@ -514,6 +514,7 @@ fn the_page_learns_why_copies_fail_and_when_they_work_again() -> TestResult {
             reason: BackupProblem::FolderNotFound,
             failed_tries: tries,
             last_backup: Some(last_backup),
+            are_changes_saved: true,
         })
     };
     assert_eq!(state.failure, failed(1));
@@ -604,14 +605,38 @@ fn the_page_learns_that_the_database_is_damaged() -> TestResult {
     drop(LayoutDatabase::create(&file, LAYOUT_ID.parse()?)?);
     damage_requests(&file)?;
     let damaged = LayoutDatabase::open(&file, LAYOUT_ID.parse()?)?;
+    let pauses = Pauses {
+        after_failure: Duration::from_secs(3600),
+        ..NO_PAUSES
+    };
+    let club = computer.path("Club.jmri");
+    let folder = club.clone();
+    let copier = computer.start_with_check(pauses, move || {
+        folder
+            .exists()
+            .then_some(())
+            .ok_or("the drive is gone".into())
+    })?;
+    computer.wait_for_state(|state| state.was_tried)?;
     *computer
         .database
         .lock()
         .map_err(|error| error.to_string())? = damaged;
-    let copier = computer.start_copier(NO_PAUSES)?;
+    copier.database_changed();
     let state = computer.wait_for_state(|state| state.failure.is_some())?;
     let failure = state.failure.ok_or("no failure")?;
     assert_eq!(failure.reason, BackupProblem::DamagedData);
+    assert!(!failure.are_changes_saved);
+
+    // The drive goes away too. The changes can still be lost.
+    move_folder(&club, &computer.path("unplugged"))?;
+    copier.try_again_now();
+    let is_second_try = |failure: &BackupFailure| failure.failed_tries == 2;
+    let state =
+        computer.wait_for_state(|state| state.failure.as_ref().is_some_and(is_second_try))?;
+    let failure = state.failure.ok_or("no failure")?;
+    assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+    assert!(!failure.are_changes_saved);
     assert!(finish(copier).is_err());
     Ok(())
 }

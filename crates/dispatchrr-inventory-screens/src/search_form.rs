@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 use dispatchrr_core::FluentArgs;
+use dispatchrr_web_shell::backup_message::BackupMessage;
 use dispatchrr_web_shell::words::{message, message_with};
 
 // Fluent puts the first character before each value in a message. It puts the
@@ -33,6 +34,7 @@ pub(crate) fn SearchForm(
         h1 { class: "hidden-text",
             label { r#for: "find", {heading} }
         }
+        BackupMessage {}
         div { role: "search", class: "search-form",
             input {
                 id: "find",

@@ -20,11 +20,31 @@ web-shell-go-home = Go to Home
 
 # Dispatch-R saves each change on its own computer. It then copies the change into
 # the layout's folder. The screen calls that copy a backup. If backups fail, the
-# page shows one of the two texts below. $time is a time of day, such as
-# 09:42. If the last backup is not from today, $time is a day, such as
-# Thu, 26 Nov. The second text is for a layout that has never had a backup.
+# page shows one of the next two texts and then "See why". $time is a time of
+# day, such as 09:42. If the last backup is not from today, $time is a day, such
+# as Thu, 26 Nov. The second text is for a layout that has never had a backup.
 web-shell-backup-since = No backup since { $time }
 web-shell-backup-none = No backup yet
+web-shell-backup-see-why = See why
+
+# "See why" opens a message with one of these titles.
+web-shell-backup-title = Changes since { $time } have no backup
+web-shell-backup-title-none = This layout has no backup yet
+
+# The message starts with one of these sentences. "They" stands for the changes
+# in the title. The second sentence is for a layout that has never had a backup.
+web-shell-backup-saved = They are saved.
+web-shell-backup-saved-none = Your changes are saved.
+
+# The message then gives the reason.
+web-shell-backup-folder-full = The disk with the layout's folder is full. Make room on that disk.
+web-shell-backup-no-folder = Dispatch-R can't open the layout's folder. Check that its drive or shared folder is connected.
+web-shell-backup-no-permission = Dispatch-R isn't allowed to write in the layout's folder. Change that folder's permissions.
+web-shell-backup-computer-full = The disk of the computer that runs Dispatch-R is full. Make room on that disk.
+web-shell-backup-failed = The backup failed. Dispatch-R's log says why.
+
+# This button closes the message.
+web-shell-backup-close = Close message
 
 # Screen readers announce this when backups work again.
 web-shell-backup-works = Every change has a backup.
