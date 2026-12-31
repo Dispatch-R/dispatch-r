@@ -466,6 +466,8 @@ work, our usage limits, or security details, report the page.
   these edits, report the edit.
 - Shared state changed in two steps (read, change, write back) where another
   request or thread could step in; it must change in one step.
+- A program that asks for something, such as a second Ctrl+C, and only then starts
+  listening for the answer. If the answer comes right away, the program misses it.
 - A permission enforced only by hiding a button: every entry point checks
   the requester's permission itself.
 - A screen or flow built only for the happy path: no empty, loading, error,
