@@ -240,19 +240,47 @@ for command in 'cargo clippy' 'cargo nextest' 'cargo hack' 'cargo doc' 'taplo fm
     ! echo "$kept" | grep -qF -- "$command" || fail "after a change to only documents, a step still runs $command"
 done
 
-# If a commit on main changes a file in the `key` of a cache, the jobs have to run
-# and save the cache again. The action rust-cache
-# (https://github.com/Swatinem/rust-cache) makes its own key from the four names
-# at the start of the loop. `set -f` stops the shell from replacing a pattern such
-# as `.vale/**` with the names of files.
-paths=$(sed -n '/^  push:$/,/^  pull_request:$/ s/^      - //p' "$root/.github/workflows/ci.yml")
-keys=$(grep -o "hashFiles([^)]*)" "$root/.github/workflows/ci.yml" | grep -o "'[^']*'" | tr -d "'" | sort -u)
-[ -n "$keys" ] || fail "the test found no file in the key of a cache"
-set -f
-for file in Cargo.lock '**/Cargo.toml' .cargo/config.toml rust-toolchain.toml $keys; do
-    echo "$paths" | tr -d '"' | grep -qxF -- "$file" || fail "$file is in the key of a cache, so add it to the paths under push in ci.yml"
-done
-set +f
+# The run on main has to find a mistake that got through because a needed job was
+# skipped. It has to start after every merge.
+workflow=$root/.github/workflows/ci.yml
+push=$(sed -n '/^  push:$/,/^  pull_request:$/ { /^    /p; }' "$workflow")
+[ "$push" = "    branches: [main]" ] || fail "ci.yml has to run after every push to main, but its \`push\` trigger is '$push'"
+# The runs on main have to take turns. If each merge canceled the busy run, a run
+# could finish only after the last of several merges. Until then, the last known good
+# commit would stay old.
+turns=$(sed -n '/^concurrency:$/,/^$/p' "$workflow")
+expected_turns="concurrency:
+  group: \${{ github.workflow }}-\${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.run_attempt == 1)) && github.ref || github.run_id }}
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}"
+[ "$turns" = "$expected_turns" ] || fail "the runs on main have to take turns, but ci.yml has: $turns"
+
+jobs_after() {
+    python3 "$root/scripts/tests/jobs-after-event.py" "$workflow" "$1"
+}
+
+# A new advisory can make the job `advisories` fail although nobody changed our files.
+# For that reason, it may stay out of the run on main. The run on main has to
+# include every other job of the merge queue. The jobs that run only at night can fail
+# for a cause outside our files, or they take hours. On main, they could hold up the
+# last known good commit.
+queue_jobs=$example/queue
+main_jobs=$example/main
+jobs_after merge_group | grep -vx advisories >"$queue_jobs"
+jobs_after push >"$main_jobs"
+cmp -s "$queue_jobs" "$main_jobs" ||
+    fail "these jobs run only on main (>) or only in the merge queue (<): $(diff "$queue_jobs" "$main_jobs")"
+
+# `expect_jobs LIST JOBS CASE` fails if the two lists differ.
+expect_jobs() {
+    [ "$1" = "$2" ] || fail "$3. The test expects: $1. It found: $2. If the change to ci.yml is right, change the list in this test"
+}
+
+at_night=$(jobs_after schedule | tr '\n' ' ')
+expect_jobs "advisories copied-text links mirror mutants newest-jmri other-layouts " "$at_night" \
+    "the nightly run has other jobs"
+only_at_night=$(jobs_after schedule | grep -vxFf "$main_jobs" | tr '\n' ' ')
+expect_jobs "advisories links mirror mutants newest-jmri other-layouts " "$only_at_night" \
+    "other nightly jobs stay out of the run on main"
 
 # A pull request that changes only documents skips the tests with the alias
 # `program-tests`. If one of those tests reads a changed document, or if the run is
