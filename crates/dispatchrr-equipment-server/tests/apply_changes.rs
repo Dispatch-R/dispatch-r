@@ -800,6 +800,24 @@ fn a_code_that_looks_like_a_copy_number_is_still_a_code() -> TestResult {
 }
 
 #[test]
+fn a_typed_number_that_ends_in_a_code_is_refused_even_if_it_is_in_use() -> TestResult {
+    let codes = after_number();
+    let mut settings = settings(codes);
+    settings.copy_form = CopyForm::Parentheses;
+    let mut items = layout(codes)?;
+    let car = item(RecordType::Car, codes, "ATSF", "315", "4207");
+    items.insert(NEWER.parse()?, car);
+    let new_car = json!([add(
+        NEW,
+        &json!({ "road_name": "ATSF", "road_number": "315-4207" })
+    )]);
+    let changes: Vec<CarChange> = serde_json::from_value(new_car)?;
+    let result = apply_changes(&items, &settings, &MadeUpLimits, &changes);
+    assert_eq!(result, refused(ChangeProblem::ReadsAsLabelCode));
+    Ok(())
+}
+
+#[test]
 fn each_change_sees_the_changes_before_it() -> TestResult {
     let codes = after_number();
     let new_car = add(
