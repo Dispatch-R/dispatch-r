@@ -128,14 +128,7 @@ const JOBS: &[Job] = &[
 
 const LOOKS: &[Look] = &[
     dispatchrr_look_friendly::LOOK,
-    Look {
-        name: "book",
-        label: || message("example-look"),
-        style_sheet: concat!(
-            include_str!("../../dispatchrr-look-friendly/src/friendly.css"),
-            ":root { --font: serif; }",
-        ),
-    },
+    dispatchrr_look_realistic::LOOK,
 ];
 
 fn main() {
@@ -146,6 +139,7 @@ fn page() -> Element {
     let files = [
         TEXT_FILES,
         dispatchrr_look_friendly::TEXT_FILES,
+        dispatchrr_look_realistic::TEXT_FILES,
         EXAMPLE_TEXT_FILES,
     ]
     .concat();

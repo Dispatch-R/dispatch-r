@@ -15,7 +15,10 @@ use dispatchrr_web_shell::browser::show_page;
 use dispatchrr_web_shell::looks::Look;
 use dispatchrr_web_shell::words;
 
-const LOOKS: &[Look] = &[dispatchrr_look_friendly::LOOK];
+const LOOKS: &[Look] = &[
+    dispatchrr_look_friendly::LOOK,
+    dispatchrr_look_realistic::LOOK,
+];
 
 const ROADS: [&str; 6] = ["ATSF", "SP", "CNW", "GN", "NP", "CH&W"];
 const TYPES: [(&str, CommonType); 5] = [
@@ -35,6 +38,7 @@ fn page() -> Element {
         words::TEXT_FILES,
         dispatchrr_equipment::TEXT_FILES,
         dispatchrr_look_friendly::TEXT_FILES,
+        dispatchrr_look_realistic::TEXT_FILES,
         TEXT_FILES,
     ]
     .concat();

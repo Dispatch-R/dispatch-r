@@ -3,10 +3,6 @@
 ### TODO: Ask a British modeller for the British name of a switch list. The name
 ### "Switch list" is American, and a British reader may not know the name.
 
-# This is the name of a look. This look uses the kind of font that you see in a
-# printed book.
-example-look = Book
-
 # Each job has a name. When someone opens a job, its name is the heading of the
 # page.
 example-drive = Drive
