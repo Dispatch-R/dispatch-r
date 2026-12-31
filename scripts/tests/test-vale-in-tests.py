@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks how Vale (https://vale.sh/) reads the strings in our code.
+"""Checks how Vale (https://vale.sh/) reads our code and the texts of the screens.
 
 When a test fails, it prints a message. Vale must check the wording of that
 message, and must skip the strings that are only test data. In every file, Vale
@@ -10,6 +10,7 @@ root:
     python3 scripts/tests/test-vale-in-tests.py
 """
 
+import re
 import shutil
 import subprocess
 import tempfile
@@ -61,6 +62,34 @@ RUST_DATA = [
     f'assert!(names.contains(&"{BAD}"));',
     f'assert_eq!(found, "{BAD}");',
     f'assert_eq!(count(found, 2), "{BAD}");',
+]
+
+OLD_TEXT = "The backup failed. Dispatch-R's log says why."
+NEW_TEXT = "Dispatch-R couldn't make a backup because of a problem with its saved data."
+# Vale must read the words of each of these entries.
+SCREEN_TEXTS = [
+    f"# {BAD.capitalize()}.",
+    f"notes = {BAD}",
+    f"-notes = {BAD}",
+    f"notes = {{ $count }} {BAD}",
+    f"notes =\n    {BAD}",
+    f"notes =\n\n    {BAD}",
+    f"notes = Notes\n\n    {BAD}",
+    f"notes = Notes\n    .label = {BAD}",
+    f"notes = Notes\n    .label = Notes\n\n        {BAD}",
+    f"notes = {{ $count ->\n    [one] {BAD}\n   *[other] Notes\n}}",
+]
+# In each entry, a name has the word `previous`, which the rule SimpleWords
+# refuses. Vale must skip the names.
+SCREEN_NAMES = [
+    "yard-previous = Yard",
+    "-yard-previous = Yard",
+    "yard = Yard\n    .previous-label = Yard",
+    "yard = Yard { $previous }",
+    "yard = Yard { yard-previous }",
+    "yard = Yard { -yard-previous }",
+    "yard = Yard { yard.previous }",
+    "# The button `yard-previous` opens a page.",
 ]
 
 # The rule LabelWithClaim refuses this string and comment if Vale reads both as
@@ -159,6 +188,63 @@ class ValeInTests(unittest.TestCase):
                 # LabelWithClaim is a warning, and Vale hides warnings by default.
                 options = ("--minAlertLevel=warning", '--filter=.Name == "DispatchR.LabelWithClaim"')
                 self.assertEqual(self.reports(name, lines, *options), "", "Vale joined the comment to the string")
+
+    def test_a_text_on_a_screen(self):
+        self.check("notes.ftl", SCREEN_TEXTS, ["notes = trains, cars\nother = and track"])
+
+    def test_which_text_files_the_hooks_check(self):
+        hooks = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+        pattern = re.search(r"files: &english-texts (\S+)", hooks)[1]
+        for name, is_checked in (
+            ("crates/notes/i18n/en-US/notes.ftl", True),
+            ("crates/notes/i18n/en-GB/notes.ftl", True),
+            ("crates/notes/i18n/de/notes.ftl", False),
+        ):
+            with self.subTest(name):
+                self.assertEqual(bool(re.search(pattern, name)), is_checked)
+
+    def test_a_screen_text_in_which_a_thing_talks(self):
+        options = ("--minAlertLevel=warning",)
+        old = self.reports("notes.ftl", f"notes = {OLD_TEXT}", *options)
+        self.assertIn("notes.ftl:1:", old)
+        self.assertIn(":DispatchR.Says:", old)
+        self.assertEqual(self.reports("notes.ftl", f"notes = {NEW_TEXT}", *options), "")
+
+    def test_a_name_in_a_text_file(self):
+        for lines in SCREEN_NAMES:
+            with self.subTest(lines):
+                self.assertNotIn("PlainLanguage.SimpleWords", self.reports("notes.ftl", lines))
+
+    def test_the_word_previous_in_a_text_file(self):
+        for line, is_read in (
+            ("inventory-previous = ‹ Previous", False),
+            ("inventory-previous-page = Previous page", False),
+            ("inventory-previous-page = Previous page of cars", True),
+            ("inventory-next-page = Go to the Previous page", True),
+            ("yard = Previous page", True),
+            ("yard = Open the previous page", True),
+        ):
+            with self.subTest(line):
+                self.assertEqual("PlainLanguage.SimpleWords" in self.reports("notes.ftl", line), is_read)
+
+    def test_reading_level_of_a_text_file(self):
+        folder = "crates/dispatchrr-equipment/i18n/en-US"
+        (self.folder / folder).mkdir(parents=True)
+        line = "notes = Organizational considerations necessitate comprehensive interoperability documentation."
+        for name, is_measured in (
+            ("notes.ftl", True),
+            (f"{folder}/notes.ftl", True),
+            (f"{folder}/dispatchrr-equipment.ftl", False),
+        ):
+            with self.subTest(name):
+                self.assertEqual("Readability.FleschKincaid" in self.reports(name, line), is_measured)
+
+    def test_two_screen_texts_are_not_one_sentence(self):
+        options = ("--minAlertLevel=warning", '--filter=.Name == "DispatchR.LabelWithClaim"')
+        joined = f"notes = The label {COMMENT}"
+        self.assertIn("LabelWithClaim", self.reports("notes.ftl", joined, *options))
+        lines = f"notes = The label\nother = {COMMENT}"
+        self.assertEqual(self.reports("notes.ftl", lines, *options), "", "Vale joined the two texts")
 
     def test_a_key_in_rust_code(self):
         for code, is_read in (
