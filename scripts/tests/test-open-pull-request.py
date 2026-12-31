@@ -24,11 +24,12 @@ LEFT_OUT = ("GIT_", "PRE_COMMIT_", "CLAUDE_CODE_CHILD_SESSION")
 ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith(LEFT_OUT)}
 IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
 # The pretend `gh` answers with the open pull requests, one on each line. It also
-# gives the base branch of pull request 5. If it is asked to change something, it
-# saves the request.
+# reports whether the repository is a fork, and gives the base branch of pull
+# request 5. If it is asked to change something, it saves the request.
 GH = """#!/bin/sh
 case "$*" in
     *"-X "*) echo "$*" >>"$TOOLS/sent"; cat >"$TOOLS/fields"; echo '{"html_url": "https://example.invalid/7"}' ;;
+    "api --jq .fork repos/{owner}/{repo}") cat "$TOOLS/fork" ;;
     "api --jq .base.ref repos/{owner}/{repo}/pulls/5") echo main ;;
     "api --paginate --jq .[] "*"/pulls?state=open"*) cat "$TOOLS/open" ;;
     *) exit 1 ;;
@@ -77,6 +78,7 @@ class OpenPullRequest(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.git("init", "-q", "--bare", "../origin")
         self.git("remote", "add", "origin", "../origin")
+        (self.tools / "fork").write_text("false\n", encoding="utf-8")
         files = {"car.txt": "old\n", "engine.txt": "old\n", ".vale.ini": "old\n"}
         self.commit("main", files | {".pre-commit-config.yaml": VALE.format("v1", "v1")})
         self.others()
@@ -231,6 +233,12 @@ class OpenPullRequest(unittest.TestCase):
                 self.assertIn(
                     f"{options[0]} works only with --title", self.run_script("--edit", "5", *options, status=2)
                 )
+
+    def test_refuses_a_repository_that_is_a_fork(self):
+        (self.tools / "fork").write_text("true\n", encoding="utf-8")
+        for options in (["--title", "My change"], ["--edit", "5"]):
+            with self.subTest(options=options):
+                self.assertIn("chose a fork", self.run_script(*options, status=2))
 
     def test_a_crash_of_vale_is_an_error(self):
         (self.tools / "vale-code").write_text("2", encoding="utf-8")

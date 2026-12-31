@@ -25,8 +25,8 @@ those pull requests and the files that have a conflict.
 
 With --dry-run, the script makes every check and stops before it changes
 anything on GitHub. The branch has to be in the repository of the project, and
-the remote `origin` has to point there. The script does not work for a branch in
-a fork.
+the remote `origin` has to point there. The GitHub CLI chooses the repository. If
+it chooses a fork, the script stops with an error.
 
 The script needs pre-commit (https://pre-commit.com/), Git 2.38 or newer
 (https://git-scm.com/), and the GitHub CLI (https://cli.github.com/). It uses
@@ -46,7 +46,8 @@ import tempfile
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
-PULL_REQUESTS = "repos/{owner}/{repo}/pulls"
+REPOSITORY = "repos/{owner}/{repo}"
+PULL_REQUESTS = f"{REPOSITORY}/pulls"
 CONFLICT = 1
 # Finds the exit code that pre-commit prints for a failed hook. If Vale
 # (https://vale.sh/) refuses a text, the code is 1. If Vale cannot run, the code
@@ -234,6 +235,12 @@ def main():
     for name in ("base", "draft"):
         if options.edit and getattr(options, name):
             parser.error(f"--{name} works only with --title")
+
+    if output("gh", "api", "--jq", ".fork", REPOSITORY) == "true":
+        raise CheckError(
+            "The GitHub CLI chose a fork as the repository. Set `origin` to the repository of the project. "
+            "If the GitHub CLI still chooses the fork, run `gh repo set-default`."
+        )
 
     text = options.description.read_text(encoding="utf-8")
     problems, messages = wording_problems(text), []
