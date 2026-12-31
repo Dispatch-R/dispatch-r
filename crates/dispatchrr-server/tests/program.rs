@@ -4,6 +4,8 @@
 #[path = "common/browser.rs"]
 mod browser;
 mod common;
+#[path = "common/exit_code.rs"]
+mod exit_code;
 #[path = "common/layout_database.rs"]
 mod layout_database;
 #[path = "common/server.rs"]
@@ -19,10 +21,10 @@ use common::copy_layout;
 use dispatchrr_equipment::ItemKeys;
 use dispatchrr_inventory::{LayoutPart, UnreadablePart};
 use dispatchrr_layout_data::SavedChange;
+use exit_code::assert_exit_code;
 use layout_database::set_up_layout;
 use serde_json::json;
 use server::{LONGEST_WAIT, TestResult, start, write_install_settings};
-use tokio::time::timeout;
 
 // The server reads the layout again after this time.
 const TIME_BETWEEN_READS: Duration = Duration::from_secs(10);
@@ -114,8 +116,7 @@ async fn the_server_stops_if_a_settings_file_has_a_mistake() -> TestResult {
         fs::write(folder.path().join(file), text)?;
         let mut server = start(folder.path())?;
         server.wait_for(problem).await?;
-        let status = timeout(LONGEST_WAIT, server.program.wait()).await??;
-        assert!(!status.success());
+        assert_exit_code(server, 1).await?;
     }
 
     Ok(())
@@ -143,8 +144,7 @@ async fn a_second_server_with_the_same_data_folder_stops() -> TestResult {
     second
         .wait_for("another running Dispatch-R uses this data folder")
         .await?;
-    let status = timeout(LONGEST_WAIT, second.program.wait()).await??;
-    assert!(!status.success());
+    assert_exit_code(second, 1).await?;
     Ok(())
 }
 
@@ -455,7 +455,6 @@ async fn the_server_stops_if_another_program_has_its_port() -> TestResult {
     server
         .wait_for(&format!("Dispatch-R cannot use port {port}"))
         .await?;
-    let status = timeout(LONGEST_WAIT, server.program.wait()).await??;
-    assert!(!status.success());
+    assert_exit_code(server, 1).await?;
     Ok(())
 }

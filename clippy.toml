@@ -30,9 +30,16 @@ allowed-idents-below-min-chars = ["..", "e", "f"]
 
 # A sleep hides a race instead of fixing it. If the wait itself is the point,
 # give the reason in `#[expect(clippy::disallowed_methods, reason = "...")]`.
+#
+# Only our tests start a program with tokio (https://tokio.rs/). If a test waits
+# for that program and throws the exit status away, the test also passes after a
+# crash.
 disallowed-methods = [
   { path = "std::thread::sleep", reason = "wait for the event itself, such as a channel or a condition variable" },
   { path = "tokio::time::sleep", reason = "wait for the event itself, such as a channel or a notification", allow-invalid = true },
+  { path = "tokio::process::Child::wait", reason = "wait with `assert_exit_code`, so that the test fails if the server crashes", allow-invalid = true },
+  { path = "tokio::process::Child::try_wait", reason = "wait with `assert_exit_code`, so that the test fails if the server crashes", allow-invalid = true },
+  { path = "tokio::process::Child::wait_with_output", reason = "wait with `assert_exit_code`, so that the test fails if the server crashes", allow-invalid = true },
 ]
 
 # Clippy asks for backticks around a word with a capital letter in the middle.
