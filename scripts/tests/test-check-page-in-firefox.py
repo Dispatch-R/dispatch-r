@@ -307,22 +307,19 @@ class CheckPageInFirefox(unittest.TestCase):
         place = self.clone / "target/firefox-check"
         place.mkdir(parents=True)
         # The first run holds the lock until the test closes the input of `cat`.
-        first = subprocess.Popen(
-            ["flock", str(place / "lock"), "sh", "-c", "echo; timeout 5 cat"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-        )
-        self.addCleanup(first.communicate)
-        first.stdout.readline()
-        with subprocess.Popen(self.program(user=0), cwd=self.clone, stdout=subprocess.PIPE, text=True) as second:
-            self.assertIn("Another run is checking the page", second.stdout.readline())
-            # If the second run did not wait, it would end in less than a second.
-            with self.assertRaises(subprocess.TimeoutExpired):
-                second.wait(timeout=2)
+        holder = ["flock", str(place / "lock"), "sh", "-c", "echo; timeout 60 cat"]
+        second_run = self.program(user=0)
+        with subprocess.Popen(holder, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as first:
+            first.stdout.readline()
+            with subprocess.Popen(second_run, cwd=self.clone, stdout=subprocess.PIPE, text=True) as second:
+                self.assertIn("Another run is checking the page", second.stdout.readline())
+                # If the second run did not wait, it would end in less than a second.
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    second.wait(timeout=2)
 
-            self.assertIsNone(first.poll())
-            first.stdin.close()
-            self.assertIn("Setting up", second.stdout.read())
+                self.assertIsNone(first.poll())
+                first.stdin.close()
+                self.assertIn("Setting up", second.stdout.read())
 
         self.assertEqual(second.returncode, 0)
 
