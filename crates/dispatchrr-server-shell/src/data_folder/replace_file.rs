@@ -14,12 +14,14 @@ use std::path::Path;
 
 use tempfile::NamedTempFile;
 
+use crate::file_changes::before_change;
 use crate::layout_access::flush_folder_of;
 
 /// Replaces the contents of a file. If the power fails, the file has the old or
 /// the new contents. Never call this function for a file in a layout's folder,
 /// because another program may have changed that file.
 pub(crate) fn replace_file(file: &Path, contents: &[u8]) -> io::Result<()> {
+    before_change()?;
     let mut new_file = NamedTempFile::new_in(file.parent().unwrap_or(file))?;
     new_file.write_all(contents)?;
     new_file.as_file().sync_all()?;

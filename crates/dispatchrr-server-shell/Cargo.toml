@@ -41,6 +41,7 @@ time = { version = "0.3.55", default-features = false, features = [
   "formatting",
   "macros",
   "parsing",
+  "serde-human-readable",
 ] }
 zxcvbn = { version = "3.1.2", default-features = false }
 gethostname = "1.1"

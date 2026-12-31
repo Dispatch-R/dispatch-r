@@ -9,12 +9,8 @@
 //! folder can look empty on this computer. If Dispatch-R stops during the call,
 //! call the function again at the next start.
 //!
-//! TODO: show the lost values on the first screen that somebody opens. Save the
-//! list first, because Dispatch-R can stop before anybody opens a screen. If
-//! the database could not be repaired, show the time of the copy. If a lost
-//! value is a track warrant, or if the copy came from the backups and the
-//! database could not be repaired, the screen also asks the dispatcher to issue
-//! the lost track warrants again.
+//! The changes that are lost go into the file `lost-changes.json` beside the
+//! database.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -32,9 +28,11 @@ use time::UtcDateTime;
 
 use crate::database_copier::Problem;
 use crate::database_copy::{copies_in_backups, copies_in_folder, copy_database};
+use crate::file_changes::before_change;
 use crate::layout_access::{
     AccessError, LayoutAccess, make_folders, move_and_flush, write_new_file,
 };
+use crate::lost_changes::add_lost_changes;
 
 /// SQLite keeps files beside a database. Their names are the name of the
 /// database with one of these endings. The empty ending stands for the database
@@ -123,13 +121,23 @@ pub fn restore_database(
         }
     }
 
+    // Save the list before the good copy replaces the database. If Dispatch-R
+    // stops after saving the list, the next start repairs the database again.
+    let list = database_file.with_file_name("lost-changes.json");
+
+    if let Err(error) = add_lost_changes(&list, &restored, backup_folder) {
+        try_to_remove(&good_copy);
+        try_to_remove(&repaired);
+        return Err(error.into());
+    }
+
     set_database_aside(database_file, &set_aside)?;
     move_and_flush(new_database, database_file)?;
     try_to_remove(&good_copy);
     try_to_remove(&repaired);
 
-    // The new database is in its place. An error here would hide the list of
-    // lost values.
+    // The new database is in its place. An error here would keep the lost
+    // values out of the log.
     if let Err(error) = move_files(&FILES_OF_A_DATABASE, &set_aside, &backup) {
         tracing::warn!("The damaged database is not in the backup folder: {error}");
     }
@@ -354,6 +362,8 @@ fn move_files(endings: &[&str], from: &Path, to: &Path) -> io::Result<()> {
 
 pub(crate) fn remove_database(database_file: &Path) -> io::Result<()> {
     for ending in FILES_OF_A_DATABASE {
+        before_change()?;
+
         match fs::remove_file(beside(database_file, ending)) {
             Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
             _ => {}
@@ -417,11 +427,135 @@ impl Error for RestoreError {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::fs;
+    use std::path::{Path, PathBuf};
 
-    use dispatchrr_layout_data::LayoutDatabase;
+    use dispatchrr_core::PermanentId;
+    use dispatchrr_layout_data::{LayoutDatabase, RequestSender};
+    use serde_json::json;
+    use tempfile::TempDir;
 
-    use super::{add_good_changes, set_database_aside};
+    use super::{
+        RestoreError, RestoredCopy, add_good_changes, own_request, restore_database,
+        set_database_aside,
+    };
+    use crate::file_changes::for_tests::{Trouble, with_trouble};
+    use crate::layout_access::LayoutAccess;
+
+    const LAYOUT: &str = "3lzy4tq2wsk2b";
+
+    // `Club.jmri` is the layout's folder, and `data` is Dispatch-R's data
+    // folder. The copy has the color of a car. The database also has two notes.
+    // One of them is damaged.
+    struct Computer {
+        folder: TempDir,
+        layout: PermanentId,
+    }
+
+    impl Computer {
+        fn new() -> Self {
+            let folder = tempfile::tempdir().unwrap();
+            fs::create_dir(folder.path().join("data")).unwrap();
+            fs::create_dir_all(folder.path().join("Club.jmri/dispatch-r")).unwrap();
+            let layout = LAYOUT.parse().unwrap();
+            let computer = Self { folder, layout };
+
+            let mut database = LayoutDatabase::create(&computer.database(), layout).unwrap();
+            let copy = computer.path("Club.jmri/dispatch-r/layout-1.sqlite3");
+            save(&mut database, layout, "color", "red");
+            database.copy_into(&copy, 0).unwrap();
+            save(&mut database, layout, "good note", "new wheels");
+            save(&mut database, layout, "bad note", "old wheels");
+            database.close().unwrap();
+
+            let mut contents = fs::read(computer.database()).unwrap();
+            let mut places = contents.windows(10);
+            let place = places.rposition(|text| text == b"old wheels").unwrap();
+            contents[place] ^= 1;
+            fs::write(computer.database(), contents).unwrap();
+            computer
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            self.folder.path().join(name)
+        }
+
+        fn database(&self) -> PathBuf {
+            self.path("data/layout.sqlite3")
+        }
+
+        fn restore(&self, backup: &str) -> Result<Option<RestoredCopy>, RestoreError> {
+            let access = LayoutAccess::new(self.path("Club.jmri"), vec![]);
+            restore_database(
+                &access,
+                self.layout,
+                &self.database(),
+                &self.path("data").join(backup),
+            )
+        }
+
+        // Returns the names of the facts in the database. Returns `None` if the
+        // database is missing or damaged.
+        fn names(&self) -> Option<Vec<String>> {
+            let database = LayoutDatabase::open_copy(&self.database(), self.layout).ok()?;
+            Some(database.facts(self.layout).unwrap().into_keys().collect())
+        }
+
+        fn has_damaged_database(&self) -> bool {
+            let places = [
+                "data/layout.sqlite3.damaged",
+                "data/first/layout.sqlite3",
+                "data/second/layout.sqlite3",
+                "data/second/earlier.sqlite3",
+            ];
+            places.iter().any(|name| is_damaged(&self.path(name)))
+        }
+    }
+
+    fn save(database: &mut LayoutDatabase, layout: PermanentId, name: &str, value: &str) {
+        let facts = BTreeMap::from([(name.to_owned(), json!(value))]);
+        let facts = BTreeMap::from([(layout, facts)]);
+        let request = own_request(RequestSender::NewItems, facts).unwrap();
+        database.save(&request).unwrap();
+    }
+
+    fn is_damaged(file: &Path) -> bool {
+        fs::read(file).is_ok_and(|contents| contents.windows(9).any(|text| text == b"ld wheels"))
+    }
+
+    // Lets one change to a file fail during a restore. The next start then
+    // opens the layout. Returns false if the restore ended before that change.
+    fn can_fail_without_a_loss(number: usize, trouble: Trouble) -> bool {
+        let computer = Computer::new();
+        let restore = || computer.restore("first");
+        let (first, has_failed) = with_trouble(number, trouble, restore);
+        let case = format!("{trouble:?} at change {number}: {first:?}");
+
+        if computer.names().is_none() {
+            let second = computer.restore("second").unwrap().unwrap();
+            assert_eq!(second.lost.map(|lost| lost.len()), Some(1), "{case}");
+        }
+
+        assert_eq!(computer.names().unwrap(), ["color", "good note"], "{case}");
+        assert!(computer.has_damaged_database(), "{case}");
+        let list = fs::read_to_string(computer.path("data/lost-changes.json")).unwrap();
+        assert_eq!(list.matches("bad note").count(), 1, "{case}");
+        assert!(has_failed || first.is_ok(), "{case}");
+        has_failed
+    }
+
+    #[test]
+    fn no_failure_during_a_restore_costs_a_good_change() {
+        // A restore makes more changes than this. The loop must not end early.
+        let fewest_changes = 10;
+
+        for trouble in [Trouble::OneFailure, Trouble::Stop] {
+            let numbers = 0..;
+            let changes = numbers.take_while(|number| can_fail_without_a_loss(*number, trouble));
+            assert!(changes.count() > fewest_changes);
+        }
+    }
 
     // SQLite cannot make its write-ahead log, because a folder has that name.
     #[test]

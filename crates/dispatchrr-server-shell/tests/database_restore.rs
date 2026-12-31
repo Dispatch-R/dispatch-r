@@ -181,7 +181,8 @@ fn a_damaged_database_is_replaced_and_kept() -> TestResult {
 
     assert_eq!(computer.restore()?, Some(from_folder(NEWER)));
 
-    assert_eq!(computer.names_in("data")?, ["layout.sqlite3", "old"]);
+    let names = computer.names_in("data")?;
+    assert_eq!(names, ["layout.sqlite3", "lost-changes.json", "old"]);
     assert_eq!(computer.time_in_database()?, Some(NEWER));
     let old = fs::read_to_string(computer.path("data/old/layout.sqlite3"))?;
     assert_eq!(old, "damaged");
@@ -498,7 +499,8 @@ fn an_earlier_damaged_database_is_kept_too() -> TestResult {
 
     assert_eq!(computer.restore()?, Some(from_folder(NEWER)));
 
-    assert_eq!(computer.names_in("data")?, ["layout.sqlite3", "old"]);
+    let names = computer.names_in("data")?;
+    assert_eq!(names, ["layout.sqlite3", "lost-changes.json", "old"]);
     let old = fs::read_to_string(computer.path("data/old/layout.sqlite3"))?;
     assert_eq!(old, "damaged");
     let earlier = fs::read_to_string(computer.path("data/old/earlier.sqlite3"))?;

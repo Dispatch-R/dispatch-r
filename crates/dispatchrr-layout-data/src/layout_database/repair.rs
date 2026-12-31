@@ -9,6 +9,7 @@
 use std::path::Path;
 
 use rusqlite::{Connection, OpenFlags, Row};
+use serde::{Deserialize, Serialize};
 use time::UtcDateTime;
 
 use super::open_copy::tables;
@@ -17,7 +18,7 @@ use super::{LayoutDatabase, connect};
 use crate::{OpenError, SavedRequest};
 
 /// A change or a fact that a repair could not save.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct LostValue {
     /// The time of the request. If the request is damaged too, the time is
     /// `None`.

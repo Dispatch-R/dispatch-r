@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use super::flush::flush_folder_of;
 use super::free_name::{exchange, move_to_free_name};
 use super::{AccessError, LayoutAccess, has_name_windows_trims, if_present, is_inside};
+use crate::file_changes::before_change;
 use crate::mark_file::write_in_place;
 
 pub(crate) const EXTRAS_FOLDER: &str = "dispatch-r";
@@ -220,6 +221,7 @@ fn refuse_link(asked: &Path, path: &Path) -> Result<(), AccessError> {
 
 pub(crate) fn make_folders(folders: &[PathBuf]) -> io::Result<()> {
     for folder in folders {
+        before_change()?;
         let made = fs::create_dir(folder);
 
         if made.is_err() && !folder.is_dir() {
@@ -240,6 +242,7 @@ fn write_and_flush(found: &FileToChange, contents: &[u8]) -> io::Result<()> {
 }
 
 pub(crate) fn write_new_file(file: &Path, contents: &[u8]) -> io::Result<()> {
+    before_change()?;
     let mut new_file = File::create_new(file)?;
     new_file.write_all(contents)?;
     new_file.sync_all()?;
@@ -278,6 +281,7 @@ fn rename_and_flush(from: &Path, to: &FileToChange) -> io::Result<()> {
 
 // If another file already has the new name, neither file changes.
 pub(crate) fn move_and_flush(from: &Path, to: &Path) -> io::Result<()> {
+    before_change()?;
     move_to_free_name(from, to)?;
     // Flush the folder with the new name first. If the power fails before the
     // other folder is flushed, the file still has at least one name.
