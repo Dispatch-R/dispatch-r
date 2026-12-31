@@ -535,3 +535,12 @@ this file" there covers this file too.
   on the rails. If a list or a record is only for cars, the screen uses the word
   "car". If the list or the record is also for locomotives or other equipment,
   the screen uses "rolling stock".
+- **INV-61.** A person can filter the list of rolling stock to the items whose
+  facts do not fit together. The list gives the reason for each item in a few
+  words. Examples are a length that is unusual for the type, or one that
+  differs from what a length source holds for the model. Other examples are
+  two lengths for the same model, and two JMRI records of one locomotive that
+  disagree. Possible duplicates (INV-44) are in the same filter. A duplicate
+  is marked as INV-44 describes. A person can say that an item is right as it
+  is. Dispatch-R then leaves it out until one of those facts changes. A model
+  that copies no real car is not reported for that.
