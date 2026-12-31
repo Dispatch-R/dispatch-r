@@ -15,6 +15,7 @@ use dispatchrr_layout_data::{CopyError, LayoutDatabase};
 use time::UtcDateTime;
 
 use crate::backups::{backup_folders, outdated};
+use crate::file_changes::before_change;
 use crate::layout_access::{AccessError, EXTRAS_FOLDER, LayoutAccess};
 
 const FINISHED: &str = ".sqlite3";
@@ -88,7 +89,7 @@ pub fn copy_database(
 }
 
 fn remove_if_present(file: &Path) -> Result<(), DatabaseCopyError> {
-    match fs::remove_file(file) {
+    match before_change().and_then(|()| fs::remove_file(file)) {
         Err(error) if error.kind() != ErrorKind::NotFound => {
             Err(DatabaseCopyError::TemporaryFile(error))
         }
