@@ -17,8 +17,8 @@ use dispatchrr_equipment::{
     RecordType, SavedCodes,
 };
 use dispatchrr_equipment_server::{
-    ChangesResult, InventoryRecords, ItemDifferences, ItemIds, ItemKey, add_keys, all_keys,
-    apply_changes, compare_items, item_key,
+    ChangesResult, InventoryRecords, ItemDifferences, ItemIds, ItemKey, LayoutPlaces, add_keys,
+    all_keys, apply_changes, compare_items, item_key,
 };
 use dispatchrr_inventory::{ItemList, ListedPlace, UnreadablePart};
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, RequestState, WaitingChange};
@@ -51,8 +51,8 @@ const KEY_NAMES: [(RecordType, &str); 4] = [
 // files. A person can then restore it.
 const GONE: &str = "equipment/is_gone";
 
-/// Keeps the list of the cars and locomotives on the open layout, and changes
-/// the cars for a person.
+/// Keeps the list of the cars, locomotives, and places on the open layout, and
+/// changes the cars for a person.
 #[derive(Debug)]
 pub struct Inventory {
     settings: Option<LayoutSettings>,
@@ -138,7 +138,7 @@ impl Inventory {
 
         if let Some(Err(error)) = self.update(&mut state) {
             problems.push(format!(
-                "cannot read the saved cars or give IDs to new ones: {error}"
+                "cannot read the saved cars or give IDs to new cars and places: {error}"
             ));
         }
 
@@ -217,7 +217,10 @@ impl Inventory {
         let changes = &state.saved.changes;
         let before = records.with_saved_changes(changes, &ids, settings, limits);
 
-        let after = match apply_changes(&before.items, settings, limits, &request.changes) {
+        let places = LayoutPlaces::new(&before.records.places, &ids, settings);
+        let applied = apply_changes(&before.items, &places, limits, &request.changes);
+
+        let after = match applied {
             ChangesResult::Changed(after) => after,
             ChangesResult::Unchanged => return Ok(Answer::Done),
             ChangesResult::Problems(problems) => {
@@ -325,7 +328,7 @@ impl Inventory {
         let (records, not_shown) = shown.map(|shown| (shown.records, shown.not_shown)).unzip();
         let not_shown = not_shown.into_iter().flatten();
         let mut problems: Vec<_> = not_shown.map(|id| {
-            format!("a saved change of the car {id} is not shown. The layout's files may no longer have the car.")
+            format!("a saved change of the car {id} is not shown. The layout's files may no longer have the car or its new place.")
         }).collect();
         let next_code = records
             .as_ref()

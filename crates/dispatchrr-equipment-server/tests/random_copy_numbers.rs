@@ -14,7 +14,9 @@ use dispatchrr_core::PermanentId;
 use dispatchrr_equipment::{
     CarChange, CarLimits, CarValues, ChangeProblem, CommonType, CopyForm, LabelCodes, RecordType,
 };
-use dispatchrr_equipment_server::{ChangesResult, ListedItem, apply_changes, read_settings};
+use dispatchrr_equipment_server::{
+    ChangesResult, ItemIds, LayoutPlaces, ListedItem, apply_changes, read_settings,
+};
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::*;
 use proptest::sample::select;
@@ -298,6 +300,8 @@ proptest! {
         changes in vec((id(), car()), 1..5),
     ) {
         let settings = read_settings(&settings)?;
+        let ids = ItemIds::new();
+        let places = LayoutPlaces::new(&[], &ids, &settings);
         let new_item = |item_type, values| ListedItem {
             item_type,
             values,
@@ -315,7 +319,7 @@ proptest! {
 
         for (id, values) in changes {
             let request = [change(&items, id, &values)?];
-            let result = apply_changes(&items, &settings, &NoLimits, &request);
+            let result = apply_changes(&items, &places, &NoLimits, &request);
             let before = items.get(&id);
             let item_type = before.map_or(RecordType::Car, |item| item.item_type);
             let typed = new_item(item_type, values);

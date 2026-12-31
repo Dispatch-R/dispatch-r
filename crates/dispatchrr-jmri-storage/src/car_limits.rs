@@ -22,6 +22,8 @@ impl CarLimits for JmriStorage {
             built,
             owner,
             comment,
+            place: _,
+            shop_track: _,
         } = car;
 
         let texts = [

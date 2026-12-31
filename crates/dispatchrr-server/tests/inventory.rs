@@ -105,10 +105,15 @@ impl Server {
     }
 
     fn change_count(&self) -> TestResult<usize> {
+        Ok(self.changes()?.len())
+    }
+
+    fn changes(&self) -> TestResult<Vec<SavedChange>> {
         let waiting = self
             .database
             .with(|open| open.read(LayoutDatabase::waiting_changes));
-        Ok(waiting.ok_or("the layout is not open")??.len())
+        let waiting = waiting.ok_or("the layout is not open")??;
+        Ok(waiting.into_iter().map(|waiting| waiting.change).collect())
     }
 
     fn car_ids(&self) -> TestResult<BTreeMap<PermanentId, Value>> {
@@ -342,6 +347,58 @@ async fn a_new_place_gets_an_id_without_the_dcc_records() -> TestResult {
     Ok(())
 }
 
+// A person puts the car on the repair track of the yard. Then somebody moves
+// the car from the yard to the cabinet in the other program.
+#[tokio::test]
+async fn a_later_move_in_the_other_program_is_in_the_list() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    layout(folder.path(), vec![])?;
+    let mut settings = settings();
+
+    for (key, role) in [("5", Role::Layout), ("5s1", Role::Fault)] {
+        let role = PlaceSettings {
+            role: Some(role),
+            ..PlaceSettings::default()
+        };
+        settings.places.insert(key.to_owned(), role);
+    }
+
+    let server = Server::with_settings(folder.path(), Some(settings))?;
+    let mut records = cars(&["100"]);
+    records.places = vec![
+        place("4", "Cabinet", None),
+        place("5", "Barstow", None),
+        place("5s1", "Repair", Some("5")),
+    ];
+    records.cars[0].place = Some("5".to_owned());
+    server.inventory.replace(Some(records.clone()), vec![]);
+    let first = list(&server.ask_for_list).await?;
+    let change = json!({
+        "type": "equipment/change_item",
+        "record": first.items.ok_or("no list")?[0].id,
+        "was": { "shop_track": null },
+        "now": { "shop_track": first.places[2].id },
+    });
+    let answer = server.send(&request(FIRST, &json!([change])))?;
+    assert!(matches!(answer, Answer::Saved(_)), "{answer:?}");
+    let [_, yard, repair] = &first.places[..] else {
+        return Err("a place is missing".into());
+    };
+    let saved = &server.changes()?[0];
+    let was = json!({ "place": yard.id, "shop_track": null });
+    let now = json!({ "place": yard.id, "shop_track": repair.id });
+    assert_eq!((&saved.was, &saved.now), (&Some(was), &Some(now)));
+
+    records.cars[0].place = Some("4".to_owned());
+    server.inventory.replace(Some(records), vec![]);
+    let items = list(&server.ask_for_list).await?.items;
+    let items = items.ok_or("no list")?;
+    let found = items[0].place.as_ref().ok_or("no place")?;
+    assert_eq!(found.place.name, "Cabinet");
+    server.saver.finish()?;
+    Ok(())
+}
+
 fn new_code(record: &str, was: &str, now: &str) -> TestResult<SavedChange> {
     Ok(SavedChange {
         type_name: "equipment/change_item".to_owned(),
@@ -543,7 +600,8 @@ async fn a_damaged_fact_is_reported_and_the_list_stays() -> TestResult {
     let server = Server::start(folder.path())?;
     let problems = server.inventory.replace(Some(cars(&["100"])), vec![]);
     assert_eq!(problems.len(), 1);
-    assert!(problems[0].starts_with("cannot read the saved cars or give IDs to new ones: "));
+    let expected = "cannot read the saved cars or give IDs to new cars and places: ";
+    assert!(problems[0].starts_with(expected));
     let expected = [pair("PHW100", "100")];
     assert_eq!(listed(&server.ask_for_list).await?, expected);
     server.saver.finish()?;

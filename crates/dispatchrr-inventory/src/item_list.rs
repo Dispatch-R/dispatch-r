@@ -31,7 +31,8 @@ pub struct ItemList {
     /// that can have a code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_code: Option<String>,
-    /// Every place on the layout. A person can pick one of them for a car.
+    /// Every place on the layout. A person can pick one of them for a car. If
+    /// `items` is `None`, this list is empty too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<ListedPlace>,
 }
