@@ -39,10 +39,15 @@ sh scripts/run-checks.sh
 ```
 
 To check a commit message too, save the message in a file and add the name of
-the file to the command. If you have not installed the tool for a check, the
-check fails. The output then names the tool. The descriptions below link to the
-tools. Do not edit files during the run. If a file changes while a check runs,
-pre-commit reports that the check failed.
+the file to the command. Do not edit files during the run. If a file changes
+while a check runs, pre-commit reports that the check failed.
+
+`scripts/check-tools.py` runs before the quick checks. It looks for the tools
+that the checks need, and it checks how much disk space is free. If a tool is
+missing or too little disk space is free, `scripts/run-checks.sh` prints what to
+do and stops at once. If you know that the checks can run anyway, put
+`SKIP=check-tools` in front of the command. The descriptions of the checks below
+link to the tools.
 
 The quick checks run first. They look at wording, comments, and paths, among
 other things. If a quick check fails, the command stops at once. The slow checks
@@ -55,8 +60,8 @@ If you stage another edit, run the command again. The script that writes a
 review brief looks for this record. To look for it yourself, run
 `sh scripts/run-checks.sh --has-passed HASH`. HASH is the hash that
 `git write-tree` prints. If `SKIP` names a check, the command prints that the
-check did not run. If `SKIP` names any check other than `check-branch-size`, the
-command saves no record.
+check did not run. If `SKIP` names any check other than `check-branch-size` and
+`check-tools`, the command saves no record.
 
 A later run can skip the slowest tests. They are the tests of our programs, most
 tests of our scripts, and the check for [Python](https://www.python.org/) lines
@@ -482,6 +487,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-copied-text.py`,
   `python3 scripts/tests/test-check-outside-links.py`,
   `python3 scripts/tests/test-check-roadmap.py`,
+  `python3 scripts/tests/test-check-tools.py`,
   `python3 scripts/tests/test-find-related-passages.py`,
   `python3 scripts/tests/test-open-pull-request.py`,
   `python3 scripts/tests/test-report-finished-checks.py`,

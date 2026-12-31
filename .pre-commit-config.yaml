@@ -23,6 +23,18 @@ default_install_hook_types: [pre-commit, commit-msg, pre-push, post-commit]
 default_stages: [pre-commit, pre-push, manual]
 
 repos:
+  # pre-commit runs the hooks in the order of this file. This hook comes first, so
+  # that a missing tool or a full disk stops scripts/run-checks.sh at once.
+  - repo: local
+    hooks:
+      - id: check-tools
+        name: the tools for the checks are installed, and enough disk space is free
+        entry: python3 scripts/check-tools.py
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
@@ -551,6 +563,14 @@ repos:
         language: unsupported
         pass_filenames: false
         files: ^scripts/(check-roadmap\.py|tests/test-check-roadmap\.py)$
+
+      - id: check-tools-tests
+        alias: program-tests
+        name: the tests of check-tools.py
+        entry: python3 scripts/tests/test-check-tools.py
+        language: unsupported
+        pass_filenames: false
+        files: ^(\.pre-commit-config\.yaml|scripts/(check-tools\.py|tests/test-check-tools\.py)|tools/requirements-dev\.txt)$
 
       - id: check-temporary-wording
         name: sentences that can go out of date are listed
