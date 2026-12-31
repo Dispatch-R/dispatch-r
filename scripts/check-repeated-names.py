@@ -5,7 +5,10 @@ If two types have the same fields, each new field has to be added to both types.
 A person can easily forget one of the types. The script reads the Rust
 (https://www.rust-lang.org/) code in `crates/`. It compares the field names of a
 struct or the variant names of an enum with the names in the other types.
-`RoadName` and `road_name` count as the same name.
+`RoadName` and `road_name` count as the same name. If only one of two names has
+an ending such as `_name` or `_number`, the script ignores the ending. For
+example, `road` matches either `road_name` or `road_number`. But `road_name`
+does not match `road_number`. `ENDINGS` lists every ending.
 
 If two types share at least four names, and those are at least 60% of the names
 in the smaller type, the script reports the two types. It always compares types
@@ -36,8 +39,8 @@ types that share at least two names with it. Types can share names by chance. A
 reviewer decides whether the types hold the same facts.
 scripts/write-review-brief.py copies the list into the brief.
 
-Similar tools: jscpd (https://jscpd.dev/) looks for runs of the same code. If two
-types list the same fields in a different order, jscpd misses them.
+Similar tools: jscpd (https://jscpd.dev/) looks for runs of the same code. If
+two types list the same fields in a different order, jscpd misses them.
 cargo-scan-dupes (https://codeberg.org/DannyStoll/cargo-scan-dupes) compares
 structs only with structs, and enums only with enums. ast-grep
 (https://ast-grep.github.io/) looks at one file at a time. similarity-rs
@@ -47,6 +50,7 @@ separate.
 
 import argparse
 import io
+import re
 import subprocess
 import sys
 import tarfile
@@ -65,6 +69,9 @@ SMALLEST_SHARE = 0.6
 FEWEST_FOR_A_REVIEWER = 2
 MOST_FOR_A_REVIEWER = 5
 OUR_PREFIX = "dispatchrr-"
+# A field named `color` and a field named `color_code` probably hold the same fact.
+ENDINGS = ["code", "id", "key", "name", "number", "text"]
+ENDING = re.compile("|".join(f"(?<=.)(_{ending}|{ending.title()})$" for ending in ENDINGS))
 MEMBERS = {
     "struct_item": ("struct", "field_declaration"),
     "enum_item": ("enum", "enum_variant"),
@@ -92,12 +99,17 @@ def items_in(node):
         yield from items_in(child)
 
 
+def as_key(name):
+    """Returns the name in lower case with no `_`, so `RoadName` matches `road_name`."""
+    return name.replace("_", "").lower()
+
+
 def names_in(item, member_type):
-    """Reads the names in one type. Each key is in lower case with no `_`, so `RoadName` matches `road_name`."""
+    """Reads the names in one type."""
     body = item.child_by_field_name("body")
     members = body.named_children if body else []
     names = [member.child_by_field_name("name").text.decode() for member in members if member.type == member_type]
-    return {name.replace("_", "").lower(): name for name in names}
+    return {as_key(name): name for name in names}
 
 
 def types_in(path, contents, crate):
@@ -149,8 +161,20 @@ def are_related(one, other, dependencies):
     return one.startswith(OUR_PREFIX) and other.startswith(OUR_PREFIX)
 
 
+def without_endings(names):
+    """Returns a dictionary of the names that have an ending. The key for `road_name` is `road`."""
+    return {as_key(name[: ending.start()]): name for name in names if (ending := ENDING.search(name))}
+
+
 def shared_names(one, other):
-    return [name for key, name in one.names.items() if key in other.names]
+    """Lists the names that both types have. If the names differ by an ending, the second type's name is in brackets."""
+    shared = [name for key, name in one.names.items() if key in other.names]
+    rest = {key: name for key, name in one.names.items() if key not in other.names}
+    other_rest = {key: name for key, name in other.names.items() if key not in one.names}
+    shorter, other_shorter = without_endings(rest.values()), without_endings(other_rest.values())
+    shared += [f"{name} ({other_shorter[key]})" for key, name in rest.items() if key in other_shorter]
+    shared += [f"{shorter[key]} ({name})" for key, name in other_rest.items() if key in shorter]
+    return shared
 
 
 def repeats(types, dependencies):
