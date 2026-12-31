@@ -57,9 +57,10 @@
     return words;
   },
 
-  // Counts the lines that the words are drawn on. Words share a line if the
-  // middle of one is between the top and the bottom of the other.
-  lineCount(words) {
+  // Returns the lines that the words are drawn on. Each line has the rectangles
+  // of its words. Words share a line if the middle of one is between the top and
+  // the bottom of the other.
+  linesOf(words) {
     const lines = [];
     for (const r of words.map((w) => w.rects[0])) {
       const middle = (r.top + r.bottom) / 2;
@@ -67,11 +68,12 @@
       if (line) {
         line.top = Math.min(line.top, r.top);
         line.bottom = Math.max(line.bottom, r.bottom);
+        line.words.push(r);
       } else {
-        lines.push({ top: r.top, bottom: r.bottom });
+        lines.push({ top: r.top, bottom: r.bottom, words: [r] });
       }
     }
-    return lines.length;
+    return lines;
   },
 
   narrowProblems() {
@@ -82,7 +84,7 @@
       const room = block.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const words = this.wordRects(nodes);
       if (!(room > 0) || !words.length) continue;
-      const lines = this.lineCount(words),
+      const lines = this.linesOf(words).length,
         characters = words.reduce((sum, w) => sum + w.length, 0);
       const average = (characters + words.length - lines) / lines; // the space between two words counts
       const charWidth = words.reduce((sum, w) => sum + w.width, 0) / characters;

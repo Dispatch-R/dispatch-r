@@ -24,7 +24,7 @@ def check_state(run, target, place, name):
         here = place.with_note(f"state:{name}")
         page = run.open(ctx, target, here)
         found = js(page, f"scan({bool_js(is_phone(place.size))})")["problems"]
-        run.report.add_all(here, [(k, m) for k, m in found if k in LAYOUT_CHECKS])
+        run.report.add_all(here, [(k, m) for k, m in found if k in LAYOUT_CHECKS | {"lone-word"}])
         text = view_text(page)
         page.close()
     return text

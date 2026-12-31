@@ -326,8 +326,8 @@ used to check files we write in JMRI's formats.
 
 1. **Try every screen you change on a phone-sized screen, a desktop one, and the
    tablet and narrow-window sizes between them** (at least 320, 360, 390, 412,
-   600, 768, 1024, 1280, and 1920 pixels wide). The device toolbar in a browser
-   is enough to set these sizes. Try each one in both looks and in both light
+   430, 600, 768, 1024, 1280, and 1920 pixels wide). The device toolbar in a
+   browser is enough to set these sizes. Try each one in both looks and in both light
    and dark. Each time, open every menu, list, picker, and dialog on the screen,
    and try every hover and selected state. Make all these checks in each of the
    three major browser engines: [Chromium](https://www.chromium.org/),

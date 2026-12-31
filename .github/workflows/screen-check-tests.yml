@@ -10,12 +10,14 @@ on:
     branches: [main]
     paths:
       - tools/screen-check/**
+      - crates/dispatchrr-web-shell/src/frame.css
       - .agents/agents/phone-tester.md
       - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml
   pull_request:
     paths:
       - tools/screen-check/**
+      - crates/dispatchrr-web-shell/src/frame.css
       - .agents/agents/phone-tester.md
       - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml

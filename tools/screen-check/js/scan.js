@@ -60,6 +60,7 @@
       this.drawnTextClippedProblems(),
       this.brokenWordProblems(),
       this.narrowProblems(),
+      this.loneWordProblems(),
       this.decorationOverTextProblems(),
       this.emptySpaceProblems(),
     );
