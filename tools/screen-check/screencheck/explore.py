@@ -155,10 +155,14 @@ class Explorer:
         return self.fresh(page)
 
     def click_and_check(self, page, pos, control, known, path, shown):
-        """Clicks and checks what opened. Returns whether the click changed anything a person could see, and the page
-        the work ended on (looking inside a state replays the path on a new page)."""
+        """Clicks a control and checks what opened.
+
+        Returns whether the click changed anything that a person could see. It also returns the page where the work
+        ended, which can be a new page, because the tool repeats the earlier clicks on a new page to look inside what
+        opened.
+        """
+        js(page, f"rememberPage({json.dumps(control)})")
         before = js(page, "snapshot()")
-        js(page, "rememberTexts()")
         self.click_watching_animations(page, pos, control)
         if not self.changed(page, before):
             if self.full and not js(page, f"focusFollowedLink({json.dumps(control)})"):

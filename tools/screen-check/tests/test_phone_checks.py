@@ -476,6 +476,21 @@ class DeadControlThatMovesTheFocus(unittest.TestCase):
             with self.subTest(page):
                 self.assertEqual(problems("dead-control", "", page), [])
 
+    GROUP = '<a data-control="message" href="#types" onclick="event.preventDefault(); types.focus()">Choose a type</a> <div id="types" role="group" aria-label="Type" tabindex="-1">Boxcar</div>'
+
+    def test_a_link_that_draws_an_outline_around_its_group_did_something(self):
+        # The click on the first link leaves the focus on the group, and the tool then clicks the second link.
+        second = self.GROUP.split("</a>")[0].replace("message", "second") + "</a> "
+        for body in (self.GROUP, second + self.GROUP):
+            with self.subTest(body):
+                self.assertEqual(problems("dead-control", "#types:focus {outline: 3px solid #00f}", body), [])
+
+    def test_a_link_to_a_group_that_looks_the_same_is_flagged(self):
+        clear = "#types:focus {outline: 3px solid transparent}"
+        for css in ("#types {outline: 3px solid #00f}", clear, "#types:focus {outline: none}"):
+            with self.subTest(css):
+                self.assertIn("clicking message", "".join(problems("dead-control", css, self.GROUP)))
+
     def test_a_link_that_shows_the_person_nothing_is_flagged(self):
         """The check has to report each of these links.
 
