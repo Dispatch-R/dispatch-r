@@ -1,0 +1,176 @@
+/* Draws the search box, the button "Still to label", the page buttons, and the
+   messages above the list of cars and locomotives. */
+
+/* Only the rules in this file use these colors. */
+:root {
+  --strip-edge: light-dark(#2f4f78, #ecdcb4);
+  --tray: light-dark(#94603a, #86552c);
+  --tray-shade: light-dark(#7a4a25, #5e3a1d);
+  --highlighter: #f6e27a;
+}
+
+:root[data-contrast="more"] {
+  --strip-edge: var(--text);
+  --tray: #000000;
+  --tray-shade: #000000;
+  --highlighter: #ffd400;
+}
+
+/* The search box looks like a strip of paper with typewritten words on it. */
+.search-box {
+  border: 2px solid var(--strip-edge);
+  border-radius: 3px;
+  background: var(--card);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
+  color: var(--ink);
+  font-family: var(--typewriter);
+  font-size: 1.375rem;
+}
+
+/* The paper is light in every theme, so this rule gives the search box a dark
+   clear button. */
+.search-box::-webkit-search-cancel-button {
+  color-scheme: light;
+}
+
+.search-box::placeholder {
+  color: var(--faint-ink);
+  font-style: italic;
+  opacity: 1;
+}
+
+/* The button "Still to label" looks like a wooden tray, and a card in the tray
+   shows how many cars and locomotives still need a label. If a translation has
+   words on both sides of the number, all the words are in the second row of the
+   grid. */
+.filter-button {
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.filter-button .count {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--card-edge);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.38);
+  color: var(--ink);
+  font: 700 1.125rem var(--typewriter);
+  grid-row: 1;
+  margin-block-start: 0.625rem;
+  min-inline-size: 3.5rem;
+  transform: rotate(-3deg);
+}
+
+/* The front of the tray covers the lower edge of the card. */
+.filter-button .name {
+  position: relative;
+  z-index: 1;
+  padding: 0.5rem 0.875rem;
+  border-radius: 2px 2px 5px 5px;
+  background: linear-gradient(var(--tray), var(--tray-shade));
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.25),
+    0 4px 6px -2px rgb(0 0 0 / 0.38);
+  color: var(--letter);
+  font: 800 1rem var(--letter-font);
+  grid-row: 2;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.filter-button:hover .name {
+  background: var(--tray-shade);
+  color: var(--highlighter);
+}
+
+/* In high contrast, the tray can have the same color as the page behind it. This
+   border shows where the button is. */
+:root[data-contrast="more"] .filter-button .name {
+  border: 2px solid var(--text);
+}
+
+/* If the button is on, the card stands higher in the tray, and the words on the
+   button are underlined. */
+.filter-button[aria-pressed="true"] .count {
+  margin-block-start: 0.125rem;
+  padding-block-end: 0.625rem;
+}
+
+.filter-button[aria-pressed="true"] .name {
+  text-decoration: underline 3px;
+  text-underline-offset: 4px;
+}
+
+.matches {
+  font-weight: 700;
+}
+
+/* Each message above the list looks like a slip of paper. */
+.nothing-found,
+.notice {
+  border: 1px dashed var(--form-ink);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.pages {
+  font-family: var(--typewriter);
+  font-weight: 700;
+}
+
+.page-button {
+  position: relative;
+  border: 1px solid var(--form-ink);
+  border-radius: 3px;
+  background: var(--card-shade);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.38);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+.page-button:hover {
+  background: var(--highlighter);
+}
+
+/* The button for the next page has its lower right corner folded over. */
+.page-button[data-control="next-page"]::after {
+  position: absolute;
+  border-block-end: 0.75rem solid var(--card);
+  border-inline-start: 0.75rem solid var(--form-ink);
+  content: "";
+  inset-block-end: 0;
+  inset-inline-end: 0;
+}
+
+/* Some people choose a few colors for everything on their screen. The browser
+   then leaves out most of the colors and shadows in this file. These borders
+   show which button the mouse is on, and whether "Still to label" is on. */
+@media (forced-colors: active) {
+  .filter-button {
+    border: 1px solid;
+  }
+
+  .filter-button:hover .name {
+    background: none;
+  }
+
+  .filter-button:hover,
+  .page-button:hover {
+    border-color: var(--mark);
+  }
+
+  .filter-button[aria-pressed="true"] {
+    border: 3px solid var(--mark);
+  }
+
+  .page-button[data-control="next-page"]::after {
+    display: none;
+  }
+}
