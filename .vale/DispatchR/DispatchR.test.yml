@@ -1953,6 +1953,46 @@
   input: |
     /// The DCC address of a roster entry and whether it is short or long.
   contains: DispatchR.PairedClause
+- name: a thing and a clause that describes it, paired with a question
+  format: rs
+  input: |
+    /// The car that the report shows, and where it was last seen.
+  contains: DispatchR.PairedClause
+- name: a question with no verb, paired with another one
+  format: md
+  input: |
+    Which file, and which rule?
+  contains: DispatchR.PairedClause
+- name: a whole sentence about two questions
+  format: md
+  input: |
+    We will count the problems that notes prevented, and how often a note misled an agent.
+  want: ""
+  absent: DispatchR.PairedClause
+- name: a whole sentence with its verb after a noun
+  format: md
+  input: |
+    The message in the window shows the folder, and what to change in it.
+  want: ""
+  absent: DispatchR.PairedClause
+- name: a whole sentence whose verb can also be a plural noun
+  format: md
+  input: |
+    The report lists the cars, and where they are.
+  want: ""
+  absent: DispatchR.PairedClause
+- name: a whole sentence with its verb after two questions
+  format: md
+  input: |
+    How to add a car, and what each field means, is in the guide.
+  want: ""
+  absent: DispatchR.PairedClause
+- name: an order that ends in a question
+  format: md
+  input: |
+    Check the name of the car, and whether it has a road number.
+  want: ""
+  absent: DispatchR.PairedClause
 - name: a list that ends in a question
   format: rs
   input: |
