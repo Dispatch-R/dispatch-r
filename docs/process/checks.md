@@ -12,23 +12,30 @@ the code or the tests. You can run the checks earlier on your own machine, but
 you do not have to. If you keep a private word list, run the checks yourself.
 GitHub does not have your list.
 
-If a pull request changes only the documents and the review scripts listed in
-`scripts/documents-only.sh`, GitHub skips these slow checks:
+A pull request runs only the checks that its change can affect. For example, a
+change to a document does not start the tests of the program, and a change to a
+script of ours does not build the web page. The merge queue also skips the
+checks that a change cannot affect. The script `scripts/pick-checks.py` decides
+which checks run. It has a table of the files that each check reads, and it asks
+[Cargo](https://doc.rust-lang.org/cargo/) which crates use the changed crate. If
+a changed file is not in the table, every check runs. To see which checks your
+branch needs, and why, run this command:
 
-- the build of the web page, and its check in each browser
-- the build of the container image
-- the builds with older versions of [Rust](https://www.rust-lang.org/)
-- the speed tests, the mutation tests, and the coverage
+```sh
+python3 scripts/pick-checks.py "$(git merge-base origin/main HEAD)" --pull-request
+```
 
-The other checks still run. The job `check` runs the tests of the review
-scripts.
+Some checks run on every pull request. They look at wording, spelling, formatting,
+links, passwords, and text copied from [JMRI](https://www.jmri.org/). If a pull
+request changes only documents, and the tests of our scripts never read them, GitHub
+skips most of those tests. The merge queue still runs them.
 
-If a pull request changes only the listed documents, GitHub also skips the
-checks that look only at code. Some examples are
-[Clippy](https://github.com/rust-lang/rust-clippy), the tests of the program, and
-the checks of the workflow files. The checks of wording, spelling, and links still
-run. If our script tests never read the changed documents, GitHub skips most of
-those tests on the pull request. The merge queue still runs them.
+If a pull request changes the code of a crate, two slow checks wait for the
+merge queue. They are the build of the container image and the search for a
+`rust-version` that is too high. They seldom fail. If you change the `Dockerfile`
+or a script that the build of the image uses, the pull request still builds the
+image. If you change the `Cargo.toml` of a crate or the script of the search, the
+pull request still does the search.
 
 After a merge, GitHub runs the checks in `.github/workflows/ci.yml` on the main
 branch. These runs take turns. If more commits reach the main branch during a run,
@@ -54,14 +61,15 @@ and sign in with `gh auth login`. Then run this command in your clone:
 gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha'
 ```
 
-If a slow check starts to read one of the listed documents or to use
-one of the listed scripts, take that file off the list. If you add a Markdown
-file, find out whether a slow check needs it. If no slow check needs the file,
-add it to the list. If a slow check needs the file, add the file and the name of
-the check to `scripts/tests/test-documents-only.sh`. That test fails if a
-Markdown file is neither on the list nor named in the test. The test also fails
-if it finds that a slow check uses a file on the list. The comments
-in the test give examples of uses that the test cannot find.
+If a check starts to read another file, or if you add a new type of file, edit
+the tables in `scripts/pick-checks.py`. If a job uses a script or a document,
+and a change to that file would not start the job,
+`scripts/tests/test-pick-checks.py` fails. It also fails if a Markdown file is
+in none of the tables. The test cannot notice a job that reads a whole folder,
+or one that builds the name of a file from parts. If the run on the main branch
+fails because a pull request skipped a check that it needed, find the changed
+file that the check reads. Then correct the row of that file in
+`scripts/pick-checks.py`, and add the file to the cases in the test.
 
 First install [pre-commit](https://pre-commit.com) and a few other tools with
 `pip install -r tools/requirements-dev.txt`. Then run the command below. It
@@ -98,10 +106,11 @@ check did not run. If `SKIP` names any check other than `check-branch-size` and
 
 A later run can skip the slowest tests. They are the tests of our programs, most
 tests of our scripts, and the check for [Python](https://www.python.org/) lines
-with no test. The run can also skip the mutation tests of our Rust code. All
-these tests have the alias `program-tests` or `mutation-tests` in
-`.pre-commit-config.yaml`. The command skips them if only comments and documents
-changed since the last run in which every check passed.
+with no test. The run can also skip the mutation tests of our
+[Rust](https://www.rust-lang.org/) code. All these tests have the alias
+`program-tests` or `mutation-tests` in `.pre-commit-config.yaml`. The command
+skips them if only comments and documents changed since the last run in which
+every check passed.
 `scripts/compare-without-comments.py` finds out whether anything else changed.
 If that script cannot find out, every check runs. The checks that read comments
 always run. They include [Clippy](https://github.com/rust-lang/rust-clippy), the
@@ -501,6 +510,9 @@ on its own from the repository root:
   The automatic checks run these tests on the pull request and on the main branch
   if a change touches one of these files:
   - a file in `tools/screen-check` other than its `README.md`
+  - `crates/dispatchrr-web-shell/src/frame.css`
+  - a file in `crates/jmri-records/tests/layouts/mega.jmri`
+  - `docs/ROADMAP.md` or `docs/design/ux-foundation.md`
   - `.agents/agents/phone-tester.md` or `.claude/agents/phone-tester.md`
   - `.github/workflows/screen-check-tests.yml`
 
@@ -511,7 +523,7 @@ on its own from the repository root:
 - A pull request that changes the code that writes layout folders has real
   [JMRI](https://www.jmri.org/) load and save an edited copy of the sample
   layout. See `tools/layout-roundtrip/README.md`, "Check a layout that
-  Dispatch-R edited". The workflow is
+  Dispatch-R edited". This check also runs every night. The workflow is
   `.github/workflows/layout-round-trip.yml`.
 - The check scripts' own tests, each on a throwaway repository: every
   `scripts/tests/test-*.sh` (`sh scripts/tests/run-shell-tests.sh` runs them all,
@@ -533,6 +545,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-agent-wording.py` (needs Vale),
   `pre-commit run blank-lines-tests --all-files`,
   `pre-commit run compare-without-comments-tests --all-files`,
+  `pre-commit run pick-checks-tests --all-files --hook-stage manual`,
   `pre-commit run repeated-names-tests --all-files`,
   `pre-commit run temporary-wording-tests --all-files`,
   `pre-commit run changed-assertions-tests --all-files`,
@@ -609,10 +622,10 @@ on its own from the repository root:
   linking 5,000 locomotives to their DCC records takes much more work than before.
   `python3 scripts/run-speed-checks.py origin/main` runs all four
   benchmarks. A benchmark then also fails if it needs over 3% more
-  instructions than on the main branch. If a pull request
-  changes any file besides the listed documents and review scripts, the
-  automatic checks run that comparison. If the owner thinks a change is worth
-  the extra instructions, the owner adds the label "slower is fine" to the pull request.
+  instructions than on the main branch. If a pull request can change the speed of
+  a benchmark, the automatic checks run that comparison. If the owner thinks a
+  change is worth the extra instructions, the owner adds the label "slower is
+  fine" to the pull request.
   [Gungraun](https://github.com/gungraun/gungraun) counts processor instructions,
   so a slow or busy computer gives the same result. You need
   [Valgrind](https://valgrind.org/), which has no Windows version, and
@@ -658,8 +671,8 @@ on its own from the repository root:
   `cargo crap --workspace --lcov lcov.info --fail-above --threshold 30` (needs
   [cargo-crap](https://github.com/minikin/cargo-crap)). If a function is
   complicated and poorly tested, the second command fails. If a pull
-  request changes any file besides the listed documents and review scripts, both
-  commands run. They also run after a merge on the main branch.
+  request changes the code or the tests of a crate, both commands run. They also run
+  after a merge on the main branch.
 - Security advisories: `cargo deny check advisories` looks for newly published
   security advisories. If the check finds one at night, the nightly run fails. If
   the check finds one on a pull request, the run still passes.

@@ -18,7 +18,7 @@ failures=0
 cd "$repo" || exit 2
 git init -q .
 mkdir scripts
-cp "$root/scripts/compare-without-comments.py" "$root/scripts/documents-only.sh" scripts
+cp "$root/scripts/compare-without-comments.py" "$root/scripts/pick-checks.py" scripts
 cat >.pre-commit-config.yaml <<'END'
 repos:
   - repo: local

@@ -7,16 +7,16 @@
 OLD and NEW are commits, or hashes that `git write-tree` printed. If only
 comments and documents differ, the script exits with status 0. If the script
 finds any other change, it names the first file that has one. It then exits with
-status 1. If the script cannot read a file, it does not ignore the
-comments in that file. Any other status means that the script broke.
-scripts/run-checks.sh runs this script to find out whether it can skip the
-slowest tests.
+status 1. If the script cannot parse a file, it treats every change to
+that file as a change to the program. Any other status means that the script broke.
+scripts/run-checks.sh and .github/workflows/ci.yml run this script to find out
+whether they can skip the slowest tests.
 
-The script reads Rust (https://www.rust-lang.org/), Python
-(https://www.python.org/), and shell files. It removes the comments from both
-versions of a file. If the rest of the text is the same, only comments changed. If
-scripts/documents-only.sh lists a file as a document, the script ignores every
-change to that file. If any other type of file changes, the script treats that as
+The script reads Rust (https://www.rust-lang.org/), Python (https://www.python.org/),
+and shell files. It removes the comments from both versions of a file. If the rest of
+the text is the same, only comments changed. If scripts/pick-checks.py lists a file as
+a document, and none of our tests reads the file, compare-without-comments.py ignores
+every change to the file. If any other type of file changes, the script treats that as
 a change to the program.
 
 Some comments change what a program or a check does. The script treats these
@@ -50,14 +50,14 @@ from ast_grep_py import SgRoot
 LANGUAGES = {".rs": "rust", ".py": "python", ".sh": "bash"}
 COMMENTS = {"rust": ("line_comment", "block_comment"), "python": ("comment",), "bash": ("comment",)}
 MARK_FOR_A_CHECK = re.compile(r"nomut|no mutate")
-# scripts/documents-only.sh lists these files as documents. But some of our tests
-# read them, so those tests have to run after a change to them.
+# scripts/pick-checks.py lists these files as documents. But some of our tests read
+# these files, so a change to one of the files has to start those tests.
 READ_BY_A_TEST = {
     ".github/pull_request_template.md",
     "agent-workflow/plugin/README.md",
     "docs/process/review.md",
 }
-DOCUMENTS_ONLY = Path(__file__).with_name("documents-only.sh")
+PICK_CHECKS = Path(__file__).with_name("pick-checks.py")
 
 
 def git(*arguments):
@@ -68,7 +68,7 @@ def is_document(name):
     if name in READ_BY_A_TEST:
         return False
 
-    command = ["sh", DOCUMENTS_ONLY, "--is-document", name]
+    command = [sys.executable, PICK_CHECKS, "--is-document", name]
     return subprocess.run(command, check=False).returncode == 0
 
 
