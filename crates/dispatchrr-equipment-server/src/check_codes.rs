@@ -25,9 +25,7 @@ pub(crate) fn check_codes(
         others.find(|(_, item)| is_match(item)).map(|(id, _)| *id)
     };
 
-    if before.map(code_fields) != Some(code_fields(after)) {
-        check_label_code(after, settings)?;
-    }
+    check_new_label_code(settings, before, after)?;
 
     let code = &after.values.label_code;
     let is_new_code = before.is_none_or(|before| before.values.label_code != *code);
@@ -70,6 +68,20 @@ fn has_second_code(item: &ListedItem, settings: &LayoutSettings, code: &str) -> 
         comment: &item.full_comment(),
     };
     settings.finds_code(&entry, code)
+}
+
+/// If the change gives the car a new road number, label code, or comment,
+/// checks the label code that Dispatch-R reads for the car.
+pub(crate) fn check_new_label_code(
+    settings: &LayoutSettings,
+    before: Option<&ListedItem>,
+    after: &ListedItem,
+) -> Result<(), ChangeProblem> {
+    if before.map(code_fields) == Some(code_fields(after)) {
+        return Ok(());
+    }
+
+    check_label_code(after, settings)
 }
 
 // The fields that decide which label code Dispatch-R reads for a car.
