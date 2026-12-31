@@ -725,8 +725,8 @@ Mark every sentence that:
 - is only a part of a sentence, such as `Or someone may have reset Operations.`
   Suggest one whole sentence;
 - describes something by what it is not;
-- ends with a comma and then a condition, an exception, or a second fact.
-  Suggest a sentence that opens with "If" and gives the condition first;
+- ends with a comma and then a condition or an exception. Suggest a sentence
+  that opens with "If" and gives the condition first;
 - takes back part of an earlier sentence, such as `The page number is between
   two buttons. If all the items fit on one page, there are no buttons.` If you
   suggest two sentences, make each one true by itself;
@@ -734,10 +734,13 @@ Mark every sentence that:
   the most constrained use case`. If the sentence is about a program, suggest a
   sentence that describes what the program does, step by step.
 
-Prefer one fact in each sentence. A sentence can join two facts with a word such
-as "and", "or", or "because". If such a sentence is easy to read, leave the
-sentence whole. If you split a sentence, make each part a whole sentence that
-does not open with "Or".
+A sentence can join closely related facts with a word such as "and", "but",
+"because", or "so". If such a sentence is easy to read, leave the sentence
+whole. You can use a comma and "so" to join a fact and its result, as in `The
+drive is full, so Dispatch-R stops the copy.` If several short sentences in a
+row give closely related facts and have no connecting word, mark those
+sentences. Suggest a sentence that joins the facts. If you split a sentence,
+make each part a whole sentence that does not open with "Or".
 
 Then ask one more question of each sentence. Picture a programmer who runs
 model trains, explaining the code to a friend. Would that person write this
@@ -770,6 +773,8 @@ one of them:
 - `Test a setting that was already chosen by leaving it first`
 - `A click on a choice that is already picked changes nothing, and a page has no reason to save anything.`
 - `If every item has a label, the screen hides the button. But if the button is on, or if a person has clicked it, the screen still shows it.`
+- `But if the second Ctrl+C came right after the line, it had no effect. Dispatch-R then waited for the copy.`
+- `The pause is not part of this pull request. A reviewer repeated both tries three times and got the same results.`
 
 If a sentence is about work that a program does, ask three more questions. If
 the program starts the work by itself, can you tell when the program starts it?
@@ -788,7 +793,9 @@ Look for these four shapes above all:
 - a term that the author made up, such as `plain entry`;
 - several facts squeezed into one sentence with words left out, such as
   `a person who uses none`;
-- a proof, such as `so its base number is ...`.
+- a proof, such as `so its base number is ...`. A reader has to work out why a
+  proof is true. A result that a reader sees at once, such as `so Dispatch-R
+  stops the copy`, is fine.
 
 The owner wrote this in place of the two about the exit status: `Lists every
 found problem. If anything is wrong, the script exits with status 1.`
@@ -802,7 +809,9 @@ In place of the one about the short paragraph, the owner wrote two sentences:
 - `Each Rust file opens with a short paragraph describing what that file does`
 - `Each Rust file opens with a short paragraph explaining what sorts of things the file handles`
 
-The owner rejected each sentence in the first column and wrote the sentence beside it:
+The owner rejected each sentence in the first column and wrote the sentence
+beside it. One of the sentences names [Tokio](https://tokio.rs/), a library that
+the server uses to do several jobs at once.
 
 | Rejected | What the owner wrote |
 |---|---|
@@ -811,6 +820,10 @@ The owner rejected each sentence in the first column and wrote the sentence besi
 | `The save failed, and the only copy is the backup.` | `The save failed. The backup is the only copy.` |
 | `But if the power drops, stop the trains and wait.` | `But if the power drops, we stop the trains and wait.` |
 | `The tests pass, with 430 passed and 0 failed.` | `430 tests pass with no failures.` |
+| `Tokio waits for its own threads before the program ends. It does not wait for this thread.` | `Tokio waits for its own thread before the program ends, but it will not wait for this thread` |
+| `Waits until a person or the computer asks Dispatch-R to quit, and then copies the last changes into the layout's folder.` | `Waits until Dispatch-R gets a quit signal, and then copies all changes to the layout's persistent folder` |
+| `Dispatch-R did not wait for the last copy. The next start makes the copy.` | `Dispatch-R did not properly copy its data to persistent storage when it was last closed. This will happen the next time the program starts.` |
+| `Some people may not see those values. Check the sender's permission, and leave out the values that the sender may not see` | `Some people may not have permission to see these values. Ensure you check the permissions of the sender and leave out values the sender isn't allowed to see` |
 
 An agent wrote the list below from many pairs like these. Use the list when you
 suggest a sentence:
@@ -818,7 +831,9 @@ suggest a sentence:
 - If a sentence opens with a phrase about a time or a place, try the phrase at
   the end. A condition with "if" stays first.
 - Put a short explanation of a word in parentheses.
-- Write two facts as two sentences.
+- Join closely related facts in one sentence. If two facts are not closely
+  related, write two sentences.
+- Use the usual technical name of a thing, such as "quit signal".
 - Say who acts, such as "we stop the trains".
 - Delete the words that add nothing.
 

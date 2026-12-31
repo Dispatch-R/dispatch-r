@@ -61,8 +61,7 @@
   input: |
     /// A command is never repeated unless one of these holds: it is a read.
     /// A repeated write could move a train, so this never retries.
-  want: |
-    2:40:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
+  want: ""
 - name: a phrase tacked on after a comma
   format: rs
   input: |
@@ -600,10 +599,7 @@
     The cards are alike, and likewise colored cars may share a track.
     Similarly named crates are refused. Power is off, so have a backup ready.
     Reads are slow, so do the reads first.
-  want: |
-    6:40:DispatchR.CommaSo:', and so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-    9:49:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-    10:15:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
+  want: ""
 - name: pointing back with likewise before the verb
   format: md
   input: |
@@ -1342,8 +1338,7 @@
   input: |
     The decoder was replaced by a newer one, so its CVs are read again. A train
     that was considered late is no longer listed.
-  want: |
-    1:40:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
+  want: ""
 - name: a noun used for a purpose
   format: md
   input: |
@@ -2648,52 +2643,10 @@
   input: |
     echo "the second driver assisted the first"
   contains: PlainLanguage.SimpleWords
-- name: 'a sentence that goes on with ", so" or ", and so"'
+- name: related facts joined with "so" or "but"
   format: rs
   input: |
-    // A plain entry has no code or copy number, so its base number is its full
-    // number.
+    // Russians often write е instead of ё, so we treat them as the same letter.
 
-    /// Russians often write е instead of ё, so we treat them as the same letter.
-    pub struct A;
-
-    /// The list is short, and so the page loads fast.
-    pub struct B;
-  want: |
-    1:44:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-    1:49:DispatchR.TwoNames:'its base number is its' gives one thing two names. Say what the program does instead, as in 'compare the whole road number'.
-    4:40:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-    7:22:DispatchR.CommaSo:', and so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-- name: '", so" before code, a quotation mark, or a parenthesis'
-  format: rs
-  input: |
-    /// The yard is empty, so far. The ID of the train is
-    /// missing, so `load` returns an error.
-    pub struct A;
-
-    /// The sign is gone, so "Stop" is painted on the wall.
-    pub struct B;
-
-    /// The yard is full, so (for now) the train waits.
-    pub struct C;
-  want: |
-    2:12:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-    5:21:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-    8:21:DispatchR.CommaSo:', so' adds a second fact to a finished sentence. Write two sentences. If the reader does not need the second fact, delete it. If the first fact is a condition, open the sentence with 'If'. For example, write 'If the yard is full, the train waits.'
-- name: 'CommaSo skips these uses of "so"'
-  format: md
-  input: |
-    We tested [Rust](https://www.rust-lang.org/), [Python](https://www.python.org/),
-    and so on.
-
-    The yard is empty, so far.
-
-    So the crew waits.
-
-    The screen scrolls up, so that the car stays in view.
-
-    The clerk counts the boxcars, hoppers, and so forth.
-
-    The list is so short that the page loads fast.
-  want: |
-    6:1:write-good.So:'So' adds no meaning
+    // The dispatcher waits for the first train, but will not wait for the second.
+  want: ""
