@@ -519,6 +519,9 @@ Here is a made-up locomotive:
   on a train or leads a kernel, its other attributes stay the same. The entry
   moves to its new place in the order. JMRI changes only the file that holds the
   entry. It leaves the roster alone.
+- If a car gets a new road name or number and the file has a second entry with
+  the old ones, a writer deletes the second entry. If the second entry stayed,
+  JMRI would load it as another car.
 - **Moving a car or locomotive changes only `locationId` and `secLocationId`.**
   If a person moves a car in JMRI's window, `moves` and `date` stay the same,
   and JMRI adds no `lastLocationId` or `lastTrackId`. If the person moves the

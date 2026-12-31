@@ -382,3 +382,50 @@ fn a_car_that_the_person_did_not_move_stays_where_the_file_has_it() {
     let car = line(&text, "ATSF2").unwrap();
     assert!(car.contains(r#"locationId="1" secLocationId="1s1""#));
 }
+
+// If two entries have the same road name and number, JMRI loads only the first
+// entry. If the second entry kept the old road number, JMRI would load that
+// entry as another car.
+#[test]
+fn a_new_road_name_or_number_leaves_no_second_entry_of_the_car() {
+    let file = with_second_entry("UP7").unwrap();
+
+    for (road, number, ids) in [
+        ("UP", "7-0042", ["ATSF1", "ATSF2", "UP7-0042"]),
+        // The function writes the changed car higher in the file than the old
+        // second entry.
+        ("CN", "7", ["ATSF1", "ATSF2", "CN7"]),
+        // The ID stays the same.
+        ("U", "P7", ["ATSF1", "ATSF2", "UP7"]),
+    ] {
+        let text = changed_in(&file, "UP7", |car| {
+            car.common.road_name = road.to_owned();
+            car.common.road_number = number.to_owned();
+        });
+        let text = text.unwrap();
+        assert_eq!(car_ids(&text), ids);
+        assert!(!text.contains(SECOND_LENGTH));
+    }
+}
+
+#[test]
+fn a_second_entry_stays_if_the_road_name_and_number_stay() {
+    // The ID `XX7` is out of date.
+    for id in ["UP7", "XX7"] {
+        let file = with_second_entry(id).unwrap();
+        let text = changed_in(&file, "UP7", |car| car.common.color = String::from("Red"));
+
+        assert!(text.unwrap().contains(SECOND_LENGTH), "{id}");
+    }
+}
+
+const SECOND_LENGTH: &str = r#"length="77""#;
+
+/// The first entry of the car UP 7 has this ID. The second entry has another
+/// length.
+fn with_second_entry(id: &str) -> Option<String> {
+    let entry = line(FILE, "UP7")?;
+    let first = entry.replace("id=\"UP7\"", &format!("id=\"{id}\""));
+    let second = entry.replace("length=\"40\"", SECOND_LENGTH);
+    Some(FILE.replace(entry, &format!("{first}\n    {second}")))
+}
