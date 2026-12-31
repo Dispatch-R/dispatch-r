@@ -5,8 +5,8 @@ name: Left the merge queue
 # a comment on the pull request. GitHub (https://github.com/) sends the comment
 # to the people who follow the pull request.
 #
-# If a pull request has a conflict, GitHub does not start this workflow. The
-# page of the pull request then shows the conflict.
+# If a pull request has a conflict, GitHub sometimes does not start this
+# workflow. The page of the pull request then shows the conflict.
 on:
   pull_request:
     types: [dequeued]
