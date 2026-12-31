@@ -150,6 +150,12 @@ A `car` has:
   `length` (scale, in the layout's unit), `color`, `weight` (in ounces as a
   model), `weightTons`, `built` (free text, usually a year but sometimes a
   month and year), `owner`, `comment` (free text).
+  A car's `length` is the length of its body, without couplers. When JMRI
+  works out how much track a car takes, it adds room for the couplers. In a
+  layout kept in feet, it adds two scale feet at each end. For example, a
+  40-foot car takes 44 scale feet of track
+  ([the manual page on adding cars](https://www.jmri.org/help/en/manual/JMRI_OPS_UsersGuide/Ops_AddCars.shtml)).
+  TODO: run JMRI with a layout kept in meters to find what it adds.
 - Current place: `locationId` and `secLocationId` are the ids of its location
   and track. A car at no location has neither; `locUnknown="true"` marks one
   whose location is not known. A car may also have a `locationId` with no
