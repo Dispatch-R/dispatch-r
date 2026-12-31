@@ -81,7 +81,7 @@ else](docs/process/llm-agents.md#the-project-and-the-person-you-are-working-for)
 | Ask for a review, or commit | The [steps for every change](CONTRIBUTING.md#steps-for-every-change), [Review](docs/process/llm-agents.md#review), and [Committing](docs/process/llm-agents.md#committing). From the page on how work is reviewed, read only two sections. Read [If you did the work](docs/process/review.md#if-you-did-the-work). Read [The comment read](docs/process/review.md#the-comment-read) down to the line "Copy from here down". If findings are still open after the third review, also read the paragraph "After the last round" in [the brief](docs/process/review.md#the-brief). If you change the review gate or its hooks, also read the paragraph in that brief that begins "When the work changes the gate". |
 | Push, or open a pull request | [Pull requests](docs/process/llm-agents.md#pull-requests) and the [checks](docs/process/checks.md) |
 | Ask the owner to approve a text | [Asking the owner to approve a text](docs/process/llm-agents.md#asking-the-owner-to-approve-a-text) |
-| Update the [Tangled](https://tangled.org/) mirror, or push while GitHub is down | [The mirror](docs/process/llm-agents.md#the-mirror) |
+| Push to [Tangled](https://tangled.org/) while GitHub is down | [The mirror](docs/process/llm-agents.md#the-mirror) |
 | Record a new direction from the owner | [When the project's direction changes](docs/process/llm-agents.md#when-the-projects-direction-changes) |
 | Write about LLMs | [AI_POLICY.md](AI_POLICY.md) |
 | Copy our methods to another project, or change a method that `agent-workflow/` describes | [agent-workflow/](agent-workflow/README.md) |

@@ -202,17 +202,15 @@ branch ready for the person you are working for to publish.
 
 ## The mirror
 
-If you work for the project's owner, keep the [Tangled](https://tangled.org/)
-mirror up to date. When no agent is at work, the person who merges a pull
-request updates the mirror. When you are at work, you update the mirror. If
-GitHub's main branch is ahead of the mirror's, fetch it from GitHub and push it
-to the mirror unchanged. Push it as a fast-forward only. If the mirror has a
-commit that GitHub's main branch does not have, the push is refused. In that
-case, stop and tell the person. The mirror's main branch is the only main branch
-you push to. If GitHub is down, you may push your own branch to Tangled. Follow
-the steps under "If GitHub is down" in CONTRIBUTING.md. A push to Tangled needs
-the same review rounds and checks as a push to GitHub. Finish them before you
-push.
+The owner runs a program that copies GitHub's main branch to the
+[Tangled](https://tangled.org/) mirror every 10 minutes. The program never
+forces a push. If the mirror has a commit that GitHub's main branch does not
+have, the program cannot update the mirror. Never push to the mirror's main
+branch yourself. If the mirror has such a commit, or is more than a day behind
+GitHub, tell the person. If GitHub is down, you may push your own branch to
+Tangled. Follow the steps under "If GitHub is down" in CONTRIBUTING.md. A push
+to Tangled needs the same review rounds and checks as a push to GitHub. Finish
+them before you push.
 
 ## When the project's direction changes
 

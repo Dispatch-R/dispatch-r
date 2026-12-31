@@ -81,9 +81,7 @@ covered by this rule.
   the main branch on [GitHub](https://github.com/) and never merges a pull
   request, with one exception. If every commit in a pull request is from
   [Dependabot](https://docs.github.com/code-security/dependabot), an agent that
-  works for the project's owner may merge it. After a merge, an agent copies
-  GitHub's main branch, unchanged, to the [Tangled](https://tangled.org/)
-  mirror.
+  works for the project's owner may merge it.
 - Pull requests may be stacked, or the work kept on a branch of its own.
 - An agent works in a folder of its own, never in the working copy of the
   person it works for, so they can always carry on without the agent.

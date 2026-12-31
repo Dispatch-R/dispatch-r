@@ -391,10 +391,12 @@ used to check files we write in JMRI's formats.
    published, the commits about to go out are checked the same way as the
    files, messages included: no personal details and no private references.
    (`git log -p` over the unpublished commits shows them.) Whoever pushes the
-   main branch does it as a fast-forward and never forces a push. After each
-   merge, whoever merged pushes the same main branch, unchanged, to the
-   project's mirror on [Tangled](https://tangled.org/). If the automatic checks
-   then fail on what was pushed, fix it with a new commit.
+   main branch does it as a fast-forward and never forces a push. If the
+   automatic checks then fail on what was pushed, fix it with a new commit. The
+   owner runs a program that pushes the same main branch, unchanged, to the
+   project's mirror on [Tangled](https://tangled.org/) every 10 minutes. If the
+   mirror is more than a day behind, the owner starts the program again or pushes
+   the branch by hand.
 
 When the project's direction changes,
 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and
