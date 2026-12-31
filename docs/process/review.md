@@ -507,6 +507,14 @@ work, our usage limits, or security details, report the page.
   they cannot be translated, a dependency whose license the project does not
   allow, or a crate of our own where a published one would have done.
 
+**List every possible problem first.** Read the whole work. While you read, write
+down each place that could be wrong. If you are not sure about a place, write it
+down too. If you find a serious problem, keep reading to the end. Then check each place
+on your list against the real files. The next paragraph explains how to decide
+whether a possible problem is a finding. Report each finding under item 1 or 2 of
+your reply. List every other place under item 2b, so that nothing on your list
+gets lost.
+
 **What counts as a finding.** Each finding names a concrete harm to someone:
 a user, an operator, a maintainer, or the owner. It does the wrong thing,
 loses data, confuses a reader in a way that would lead them astray, breaks
@@ -560,6 +568,13 @@ leave it out, and if nothing is left, say so plainly.
    say roughly how to build it. Proposed checks
    follow the same rule as all checks: a check that has caught nothing in
    about 50 changes is reviewed and dropped unless it guards safety.
+2b. **Possible problems that you left out:** one line for each place that
+   is on your list but not in item 1 or 2. Name the file and the possible problem.
+   Then give the reason why you left it out, such as "`main()` already checks
+   this". These lines are not findings, and they do not hold the change. If you left
+   out nothing, write "none". If something could lose data, open a security hole,
+   or let a train move when it should not, and you cannot rule the problem out,
+   report it under item 1.
 3. **Personal details and private references:** every hit, or "none found",
    and how you searched.
 4. **Claims checked:** what you verified, how you verified it, and what you

@@ -26,7 +26,7 @@ trial. Only the owner can decide to do that.
 ## Trials that are running
 
 The list has only trials of the way our agents work. We last edited it on
-December 28, 2026. No trial on the list has ended.
+December 31, 2026. No trial on the list has ended.
 
 | Trial | Started | What we count | Result |
 |---|---|---|---|
@@ -35,6 +35,7 @@ December 28, 2026. No trial on the list has ended.
 | [Choose the model](choose-a-model.md) from a table | December 27 | The cost of each accepted pull request | not known |
 | [Check the quotes](../docs/process/review.md) of a reviewer | December 28 | Wrong quotes, and right quotes that the script reported | not known |
 | [Leave a short note](retros.md#leave-a-note-for-other-agents) that a program shows to other agents when they do similar work | December 28 | Problems that notes prevented in each pull request, and times that a note misled an agent | not known |
+| Have each reviewer [list every possible problem](../docs/process/review.md#the-brief) and name each problem that is not reported | December 31 | The share of changes in which the third reviewer still finds a problem that matters. Before the trial, the third reviewer found such a problem in 33 of 76 changes from December 28 to 30, 2026. A reader cannot check this number, because we counted it from our private notes | not known |
 
 ## Ideas that we changed or dropped
 
