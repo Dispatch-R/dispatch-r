@@ -1,27 +1,14 @@
 name: CI
 
 on:
-  # The merge queue runs the jobs of this workflow on every pull request before it
-  # reaches main. For that reason, GitHub (https://github.com/) does not run them
-  # again after most merges. A run on main saves downloads and compiled crates in
-  # GitHub's cache, and later pull requests start from that cache. The list below
-  # has the files that decide what the cache holds. If a commit changes one of
-  # them, the jobs run on main and save the cache again. If you add a file to the
-  # `key` of a cache, add it here too.
+  # A pull request and a run in the merge queue can skip a job that the change does
+  # not need. A run on main includes every job of the merge queue except
+  # `advisories`, so it can find a mistake that got through because a needed job was
+  # skipped. A comment above `advisories` gives the reason for the exception. A run on
+  # main also saves downloads and compiled crates in a cache on GitHub
+  # (https://github.com/), and later pull requests start from that cache.
   push:
     branches: [main]
-    paths:
-      - Cargo.lock
-      - "**/Cargo.toml"
-      - .cargo/config.toml
-      - rust-toolchain.toml
-      - .github/workflows/ci.yml
-      - .pre-commit-config.yaml
-      - .vale.ini
-      - .vale/**
-      - scripts/vale-sync.sh
-      - scripts/download-mingw.sh
-      - tools/screen-check/screencheck/phone_font.py
   pull_request:
   # A merge queue on GitHub tests each pull request on top of the newest main
   # branch. A run in the queue does not have the details of the pull request. If a
@@ -29,13 +16,12 @@ on:
   # `if: github.event_name == 'pull_request'`. The condition skips the job or the
   # step in the queue.
   merge_group:
-  # If a job does not need a pull request, it runs every night. The nightly run
-  # does not use the lists in scripts/documents-only.sh, so it can find a problem
-  # that the checks on a pull request missed. Some jobs run only at night or by
-  # hand. They run mutation testing on all the code, check links to other sites,
-  # and compare the mirror with the main branch. They also read a railroad saved
-  # by the newest JMRI (https://www.jmri.org/) and the railroads that modelers
-  # have shared online.
+  # The nightly run has the jobs that can fail although nobody changed our files. They
+  # look for new security problems, check links to other sites, and compare the
+  # mirror with the main branch. They also use the newest JMRI (https://www.jmri.org/)
+  # and the railroads that modelers have shared online. The nightly run also has the
+  # mutation testing of all the code, because it is slow. The run after a merge has
+  # already done the other jobs on the same commit.
   schedule:
     - cron: "17 3 * * *"
   # A manual run starts the nightly checks and most of the checks that run on a
@@ -44,11 +30,17 @@ on:
   # and protected files.
   workflow_dispatch:
 
-# If someone pushes to a pull request again, GitHub cancels the older run. A push
-# to main, a run in the merge queue, the nightly run, and a manual run never wait
-# for or cancel each other.
+# If someone pushes to a pull request again, GitHub cancels the older run. If a
+# push to main starts a run while another run on main is busy, the new run waits. If
+# a newer push arrives, GitHub cancels the waiting run, because the newer run tests
+# the older changes too.
+#
+# If someone repeats an old run on main, that run starts at once. If it waited for a
+# turn, GitHub would cancel the waiting run of the newest commit. Runs in the merge
+# queue, nightly runs, and manual runs also start at once, and they do not cancel
+# other runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.run_attempt == 1)) && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The checks only read the repository.
@@ -90,9 +82,13 @@ jobs:
   # passed. GitHub skips jobs for this reason only on a pull request and in the
   # merge queue. If a change touches only documents, GitHub also skips the jobs
   # `tools-lint`, `workflows`, and `advisories`, and most steps of the jobs
-  # `check` and `hygiene`. If this job itself fails, GitHub skips every job that
-  # needs it. The `web-page` job then fails and blocks the merge.
+  # `check` and `hygiene`. If this job itself fails, GitHub skips the jobs that
+  # need it. The `web-page` job then fails and blocks the merge.
+  #
+  # This job does not run at night, so GitHub also skips the jobs that need it. If
+  # such a job has to run at night anyway, add `!cancelled()` to its `if`.
   documents-only:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -561,16 +557,15 @@ jobs:
       - name: Read the railroads
         run: cargo test -p jmri-records --test other_layouts --locked -- --include-ignored
 
-  # JMRI's words may not be copied (CONTRIBUTING.md, "JMRI: match it, never copy
-  # it"). This job downloads JMRI and looks for its sentences in our files. The
-  # nightly run and a manual run read JMRI's branch `master`, which has the
-  # newest code. Every run before a merge reads JMRI 5.18. A new version can add a
+  # Nobody may copy JMRI's words into this project (CONTRIBUTING.md, "JMRI: match it,
+  # never copy it"). This job downloads JMRI and looks for its sentences in our files.
+  # The nightly run and a manual run read the newest code, from JMRI's branch
+  # `master`. Every other run reads JMRI 5.18. A new version of JMRI can add a
   # sentence that one of our files already has. If every pull request used the
   # newest code, that sentence would stop every merge. JMRI calls its finished
   # versions production releases. When JMRI publishes a new one, change the
   # version here and in docs/process/checks.md.
   copied-text:
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -638,6 +633,7 @@ jobs:
   # This job fails if it finds a password, token, or key in the repository or
   # its history.
   secrets:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -658,11 +654,13 @@ jobs:
   # This job looks for known security problems in dependencies. On a pull
   # request and in the merge queue, the job reports the problems, and the run
   # still passes. A new advisory for a crate already in use can come out at any
-  # time, and it must not hold up an unrelated change. The nightly run and a
-  # manual run fail if they find a problem.
+  # time, and it must not hold up an unrelated change. For the same reason, the job
+  # does not run on main after a merge. The nightly run and a manual run fail if
+  # they find a problem. At night, GitHub skips the job `documents-only`. Without
+  # `!cancelled()`, it would then skip this job too.
   advisories:
     needs: documents-only
-    if: github.event_name != 'push' && needs.documents-only.outputs.pages_only != 'true'
+    if: github.event_name != 'push' && needs.documents-only.outputs.pages_only != 'true' && !cancelled()
     runs-on: ubuntu-latest
     continue-on-error: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     steps:
@@ -801,7 +799,7 @@ jobs:
   # fails. See .cargo-crap.toml for the functions that are left out.
   coverage:
     needs: documents-only
-    if: github.event_name != 'push' && needs.documents-only.outputs.documents_only != 'true'
+    if: needs.documents-only.outputs.documents_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -966,7 +964,7 @@ jobs:
   # this job fails.
   web-page:
     needs: [documents-only, web-page-browser]
-    if: ${{ always() }}
+    if: ${{ always() && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -30,10 +30,29 @@ the checks of the workflow files. The checks of wording, spelling, and links sti
 run. If our script tests never read the changed documents, GitHub skips most of
 those tests on the pull request. The merge queue still runs them.
 
-After a merge, GitHub runs the checks in `.github/workflows/ci.yml` again on the
-main branch only if the merge changed a file that decides what GitHub keeps in
-its cache. The list of those files is at the top of the same workflow. If a check
-does not need a pull request, it also runs every night on the main branch.
+After a merge, GitHub runs the checks in `.github/workflows/ci.yml` on the main
+branch. These runs take turns. If more commits reach the main branch during a run,
+the next run takes only the newest one. A run on the main branch also does the
+checks that a pull request can skip, so it can find a mistake that got through
+because a needed check was skipped. The following checks do not run after a merge:
+
+- the checks that need a pull request
+- the checks that can fail although nobody changed our files, such as the check
+  for known security problems
+- the mutation tests of all the code
+
+The nightly run has the checks that can fail although nobody changed our files, and
+the mutation tests of all the code.
+
+The last known good commit is the newest commit on the main branch that passed the
+checks in `.github/workflows/ci.yml`. If the newest run on the main branch failed,
+one of the commits after the last known good commit probably broke the branch. To
+print the hash of the last known good commit, install [gh](https://cli.github.com/)
+and sign in with `gh auth login`. Then run this command in your clone:
+
+```sh
+gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha'
+```
 
 If a slow check starts to read one of the listed documents or to use
 one of the listed scripts, take that file off the list. If you add a Markdown
@@ -299,10 +318,10 @@ on its own from the repository root:
   `dispatchrr-` crates. A comment above the hook in `.pre-commit-config.yaml`
   names the crates that may use the word.
   `python3 scripts/check-copied-text.py <clone of JMRI>` runs with JMRI 5.18 on
-  every pull request and in the merge queue. Every night, it runs with the newest
-  code from JMRI's branch `master`. The script fails if one of our files has ten or
-  more words in a row that are also in JMRI's code, sample scripts, help pages, or
-  screen text.
+  every pull request, in the merge queue, and after a merge on the main branch.
+  Every night, it runs with the newest code from JMRI's branch `master`. The script
+  fails if one of our files has ten or more words in a row that are also in JMRI's
+  code, sample scripts, help pages, or screen text.
 - Crate settings: `sh scripts/check-crate-lints.sh` checks the settings of each
   crate. Every crate has to take each setting under `[workspace.package]` in
   `Cargo.toml` from the workspace. Every crate also has to set its own
@@ -626,7 +645,7 @@ on its own from the repository root:
   [cargo-crap](https://github.com/minikin/cargo-crap)). If a function is
   complicated and poorly tested, the second command fails. If a pull
   request changes any file besides the listed documents and review scripts, both
-  commands run.
+  commands run. They also run after a merge on the main branch.
 - Security advisories: `cargo deny check advisories` looks for newly published
   security advisories. If the check finds one at night, the nightly run fails. If
   the check finds one on a pull request, the run still passes.
