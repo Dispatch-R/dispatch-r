@@ -203,10 +203,27 @@ jobs:
       # Some dependencies are compiled only for Windows or for the browser. The
       # commands above skip them. SQLite (https://sqlite.org/) is written in
       # C. The Windows check needs a C compiler for Windows, such as MinGW-w64
-      # (https://www.mingw-w64.org/).
-      - run: >-
-          sudo apt-get update && sudo apt-get install --yes
-          gcc-mingw-w64-x86-64
+      # (https://www.mingw-w64.org/). Downloading the compiler can take over 20
+      # minutes. GitHub's cache keeps the packages of the compiler for later runs.
+      # The packages have to match the system image of the computer. If GitHub
+      # changes the image, this job downloads the compiler again.
+      # The job `rust-version-not-too-high` uses the next four steps too. The name
+      # after each `&` lets that job repeat the step.
+      - &find-image
+        name: Find the version of this computer's system image
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - &cache-mingw
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: mingw
+        with:
+          path: ~/mingw/*.deb
+          key: mingw-${{ steps.image.outputs.version }}-${{ hashFiles('scripts/download-mingw.sh') }}
+      - &download-mingw
+        if: steps.mingw.outputs.cache-hit != 'true'
+        run: sh scripts/download-mingw.sh ~/mingw
+      - &install-mingw
+        run: sudo dpkg --install ~/mingw/*.deb
       - run: >-
           cargo hack --rust-version check --workspace --all-targets
           --target x86_64-pc-windows-gnu --locked
@@ -236,9 +253,10 @@ jobs:
       - run: cargo install --locked cargo-msrv@0.19.6
       # The script also builds each crate for Windows. See the `oldest-rust` job
       # for the reason that this needs a C compiler.
-      - run: >-
-          sudo apt-get update && sudo apt-get install --yes
-          gcc-mingw-w64-x86-64
+      - *find-image
+      - *cache-mingw
+      - *download-mingw
+      - *install-mingw
       - run: python3 scripts/check-rust-versions-needed.py
       - name: The check's own tests
         run: python3 scripts/tests/test-check-rust-versions-needed.py
