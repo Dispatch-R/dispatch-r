@@ -227,10 +227,14 @@ def main():
     what = parser.add_mutually_exclusive_group(required=True)
     what.add_argument("--title", help="open a pull request with this title")
     what.add_argument("--edit", type=int, metavar="NUMBER", help="replace the description of this pull request")
-    parser.add_argument("--base", default="main", help="the branch to merge into (default: main)")
+    parser.add_argument("--base", help="the branch to merge into (default: main)")
     parser.add_argument("--draft", action="store_true", help="open the pull request as a draft")
     parser.add_argument("--dry-run", action="store_true", help="only make the checks")
     options = parser.parse_args()
+    for name in ("base", "draft"):
+        if options.edit and getattr(options, name):
+            parser.error(f"--{name} works only with --title")
+
     text = options.description.read_text(encoding="utf-8")
     problems, messages = wording_problems(text), []
     if options.edit:
@@ -238,10 +242,11 @@ def main():
         method, path, fields = "PATCH", f"{PULL_REQUESTS}/{options.edit}", {"body": text}
     else:
         branch = git("symbolic-ref", "--short", "HEAD")
-        more, messages = check_branch(branch, options.base)
+        base = options.base or "main"
+        more, messages = check_branch(branch, base)
         problems += more
         method, path = "POST", PULL_REQUESTS
-        fields = {"title": options.title, "body": text, "head": branch, "base": options.base, "draft": options.draft}
+        fields = {"title": options.title, "body": text, "head": branch, "base": base, "draft": options.draft}
 
     if problems:
         print("\n\n".join(problems))
