@@ -3,6 +3,7 @@
 
     python3 scripts/pick-checks.py BASE
     python3 scripts/pick-checks.py BASE --pull-request
+    python3 scripts/pick-checks.py BASE --with-uncommitted
     python3 scripts/pick-checks.py --is-document FILE
 
 BASE is the commit that the change starts from. To see the answer for your
@@ -30,6 +31,10 @@ If Cargo fails, a change to a crate starts every check that reads crates.
 With --pull-request, the script also skips two slow checks after a change to the code
 of a crate. They are the build of the container image and the search for a
 `rust-version` that is too high. They seldom fail, and the merge queue runs them.
+
+With --with-uncommitted, the script also looks at your uncommitted changes and new
+files. Run the script from the repository root. On your own computer,
+scripts/run-checks.sh uses the option --with-uncommitted.
 
 To ask whether one file is a document, use --is-document. If the file is on the list
 of documents below, the script exits with status 0. If not, the script exits with
@@ -277,15 +282,25 @@ def left_for_the_queue(file):
     return {"container", "rust-version-not-too-high"}
 
 
-def pick(base, *, pull_request):
+def changed_files(base, *, with_uncommitted):
+    # With --no-renames, git lists the old name and the new name of a moved file.
+    compare = ("diff", "--no-renames", "--name-only", "-z", base)
+    if not with_uncommitted:
+        return git(*compare, "HEAD").split("\0")[:-1]
+
+    # `git diff` lists a new file only after someone stages the file.
+    new_files = git("ls-files", "--others", "--exclude-standard", "-z")
+    return (git(*compare) + new_files).split("\0")[:-1]
+
+
+def pick(base, *, pull_request, with_uncommitted):
     """Returns the checks that have to run, each with the reason."""
     if not base:
         return dict.fromkeys(CHECKS, "there is no commit to compare with")
 
     try:
         titles = git("log", "--format=%s", f"{base}..HEAD").splitlines()
-        # With --no-renames, git lists the old name and the new name of a moved file.
-        files = git("diff", "--no-renames", "--name-only", "-z", base, "HEAD").split("\0")[:-1]
+        files = changed_files(base, with_uncommitted=with_uncommitted)
     except OSError as error:
         return dict.fromkeys(CHECKS, f"of an error: {error}")
 
@@ -318,12 +333,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("base", nargs="?", default="", help="the commit that the change starts from")
     parser.add_argument("--pull-request", action="store_true", help="skip what the merge queue runs later")
+    parser.add_argument("--with-uncommitted", action="store_true", help="also look at uncommitted changes")
     parser.add_argument("--is-document", metavar="FILE", help="ask whether FILE is a document that no job needs")
     args = parser.parse_args()
     if args.is_document is not None:
         return 0 if is_document(args.is_document) else 1
 
-    picked = pick(args.base, pull_request=args.pull_request)
+    picked = pick(args.base, pull_request=args.pull_request, with_uncommitted=args.with_uncommitted)
     for check in sorted(CHECKS):
         print(f"skip_{check.replace('-', '_')}={'false' if check in picked else 'true'}")
         if check in picked:

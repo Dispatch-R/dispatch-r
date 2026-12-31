@@ -222,6 +222,17 @@ class Changes(unittest.TestCase):
         self.commit("Edit", "docs/VISION.md")
         self.assertEqual(self.picked("HEAD~2"), {"tools-lint", "script-tests"})
 
+    def test_changes_without_a_commit_count_only_if_the_caller_asks(self):
+        self.commit("Edit", "docs/VISION.md")
+        (self.repo / "Dockerfile").write_text("new\n", encoding="utf-8")
+        (self.repo / "docs/VISION.md").write_text("edited\n", encoding="utf-8")
+        self.assertEqual(self.picked("HEAD^"), set())
+        self.assertEqual(self.picked("HEAD^", "--with-uncommitted"), {"container", "script-tests"})
+        self.git("add", "Dockerfile")
+        self.assertEqual(self.picked("HEAD^", "--with-uncommitted"), {"container", "script-tests"})
+        self.git("rm", "-q", "crates/omrif/src/plan.rs")
+        self.assertLessEqual(CODE, self.picked("HEAD^", "--with-uncommitted"))
+
     def test_every_check_runs_if_the_script_cannot_compare(self):
         self.commit("Edit", "docs/VISION.md")
         for base in ("", "missing", "HEAD"):
@@ -369,6 +380,30 @@ class Workflow(unittest.TestCase):
                         check=True,
                     )
                     self.assertEqual(done.stdout.strip(), wanted)
+
+
+class ChecksAtHome(unittest.TestCase):
+    def test_github_also_skips_each_check_that_run_checks_can_skip(self):
+        """scripts/run-checks.sh can skip the hook `tests` and the hooks with the alias `rust-steps`.
+
+        If this test fails, the command of one of these hooks is missing from the steps
+        that wait for `skip_rust_steps`. A mistake that the hook would find could then
+        reach the main branch.
+        """
+        text = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+        hooks = [hook for hook in text.split("\n      - ") if re.search(r"(id: tests|alias: rust-steps)\n", hook)]
+        entries = {}
+        for hook in hooks:
+            name = re.search(r"^ *id: (.+)$", hook, re.MULTILINE).group(1)
+            entry = re.search(r"^ *entry: (.+)$", hook, re.MULTILINE).group(1)
+            # In ci.yml, a setting such as RUSTFLAGS does the job of these two parts.
+            entries[name] = entry.removeprefix("env RUSTDOCFLAGS=-Dwarnings ").removesuffix(" -- -D warnings")
+
+        self.assertEqual(set(entries), {"clippy", "tests", "doctests", "web-build", "doc-build", "each-feature"})
+        commands = [step["run"].strip() for step in steps_of("rust-steps") if "run" in step]
+        for name, entry in entries.items():
+            with self.subTest(hook=name):
+                self.assertIn(entry, commands)
 
 
 class Runs(unittest.TestCase):

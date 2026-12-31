@@ -30,8 +30,8 @@ comments as code:
 
 The script treats a Python docstring as code, because a program can print it. It
 treats a Rust doc comment like any other comment. An example in a doc comment has
-to compile. For that reason, scripts/run-checks.sh always runs the checks that
-read doc comments.
+to compile. For that reason, after a change to a doc comment, scripts/run-checks.sh
+still runs the checks that read doc comments.
 
 The script finds comments with ast-grep (https://ast-grep.github.io/). Our other
 scripts use ast-grep too. We also looked at difftastic
