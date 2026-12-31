@@ -46,6 +46,7 @@ from pathlib import Path
 
 GUIDE = "docs/process/review.md"
 SEPARATE_TYPES = "scripts/separate-types.toml"
+REJECTED_FINDINGS = "docs/process/rejected-findings.md"
 BY_A_PERSON = "a person made this change without an LLM"
 OPENING = "You are reviewing work for the Dispatch-R project."
 
@@ -101,6 +102,23 @@ def list_from(name, *options):
     return answer.stdout.strip()
 
 
+def rejected_findings(base):
+    """Returns the findings that the project's owner rejected before.
+
+    The function reads docs/process/rejected-findings.md from the commit or tree
+    `base`. If a change adds an entry, the reviewer of that change does not get
+    the entry.
+    """
+    if not git("ls-tree", "--name-only", base, REJECTED_FINDINGS):
+        return ""
+
+    _, heading, entries = f"{git('show', f'{base}:{REJECTED_FINDINGS}')}\n".partition("\n## The list\n")
+    if not heading:
+        sys.exit(f'{REJECTED_FINDINGS} must have the heading "## The list".')
+
+    return entries.strip()
+
+
 def commit_messages(args):
     if args.review == "comments":
         return args.message
@@ -151,7 +169,7 @@ def command(index, rest):
     return f"GIT_INDEX_FILE={index} git {rest}" if index else f"git {rest}"
 
 
-def without_empty_parts(brief, args, entries, tests, new_types):
+def without_empty_parts(brief, args, entries, tests, new_types, rejected):
     """Removes each paragraph of the brief that is about an empty list or about an option that the author left out."""
     unused = []
     if not entries:
@@ -160,6 +178,8 @@ def without_empty_parts(brief, args, entries, tests, new_types):
         unused += ["**Tests that may be weaker now.**", "For each assertion on the list"]
     if not new_types:
         unused += ["**Types that may repeat another type.**", "Compare each type on the list"]
+    if not rejected:
+        unused += ["**Findings that the owner rejected before.**", "If the work has one of the problems on that list"]
     if not args.passages:
         unused.append("**Passages about the subject of the work:**")
     if args.review == "file":
@@ -178,6 +198,8 @@ def review_brief(args):
         )
 
     brief = copied_briefs()[0]
+    base = git("rev-parse", "HEAD" if args.review == "file" else args.base)
+    rejected = rejected_findings(base)
     if args.review == "file":
         work = f"the file `{args.path}`."
         tree = "none. The work is a file that is never committed."
@@ -186,7 +208,6 @@ def review_brief(args):
         tests = ""
         new_types = ""
     else:
-        base = git("rev-parse", args.base)
         staged = git("write-tree", index=args.index)
         work = f"`git diff {base} {staged}`"
         work += f", and the commit message in `{args.message}`." if args.message else "."
@@ -213,12 +234,13 @@ def review_brief(args):
     brief = fill(brief, "any further primary sources", "")
     brief = fill(brief, "If the owner keeps a private list", terms)
     brief = fill(brief, "the new types", f"\n\n{new_types}")
+    brief = fill(brief, "the rejected findings", f"\n\n{rejected}")
     # Fill in the list of weaker tests and the list of passages last. Both lists can quote a blank from
     # docs/process/review.md, and a later step would then fill in the quoted blank.
     brief = fill(brief, "the changed assertions and the new skipped tests", f"\n\n{tests}")
     brief = fill(brief, "the passages that the author found", args.passages or "")
     brief = brief.replace("- \n- \n", notes + sources)
-    brief = without_empty_parts(brief, args, entries, tests, new_types)
+    brief = without_empty_parts(brief, args, entries, tests, new_types, rejected)
 
     if args.review == "change" and args.after_third:
         report, reviewed, decision = args.after_third
