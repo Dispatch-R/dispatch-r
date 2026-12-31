@@ -225,6 +225,13 @@ class OpenPullRequest(unittest.TestCase):
         self.commit_from_main("main", {".vale.ini": "new\n"})
         self.run_script("--edit", "5", text="Good words.")
 
+    def test_an_edit_refuses_the_options_for_a_new_pull_request(self):
+        for options in (["--base", "main"], ["--draft"]):
+            with self.subTest(options=options):
+                self.assertIn(
+                    f"{options[0]} works only with --title", self.run_script("--edit", "5", *options, status=2)
+                )
+
     def test_a_crash_of_vale_is_an_error(self):
         (self.tools / "vale-code").write_text("2", encoding="utf-8")
         said = self.run_script("--title", "My change", status=2)
