@@ -27,12 +27,10 @@
         const a = controls[i],
           b = controls[j];
         if (a.e.contains(b.e) || b.e.contains(a.e) || this.barOf(a.e) !== this.barOf(b.e)) continue;
-        const gx = Math.max(a.r.left - b.r.right, b.r.left - a.r.right),
-          gy = Math.max(a.r.top - b.r.bottom, b.r.top - a.r.bottom);
-        const gap = Math.max(gx, gy);
-        const apart = gap >= 8 || (gx < 0 && gy >= 8) || (gy < 0 && gx >= 8);
-        const touchingOrOverlapping = gap < 0.5 || (gx < 0 && gy < 0); // overlap is [overlap]'s business
-        if (apart || touchingOrOverlapping || sameList(a.e, b.e)) continue;
+        if (this.gapBetween(a.r, b.r) >= 8) continue;
+        const gap = this.gapInSight(a.e, b.e);
+        // If the controls touch or overlap, the check [overlap] looks at them.
+        if (gap >= 8 || gap < 0.5 || sameList(a.e, b.e)) continue;
         if (a.e.matches(menuItem) && b.e.matches(menuItem)) continue;
         const g = a.e.closest(group);
         if (g && g === b.e.closest(group)) continue;
@@ -47,6 +45,22 @@
         ]);
       }
     return out;
+  },
+
+  // Returns the gap between two boxes in pixels. If they overlap, the gap is
+  // negative.
+  gapBetween(a, b) {
+    return Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+  },
+
+  // Returns the gap that a person sees between two controls. If a scroll area
+  // holds only one of them, the function leaves out the part of that control that
+  // is scrolled out of sight. A person can scroll an area that holds both
+  // controls until both are in sight.
+  gapInSight(a, b) {
+    const partA = this.clippedRect(a, this.clippingBoxes(b)),
+      partB = this.clippedRect(b, this.clippingBoxes(a));
+    return partA && partB ? this.gapBetween(partA, partB) : Infinity;
   },
 
   // The look of a piece of text or a control, to tell plain text from a control.

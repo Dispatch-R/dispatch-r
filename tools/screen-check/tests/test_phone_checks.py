@@ -430,6 +430,31 @@ class TargetSizeUnderPinnedChrome(unittest.TestCase):
         self.assertTrue(of_check(lines, "axe:target-size"))
 
 
+class TapSpacingInAScrolledList(unittest.TestCase):
+    CSS = "#list {height: 100px; overflow: auto} #list button {display: block; height: 60px; width: 100%%} #save {position: absolute; top: %s; left: 0; width: 200px; height: 44px}"
+    BODY = '<div id="list" style="position: absolute; top: 80px; left: 0; width: 200px"><button>Home</button><button>Settings</button><button>Help</button></div><button id="save">Save</button>'
+
+    def test_a_button_scrolled_out_of_sight_is_not_too_close(self):
+        # The list ends at 180 px, so a person cannot see the last button, which starts at 200 px.
+        self.assertEqual(problems("tap-spacing", self.CSS % "264px", self.BODY), [])
+
+    def test_a_button_cut_off_by_the_end_of_the_list_is_too_close(self):
+        found = problems("tap-spacing", self.CSS % "184px", self.BODY)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("4px apart", found[0])
+
+    def test_buttons_out_of_sight_in_the_same_list_are_too_close(self):
+        # A person who scrolls the list sees both buttons.
+        css = "#list {height: 100px; overflow: auto} #list div {height: 300px} #list button {display: block; height: 48px; margin-top: 4px}"
+        pair = '<button class="save">Save</button><button class="delete">Delete</button>'
+        inner = '<div style="height: 200px; overflow: auto"><div></div>%s</div>'
+        for body in (pair, inner % pair):
+            with self.subTest(body):
+                found = problems("tap-spacing", css, f'<div id="list"><div></div>{body}</div>')
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("4px apart", found[0])
+
+
 class DeadControlChosen(unittest.TestCase):
     BODY = '<button data-control="a" aria-pressed="true">Chosen</button><button data-control="b">Plain</button>'
 

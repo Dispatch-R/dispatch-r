@@ -30,11 +30,13 @@
   },
 
   // The element's box cut down to what its scroll and clip areas show (the window
-  // is not counted), or null if none of it shows.
-  clippedRect(e) {
+  // is not counted), or null if none of it shows. The areas in `except` do not
+  // count either.
+  clippedRect(e, except = []) {
     const r = e.getBoundingClientRect();
     let part = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     for (const a of this.clippingBoxes(e)) {
+      if (except.includes(a)) continue;
       const c = getComputedStyle(a);
       // Leave out the borders of a scroll area. The browser never draws the
       // content over them.
