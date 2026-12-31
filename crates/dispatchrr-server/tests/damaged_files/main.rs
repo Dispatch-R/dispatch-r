@@ -16,6 +16,7 @@
 mod damage;
 mod database;
 mod readers;
+mod time_limit;
 
 use std::error::Error;
 use std::fs;
@@ -28,17 +29,17 @@ use tempfile::tempdir;
 
 use damage::{Damage, damaged};
 use readers::{CAR_FILE, finish, readers};
+use time_limit::{CASE_LIMIT, in_time};
 
-/// Each test runs in a process of its own. If the test crashes, or if one case
-/// takes longer than the timeout, the test fails.
+/// Each test runs in a process of its own. If the test crashes, the test fails.
+/// If the test computer freezes for a few seconds, `in_time` does the work
+/// again. The limits are in `time_limit.rs`.
 fn settings(cases: u32) -> ProptestConfig {
     ProptestConfig {
         fork: true,
-        // This time is in milliseconds. Reading one of these small files takes
-        // a few milliseconds.
-        timeout: 5_000,
-        // After a failure, proptest makes this many tries to find smaller
-        // damage. Each try can take as long as the timeout.
+        timeout: CASE_LIMIT,
+        // After a failure, proptest runs up to this many more cases to find
+        // smaller damage. A case can take as long as `CASE_LIMIT`.
         max_shrink_iters: 50,
         ..ProptestConfig::with_cases(cases)
     }
@@ -61,7 +62,8 @@ proptest! {
         reader in prop::sample::select(readers()),
         damage in vec(any::<Damage>(), 1..4),
     ) {
-        check_answer((reader.read)(&damaged(reader.example, &damage)))?;
+        let contents = damaged(reader.example, &damage);
+        check_answer(in_time(|| (reader.read)(&contents))?)?;
     }
 }
 
@@ -73,15 +75,15 @@ proptest! {
         reader in prop::sample::select(readers()),
         contents in vec(any::<u8>(), 0..300),
     ) {
-        check_answer((reader.read)(&contents))?;
+        check_answer(in_time(|| (reader.read)(&contents))?)?;
     }
 
     #[test]
     fn a_new_car_is_read_back_as_it_was(common in car()) {
         let new = NewCar { common, ..NewCar::default() };
         let scale = 2;
-        let text = add_cars(CAR_FILE, scale, std::slice::from_ref(&new))?;
-        let cars = read_cars(text.as_bytes())?;
+        let text = in_time(|| add_cars(CAR_FILE, scale, std::slice::from_ref(&new)))??;
+        let cars = in_time(|| read_cars(text.as_bytes()))??;
 
         prop_assert!(cars.entries.iter().any(|car| car.common == new.common), "{}", text);
     }

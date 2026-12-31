@@ -37,6 +37,7 @@ tracing-subscriber = "0.3"
 markers = []
 
 [dev-dependencies]
+cpu-time = "1"
 dispatchrr-layout-save = { path = "../dispatchrr-layout-save" }
 http-body-util = "0.1"
 jmri-records = { path = "../jmri-records" }
