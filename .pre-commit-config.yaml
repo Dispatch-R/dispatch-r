@@ -273,7 +273,7 @@ repos:
         entry: python3 -m unittest discover tools/layout-roundtrip/tests
         language: unsupported
         pass_filenames: false
-        files: ^tools/layout-roundtrip/
+        files: ^(tools/layout-roundtrip|crates/jmri-records/tests/layouts)/
 
       - id: agent-plugin-tests
         alias: program-tests
@@ -305,7 +305,7 @@ repos:
         entry: python3 scripts/tests/test-check-private-terms.py
         language: unsupported
         pass_filenames: false
-        files: ^scripts/(check-private-terms\.py|tests/test-check-private-terms\.py)$
+        files: ^scripts/(check-private-terms\.py|run-for-agents\.sh|tests/test-check-private-terms\.py)$
 
       - id: check-comments
         name: comment policy
@@ -496,7 +496,7 @@ repos:
         language: python
         additional_dependencies: *ast-grep
         pass_filenames: false
-        files: ^(\.ast-grep/rules/crate-does-io\.yml|scripts/tests/test-crate-does-io-paths\.py)$
+        files: ^(\.ast-grep/.*|scripts/tests/test-crate-does-io-paths\.py)$
 
       - id: taplo
         name: TOML formatting
@@ -670,7 +670,7 @@ repos:
         entry: python3 scripts/tests/test-review-gate.py
         language: unsupported
         pass_filenames: false
-        files: ^scripts/(review-gate\.py|run-review-gate\.sh|tests/test-review-gate\.py)$
+        files: ^scripts/(review-gate\.py|run-review-gate\.sh|tests/test-review-gate(-callers)?\.py)$
 
       - id: review-gate-callers
         name: review gate callers still parse
@@ -696,9 +696,16 @@ repos:
   # comments, as check-untested-lines looks for `nomut`, add the word to
   # `MARK_FOR_A_CHECK` in the same script.
   #
+  # If the hook has a `files` setting, scripts/run-checks.sh runs the hook only
+  # after a change to those files. Name every file that the hook reads. If a change
+  # to a file makes scripts/run-checks.sh run every test, you can leave out that
+  # file. If you cannot name every other file, leave out `files` and set
+  # `always_run`. Also do that if GitHub (https://github.com/) does not run the
+  # hook.
+  #
   # TODO: let .github/workflows/ci.yml run these hooks by their IDs. Each command
   # is written in both files today, so a check can pass on your computer and fail
-  # on GitHub (https://github.com/).
+  # on GitHub.
   - repo: local
     hooks:
       - &slow-check
@@ -791,6 +798,14 @@ repos:
         alias: program-tests
         name: the tests of check-comment-density.py
         entry: python3 scripts/tests/test-check-comment-density.py
+
+      # This test reads the code in crates/ and tools/. The hook script-tests runs
+      # only after a change to a script, so this test needs a hook of its own.
+      - <<: *slow-check
+        id: documents-only-test
+        alias: program-tests
+        name: no slow job uses a script that counts as a document
+        entry: sh scripts/tests/test-documents-only.sh
 
       # This hook measures the size of your change. It counts the commits of this
       # branch and the staged changes. If you give scripts/run-checks.sh the option
