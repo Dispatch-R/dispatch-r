@@ -23,6 +23,7 @@ use time::UtcDateTime;
 
 use crate::damage::{Damage, damaged};
 use crate::settings;
+use crate::time_limit::in_time;
 
 /// The layout, its car, and the saved request all have this ID.
 const ID: &str = "3lzy4tq2wsk2b";
@@ -139,6 +140,13 @@ fn open_with_log(database: &[u8], log: &[u8]) -> io::Result<Result<String, OpenE
     Ok(open_and_read(&file))
 }
 
+fn open_contents(contents: &[u8]) -> io::Result<Result<String, OpenError>> {
+    let folder = tempdir()?;
+    let file = folder.path().join("copy.sqlite3");
+    fs::write(&file, contents)?;
+    Ok(open_and_read(&file))
+}
+
 proptest! {
     #![proptest_config(settings(500))]
 
@@ -148,11 +156,9 @@ proptest! {
     fn a_damaged_database_is_refused_or_has_the_right_values(damage in vec(any::<Damage>(), 1..4)) {
         let example = EXAMPLE.clone().map_err(TestCaseError::fail)?;
         let text = EXAMPLE_TEXT.clone().map_err(TestCaseError::fail)?;
-        let folder = tempdir()?;
-        let file = folder.path().join("copy.sqlite3");
-        fs::write(&file, damaged(&example, &damage))?;
+        let contents = damaged(&example, &damage);
 
-        match open_and_read(&file) {
+        match in_time(|| open_contents(&contents))?? {
             Ok(answer) => prop_assert_eq!(answer, text),
             Err(error) => prop_assert!(says_what_is_wrong(&error), "{:?}", error),
         }
@@ -167,11 +173,8 @@ proptest! {
         let mut used: Vec<&mut u8> = contents.iter_mut().filter(|byte| **byte != 0).collect();
         let place = place.index(used.len());
         *used[place] ^= 1_u8 << bit;
-        let folder = tempdir()?;
-        let file = folder.path().join("copy.sqlite3");
-        fs::write(&file, contents)?;
 
-        match open_and_read(&file) {
+        match in_time(|| open_contents(&contents))?? {
             Ok(answer) => prop_assert_eq!(answer, text),
             Err(error) => prop_assert!(says_what_is_wrong(&error), "{:?}", error),
         }
@@ -183,8 +186,9 @@ proptest! {
     #[test]
     fn a_damaged_log_loses_only_the_newest_saves(damage in vec(any::<Damage>(), 1..4)) {
         let unclosed = UNCLOSED.clone().map_err(TestCaseError::fail)?;
+        let log = damaged(&unclosed.log, &damage);
 
-        match open_with_log(&unclosed.database, &damaged(&unclosed.log, &damage))? {
+        match in_time(|| open_with_log(&unclosed.database, &log))?? {
             Ok(answer) => prop_assert!(unclosed.states.contains(&answer), "{}", answer),
             Err(error) => prop_assert!(says_what_is_wrong(&error), "{:?}", error),
         }
