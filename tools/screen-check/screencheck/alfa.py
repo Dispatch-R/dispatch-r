@@ -45,7 +45,7 @@ ASKED_MEANS_FAIL = ("sia-r65",)
 # top bar, the job bar, or the emergency stop strip). One of these rules can
 # then report the control as too small. If the whole control is large enough,
 # the screen check ignores that failure. The number beside each rule is the size
-# that the rule asks for. axe.under_chrome_only does the same for axe's
+# that the rule asks for. axe.covered_for_now does the same for axe's
 # target-size.
 CHROME_EXEMPT = {"sia-r111": 44, "sia-r113": 24}
 SIZES = ("412", "1280")

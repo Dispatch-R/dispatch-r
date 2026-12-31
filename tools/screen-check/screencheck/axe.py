@@ -66,7 +66,7 @@ def analyze(run, page, place):
     violations = {
         ("axe:" + rule, f"{target} {help_text}")
         for rule, target, help_text in found["violations"]
-        if not under_chrome_only(page, rule, target)
+        if not covered_for_now(page, rule, target)
     }
     return AxeResult(violations, found["unjudged"])
 
@@ -79,16 +79,19 @@ def contrasts(page):
         return page.evaluate(_CONTRASTS)
 
 
-def under_chrome_only(page, rule, target):
-    """True if only a pinned bar makes axe report a control as too small.
+def covered_for_now(page, rule, target):
+    """True if axe reports a control as too small only because a pinned bar or an open popup covers part of it.
 
     When a person scrolls, part of a control can end up under the top bar, the
-    tab bar, or the pinned emergency stop strip. If the whole control is large
-    enough and nothing except pinned bars covers it, the screen check ignores
-    the report from axe. If a control inside one of those bars is too small, the
-    screen check still reports it. The Alfa check follows the same rule.
+    tab bar, or the pinned emergency stop strip. A menu, a list, or a dialog
+    that a click opened can also cover a control. If the whole control is large
+    enough and only these things cover it, the screen check ignores the report
+    from axe, because a person can scroll the page or close the popup. If a
+    control inside one of those bars is too small, the screen check still
+    reports it. The Alfa check follows the same rule for the bars, and it never
+    opens a popup.
     """
-    return rule == "target-size" and js(page, f"coveredOnlyByChrome({json.dumps(target)}, {AXE_TARGET_SIZE})")
+    return rule == "target-size" and js(page, f"coveredForNow({json.dumps(target)}, {AXE_TARGET_SIZE})")
 
 
 def settle(page):

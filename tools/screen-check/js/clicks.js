@@ -231,6 +231,12 @@
     );
   },
 
+  // Saves the menus, lists, and dialogs that are open when the page has just
+  // loaded. A click opens every other one.
+  rememberPopups() {
+    window.__scPopupsAtStart = new Set(this.showing(this.POPUP));
+  },
+
   // Saves what the page looks like before the tool clicks `control`. After
   // the click, the tool compares the page with this saved copy.
   rememberPage(control) {
@@ -256,6 +262,14 @@
     const c = getComputedStyle(e);
     const seen = c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 1 && this.rgba(c.outlineColor)[3] > 0;
     return seen ? [c.outlineStyle, c.outlineWidth, c.outlineColor].join(' ') : '';
+  },
+
+  // If a popup that opened after the page loaded holds `x` but not `e`, returns
+  // true.
+  inOpenedPopup(x, e) {
+    const popup = x.closest(this.POPUP);
+    const atStart = window.__scPopupsAtStart;
+    return !!popup && !!atStart && !atStart.has(popup) && !popup.contains(e);
   },
 
   // `control` is a link to an element of this page, such as a link from a message

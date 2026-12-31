@@ -85,10 +85,18 @@
       else if (e.matches(this.TEXT_FIELD)) fields.push(e);
       else unmeasurable.push(this.label(e));
     }
-    const candidates = fields.map((e) => this.fieldCandidate(e)).filter(Boolean);
+    const candidates = [];
     const covers = this.possibleCovers();
     const { scrollX, scrollY } = window;
     const scrollToStart = () => window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+    for (const e of fields) {
+      if (this.barOf(e)) scrollToStart();
+      const box = this.fieldWordsBox(e);
+      if (!box) continue;
+      const rects = this.uncoveredRects(e, [box], covers);
+      if (rects.length) candidates.push(this.fieldCandidate(e, rects));
+      else if (!known.has(e)) covered.push(this.label(e));
+    }
     for (const e of chosen.values()) {
       if (!this.painted(e)) continue;
       // When the page scrolls, a sticky bar can end up at a different place in the window. If the text is in a bar, the
@@ -121,7 +129,8 @@
   // Saves a list of the text on the page before the tool clicks something. The click can open a menu on top of that
   // text. If the menu hides a whole piece of text, pixelCandidates skips that text because nobody can read it.
   rememberTexts() {
-    const texts = [...this.textElements(), ...document.querySelectorAll(this.DRAWN_TEXT)],
+    const fields = document.querySelectorAll(this.TEXT_FIELD),
+      texts = [...this.textElements(), ...document.querySelectorAll(this.DRAWN_TEXT), ...fields],
       memo = new Map();
     window.__scKnown = new Map(texts.filter((e) => this.shown(e, memo)).map((e) => [e, this.wordsAndColor(e)]));
   },
@@ -161,33 +170,36 @@
   TEXT_FIELD:
     'textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=number], input[type=tel], input[type=url], input[type=password]',
 
-  // What is measured for the words in a text field (see pixelCandidate). Null for an empty field with no
-  // placeholder, or words painted fully transparent: there is nothing to read.
-  fieldCandidate(e) {
-    if (!e.value && !e.placeholder) return null;
+  // Returns the style of the words in a text field: its value, or its placeholder.
+  fieldWords(e) {
+    return e.value ? getComputedStyle(e) : getComputedStyle(e, '::placeholder');
+  },
+
+  // Returns, in window coordinates, the rectangle where a person can see the words of a text field. If the field
+  // is empty and has no placeholder, if its words are transparent, or if it is scrolled out of sight, a person can read
+  // nothing in it, and the function returns null.
+  fieldWordsBox(e) {
+    const clip = this.clippedRect(e);
+    if (!(e.value || e.placeholder) || !clip || this.rgba(this.paintColor(e, this.fieldWords(e)))[3] === 0) return null;
     const c = getComputedStyle(e),
-      words = e.value ? c : getComputedStyle(e, '::placeholder'),
-      ink = this.rgba(this.paintColor(e, words)),
-      clip = this.clippedRect(e);
-    if (ink[3] === 0 || !clip) return null;
-    const pinned = !!this.barOf(e),
-      dx = pinned ? 0 : window.scrollX,
-      dy = pinned ? 0 : window.scrollY,
       box = e.getBoundingClientRect(),
       inset = (side) => (parseFloat(c['border' + side + 'Width']) || 0) + (parseFloat(c['padding' + side]) || 0);
     const left = Math.max(clip.left, box.left + inset('Left')),
       top = Math.max(clip.top, box.top + inset('Top')),
       right = Math.min(clip.right, box.right - inset('Right')),
       bottom = Math.min(clip.bottom, box.bottom - inset('Bottom'));
-    if (right <= left || bottom <= top) return null;
-    const size = parseFloat(words.fontSize);
+    return right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
+  },
+
+  // Returns what pixel.py needs to measure the words in a text field (see pixelCandidate).
+  fieldCandidate(e, rects) {
+    const words = this.fieldWords(e),
+      size = parseFloat(words.fontSize);
     return {
-      color: ink,
-      ratio: null,
+      ...this.pixelCandidate(e, rects),
+      color: this.rgba(this.paintColor(e, words)),
       large: size >= 24 || (size >= 18.66 && +words.fontWeight >= 700),
       label: this.label(e) + (e.value ? '' : ' (its placeholder)'),
-      pinned,
-      rects: [[left + dx, top + dy, right - left, bottom - top]],
     };
   },
 

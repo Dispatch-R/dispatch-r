@@ -2,10 +2,11 @@
 // This file is one JavaScript object literal. screencheck/session.py joins all the files in
 // this folder into one object, so methods call each other with `this`.
 ({
-  // Returns true if a bar covers part of the target, nothing else covers it,
-  // and the target is at least `size` px each way. A person can scroll such a
-  // target out from under the bar. Returns false for a target that is in a bar.
-  coveredOnlyByChrome(selector, size) {
+  // If the target is at least `size` px wide and high, and the only things over
+  // it are bars and popups that a click opened, returns true. A person can scroll
+  // such a target out from under the bar, or close the popup. Returns false for a
+  // target that is in a bar.
+  coveredForNow(selector, size) {
     const e = document.querySelector(selector);
     if (!e || this.barOf(e)) return false;
     const r = e.getBoundingClientRect(),
@@ -16,7 +17,7 @@
         const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
         if (hit && hit !== e && !e.contains(hit) && !hit.contains(e)) covers.add(hit);
       }
-    return covers.size > 0 && [...covers].every((x) => !!this.barOf(x));
+    return covers.size > 0 && [...covers].every((x) => !!this.barOf(x) || this.inOpenedPopup(x, e));
   },
 
   // Hides or shows every fixed or sticky element, so a full-page picture is not crossed by bars.

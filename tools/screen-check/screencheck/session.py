@@ -203,6 +203,7 @@ class Run:
         self._watch(page, target, place)
         go_to(page, target.url + place.view)
         page.wait_for_timeout(SETTLE_MS)
+        js(page, "rememberPopups()")
         if perf and self.report.wants("layout-shift"):
             self._report_performance(page, place)
         return page

@@ -96,6 +96,42 @@ input::placeholder {{ color: {hint} }}
 <label>Length <input id="len" {attrs}></label></div></main></body></html>"""
 
 
+class FieldUnderAnOpenList(unittest.TestCase):
+    """The Type button opens a dark list that covers the Length field, or part of it."""
+
+    PAGE = FIELD_PAGE.replace(
+        "</label>",
+        '</label><button data-control="type" aria-expanded="false" onclick="types.hidden = false; {click}">Type</button>'
+        '<div id="types" role="listbox" aria-label="Types" {hidden}><div role="option" data-control="boxcar">Boxcar</div></div>',
+    ).replace(
+        "</style>",
+        ".paper {{ position: relative }} #types {{ position: absolute; top: 0; left: 0; width: {width}; height: 60px;"
+        " color: #fff; background: #111 }} button {{ position: absolute; top: 100px }}</style>",
+    )
+
+    def found_in(self, hint, width="100%", hidden="hidden", click=""):
+        # The tool opens lists only when it runs a layout check, so this test runs the layout check `clipped`.
+        options = ("--widths", "1280", "--themes", "light", "--looks", "a", "--checks", "pixel-contrast,clipped")
+        attrs = 'placeholder="Length of the car"'
+        html = self.PAGE.format(hint=hint, attrs=attrs, width=width, hidden=hidden, click=click)
+        lines = run_tool(html, *options, "--simulated")
+        return of_check(lines, "pixel-contrast") + of_check(lines, "cut-short")
+
+    def test_a_readable_placeholder_under_the_list_passes(self):
+        for width in ("100%", "150px"):
+            with self.subTest(width):
+                self.assertEqual(self.found_in("#444", width), [])
+
+    def test_words_that_turn_faint_beside_the_open_list_are_flagged(self):
+        faint = "len.value = 'Length of the car'; len.style.color = '#c8c2b0'"
+        found = self.found_in("#444", "150px", click=faint)
+        self.assertTrue([line for line in found if "after type" in line and "#len" in line], found)
+
+    def test_a_field_that_was_never_in_sight_is_reported(self):
+        found = self.found_in("#c8c2b0", hidden="")
+        self.assertTrue([line for line in found if "cut-short" in line and "#len" in line], found)
+
+
 class ManyTexts(unittest.TestCase):
     def test_an_unreadable_line_after_hundreds_of_readable_ones_is_still_found(self):
         lines = "".join(f"<p>Line {n}</p>" for n in range(450))
