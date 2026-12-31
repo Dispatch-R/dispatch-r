@@ -150,6 +150,56 @@
     return hit === e || e.contains(hit) || hit.contains(e) ? '' : this.name(hit);
   },
 
+  // Measures how much of the window's height is free of bars. Also measures how much of that free height lies between
+  // `top` and `bottom`. The function measures along a vertical line that is `x` px from the left side of the window.
+  spaceBetweenBars(x, top, bottom) {
+    const step = 2;
+    let space = 0,
+      inside = 0;
+    for (let y = 1; y < window.innerHeight; y += step) {
+      const hit = document.elementFromPoint(x, y);
+      if (hit && this.barOf(hit)) continue;
+      space += step;
+      if (y > top && y < bottom) inside += step;
+    }
+    return { space, inside };
+  },
+
+  focusUnderBar() {
+    const e = document.activeElement;
+    return e && e !== document.body ? this.underBar(e, `the focused control ${this.label(e)}`) : '';
+  },
+
+  // Scrolls to each of the first `count` controls without moving the focus. A browser does that when a person searches
+  // for words on the page. Returns a sentence for each control that a bar then covers.
+  scrolledUnderBar(count) {
+    const inside = this.focusables().slice(0, count);
+    return inside.map((e) => {
+      e.scrollIntoView({ behavior: 'instant' });
+      return this.underBar(e, this.label(e), ' after the page scrolled to it');
+    });
+  },
+
+  // If a control fits between the bars and a bar covers part of it, returns a sentence with the height of the part that is
+  // in sight. If a control is too tall to fit, the part in sight must fill at least 80% of the space between the bars. We
+  // leave the other 20% for the outline around the control. The top of a tall link or button must be in sight, because
+  // its name is there.
+  underBar(e, name, when = '') {
+    const part = !this.barOf(e) && this.visiblePart(e);
+    if (!part) return '';
+    const whole = this.clippedRect(e);
+    const { space, inside } = this.spaceBetweenBars((part.left + part.right) / 2, whole.top, whole.bottom);
+    const height = Math.round(whole.bottom - whole.top);
+    // The measured height can be a few pixels short, because the function measures in steps of 2 px and a border can start
+    // between two pixels.
+    const tolerance = 4;
+    const atTop = document.elementFromPoint((part.left + part.right) / 2, whole.top + tolerance);
+    if (e.matches('a, button') && (!atTop || this.barOf(atTop)))
+      return `the top of ${name} is not in sight between the bars${when}`;
+    if (inside >= Math.min(height - tolerance, 0.8 * space)) return '';
+    return `${name} is ${height} px tall, but only ${inside} px are in sight between the bars${when}`;
+  },
+
   // Remember each control's unfocused look.
   focusBaseline() {
     window.__scSeen = new Set();

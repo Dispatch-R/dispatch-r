@@ -3,6 +3,7 @@
 
 use dioxus::prelude::*;
 
+use crate::browser::measure_bars;
 use crate::frame::{Job, home_link, job_link, list_groups};
 use crate::icons::MORE_ICON;
 use crate::popup::{Popup, close_on_escape, close_others, close_popup, popup_button};
@@ -55,6 +56,7 @@ pub(crate) fn draw_bar(jobs: &[Job], current: &str, open: Signal<Option<Popup>>)
             "data-chrome": "",
             onfocusin: move |_| close_others(Popup::MoreJobs, open),
             onkeydown: move |press| close_on_escape(&press.key(), open),
+            onresize: move |_| measure_bars(),
             if open() == Some(Popup::MoreJobs) {
                 ul { id: Popup::MoreJobs.id(), class: "more-jobs", tabindex: "-1", aria_label: "{more_jobs}",
                     {other_groups}

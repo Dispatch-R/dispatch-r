@@ -50,6 +50,7 @@ pub fn show_page(
         save,
     };
     use_context_provider(|| words);
+    keep_focus_in_sight();
     let fragment = use_fragment();
     // `document::Style` puts the CSS on the page once and ignores later
     // changes. When a person picks another look, `use_look` replaces the CSS.
@@ -209,8 +210,9 @@ pub(crate) fn focus_view() {
     }
 }
 
-/// Moves the keyboard focus to a part of the page, such as a button. The page
-/// does not scroll.
+/// Moves the keyboard focus to a part of the page, such as a button. The
+/// browser does not scroll to that part. If a bar covers it,
+/// `keep_focus_in_sight` can still scroll the page.
 pub(crate) fn focus_without_scrolling(selector: &str) {
     let Some(element) = find(selector) else {
         return;
@@ -245,6 +247,91 @@ pub(crate) fn scroll_into_sight(selector: &str) {
     let options = web_sys::ScrollIntoViewOptions::new();
     options.set_block(web_sys::ScrollLogicalPosition::Nearest);
     element.scroll_into_view_with_scroll_into_view_options(&options);
+}
+
+// Each time the keyboard focus moves, scrolls the page to get the control with
+// the focus out from under the bars. The browser also scrolls by itself.
+// However, [Firefox](https://www.firefox.com/) can leave most of a control
+// under a bar.
+fn keep_focus_in_sight() {
+    use_hook(|| {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+
+        // If a popup is open, moving the focus closes it, and the bottom bar
+        // gets smaller. This code waits until the browser draws the page again,
+        // and then measures the bars.
+        let scroll = listen(scroll_to_focus);
+        let same_window = window.clone();
+        let wait = listen(move || {
+            if let Err(problem) = same_window.request_animation_frame(&scroll) {
+                web_sys::console::warn_1(&problem);
+            }
+        });
+
+        // Some parts of the page stop the focus event before it reaches the
+        // window. We pass `true` below to give the window the event first.
+        let added = window.add_event_listener_with_callback_and_bool("focusin", &wait, true);
+
+        if let Err(problem) = added {
+            web_sys::console::warn_1(&problem);
+        }
+    });
+}
+
+fn scroll_to_focus() {
+    measure_bars();
+
+    // This code skips the choices in an open list, because the list scrolls to
+    // them. If a person clicks a button, the button does not match
+    // `:focus-visible`, and the page stays where it is. If the page scrolled
+    // during a click, the button could move away from the mouse.
+    scroll_into_sight("main :focus-visible:not(.picker-popup *)");
+    show_start_of_link();
+}
+
+// A link or a button can be too tall for the space between the bars. If a
+// person presses Shift+Tab to move back to it, only its end may be in sight.
+// This function then shows its start, because its name is there. The function
+// does not scroll to the start of a text field. A person can click in the
+// middle of a long text, and scrolling would move that spot away from the
+// mouse.
+fn show_start_of_link() {
+    let link = find("main :is(a, button):focus-visible:not(.picker-popup *)");
+    let (Some(link), Some(bar)) = (link, find(".top-bar")) else {
+        return;
+    };
+
+    if link.get_bounding_client_rect().top() < bar.get_bounding_client_rect().bottom() {
+        link.scroll_into_view();
+    }
+}
+
+/// Measures the top bar and the bottom bar. When the browser scrolls to a part
+/// of the page, the style sheet uses these heights to keep that part clear of
+/// the bars.
+pub(crate) fn measure_bars() {
+    measure_bar(".top-bar", "--space-above");
+
+    // The More button opens a list inside the bottom bar. If this code measured
+    // the bar with the open list, the page would scroll behind the list. When
+    // the list closes, the bar gets smaller, and this function runs again.
+    measure_bar(".bottom-bar:not(:has(.more-jobs))", "--space-below");
+}
+
+// Saves the height of a bar for the style sheet. The page's text size and the
+// window's width decide how many rows a bar has.
+fn measure_bar(selector: &str, property: &str) {
+    let (Some(bar), Some(html)) = (find(selector), find("html")) else {
+        return;
+    };
+
+    let height = format!("{}px", bar.offset_height());
+
+    if let Err(problem) = html.style().set_property(property, &height) {
+        web_sys::console::warn_1(&problem);
+    }
 }
 
 /// Writes a problem to the browser's console. A developer can read the problem

@@ -27,15 +27,18 @@
   margin-block-end: 0.25rem;
 }
 
-/* When the page scrolls to a field, this margin keeps the field's name in
-   view. */
+/* When the page scrolls to a field, the scroll margin keeps the field's name in
+   view. If the window is short and the text is large, the margin gets smaller.
+   The 5.5rem below is enough room for a field with one line of text. */
 .field-text {
+  --space-for-name: calc(100svh - var(--space-above) - var(--space-below) - 5.5rem);
+
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: 3rem;
   margin: 0;
   padding: 0.5rem 0.75rem;
-  scroll-margin-block-start: 2.5rem;
+  scroll-margin-block-start: clamp(0px, var(--space-for-name), 2.5rem);
 }
 
 /* This limit stops a person from stretching the field past the edge of the

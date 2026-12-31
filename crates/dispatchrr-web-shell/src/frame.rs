@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use dispatchrr_core::MessageError;
 
 use crate::bottom_bar::draw_bar;
-use crate::browser::focus_view;
+use crate::browser::{focus_view, measure_bars};
 use crate::icons::{HOME_ICON, draw_icon};
 use crate::popup::{Popup, close_popup};
 use crate::settings::{Settings, draw_settings};
@@ -94,7 +94,11 @@ pub fn show_frame(
             // person clicks the page or moves the keyboard focus there.
             onclick: move |_| close_popup(open),
             onfocusin: move |_| close_popup(open),
-            header { class: "top-bar", "data-topbar": "", "data-chrome": "",
+            header {
+                class: "top-bar",
+                "data-topbar": "",
+                "data-chrome": "",
+                onresize: move |_| measure_bars(),
                 a {
                     href: "#view",
                     class: "skip-link",

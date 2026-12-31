@@ -1,18 +1,24 @@
 /* Puts the parts of the frame in their places. Each look then adds its own
    colors, font, and borders. */
 
-/* The top bar and the bottom bar can cover a link. When the browser scrolls to a
-   link, this padding leaves room for both bars. If the text is large, the top
-   bar can have two rows and the bottom bar can have three. The padding leaves
-   room for all of them. */
+/* The top bar and the bottom bar can cover a control. When the browser scrolls
+   to a control, this padding leaves room for both bars. Each time a bar gets a
+   new height, `browser.rs` measures the bars and sets `--space-above` and
+   `--space-below`. The extra 0.5rem leaves room for the outline around the
+   control. */
 html {
   --top-bar: 3.5rem;
   --bottom-bar: 3.75rem;
 
+  /* Until `browser.rs` measures the bars, this style sheet assumes that each bar
+     is one row tall. */
+  --space-above: var(--top-bar);
+  --space-below: var(--bottom-bar);
+
   /* Both bars have a `z-index` of 1. */
   --in-front-of-bars: 2;
 
-  scroll-padding-block: calc(2 * var(--top-bar) + 1rem) calc(3 * var(--bottom-bar) + 1rem);
+  scroll-padding-block: calc(var(--space-above) + 0.5rem) calc(var(--space-below) + 0.5rem);
   color-scheme: light dark;
 }
 
