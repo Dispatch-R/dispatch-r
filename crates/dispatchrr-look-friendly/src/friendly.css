@@ -9,6 +9,8 @@
   --border: light-dark(#c9d2db, #36424e);
   --link: light-dark(#1d5a93, #7db4ec);
   --focus: light-dark(#0b63ce, #8cc4ff);
+  --warning: light-dark(#fbefd5, #35290f);
+  --warning-text: light-dark(#724d00, #f0c060);
   --mark: var(--text);
   --plate: light-dark(#1d2630, #0b0f13);
   --plate-text: #ffffff;
@@ -28,6 +30,8 @@
   --border: light-dark(#000000, #ffffff);
   --link: light-dark(#0030c0, #ffd400);
   --focus: light-dark(#0030c0, #ffd400);
+  --warning: light-dark(#ffffff, #000000);
+  --warning-text: light-dark(#000000, #ffffff);
   --plate: light-dark(#000000, #ffffff);
   --plate-text: light-dark(#ffffff, #000000);
   --plate-edge: var(--plate);
@@ -109,6 +113,18 @@ main:focus-visible {
 
 .choice input:checked {
   border-width: 0.375rem;
+}
+
+.backup-line {
+  border-block-end: 1px solid var(--border);
+  background: var(--warning);
+  color: var(--warning-text);
+  font-weight: 700;
+}
+
+.top-bar .backup-line {
+  border: 0;
+  border-radius: 8px;
 }
 
 .job-group {

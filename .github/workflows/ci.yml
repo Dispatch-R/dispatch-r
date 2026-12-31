@@ -843,7 +843,9 @@ jobs:
       # If --simulated is missing, the checker refuses a web address. Pressing
       # the buttons on a real server could move trains. The server below only
       # hands out files. One of the files is a short list of made-up cars and
-      # locomotives for the Find page.
+      # locomotives for the Find page. Another file is a made-up report of
+      # failed backups. The page that the checker checks then has the line
+      # about failed backups.
       # TODO: leave out "--skip reading-settings" when the page lets a person
       # choose the text size, font, and spacing.
       # The computers that run these checks differ so much that one page can
@@ -852,6 +854,7 @@ jobs:
       - name: Check every screen
         run: |
           install -D crates/dispatchrr-inventory/tests/made-up-list.json web-page/api/v0/equipment/items
+          install -D crates/dispatchrr-core/tests/made-up-backup-state.json web-page/api/v0/layout/backup
           python -m http.server 8080 --bind 127.0.0.1 --directory web-page &
           curl --silent --show-error --retry 10 --retry-connrefused --output /dev/null http://127.0.0.1:8080/
           python tools/screen-check/check.py http://127.0.0.1:8080/ --browser "$BROWSER" --simulated --contract crates/dispatchrr-web/screens.json --skip reading-settings --load-budget 1000

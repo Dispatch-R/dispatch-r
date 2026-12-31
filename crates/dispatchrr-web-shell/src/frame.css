@@ -29,6 +29,10 @@ body {
   overflow-wrap: anywhere;
 }
 
+.page-top {
+  display: contents;
+}
+
 .frame {
   --side: minmax(1rem, 1fr);
 
@@ -53,6 +57,29 @@ body {
 
 .settings {
   margin-inline-start: auto;
+}
+
+/* On a narrow screen, this line is below the top bar and scrolls away with the
+   page. On a wide screen, it is in the top bar. */
+.backup-line {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+}
+
+.backup-line p {
+  margin: 0;
+  padding: 0.5rem max(1rem, (100% - 80rem) / 2);
+}
+
+.top-bar .backup-line {
+  flex: 1 1 0;
+  margin-inline: auto;
+  min-inline-size: 0;
+  max-inline-size: max-content;
+}
+
+.top-bar .backup-line p {
+  padding-inline: 1rem;
 }
 
 /* Large text can make the top bar two rows tall on a phone. That leaves less
