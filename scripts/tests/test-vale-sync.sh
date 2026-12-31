@@ -4,9 +4,10 @@
 # .pre-commit-config.yaml. The release number is in a comment such as
 # "# frozen: v1.2.3". The test changes the number to v9.9.9 and checks that the
 # URL has the new number. Then the test takes the comment out, and the script
-# must fail. In the last part of the test, the stand-in fails. If only the first
-# two tries fail, the script must pass. If the third try fails too, the script
-# must fail. Run the test from the repository root:
+# must fail. After that, the test makes the stand-in fail. If only the first two
+# tries fail, the script must pass. If the third try fails too, the script must
+# fail. With no Vale on the path, the script must start the commit hook. The
+# hook must not start itself again. Run the test from the repository root:
 #
 #     sh scripts/tests/test-vale-sync.sh
 
@@ -59,6 +60,24 @@ fi
 
 if sync_with_failures 3; then
     echo "test-vale-sync: the script passed after three failed tries" >&2
+    exit 1
+fi
+
+# This folder holds a stand-in for pre-commit (https://pre-commit.com/). Vale is
+# not in the folder.
+mkdir "$dir/hooks"
+printf '#!/bin/sh\necho "pre-commit $*"\n' >"$dir/hooks/pre-commit"
+chmod +x "$dir/hooks/pre-commit"
+shell=$(command -v sh)
+started=$(PRE_COMMIT='' PATH="$dir/hooks" "$shell" "$script")
+if [ "$started" != "pre-commit run vale-sync --all-files" ]; then
+    echo "test-vale-sync: the script printed '$started' and did not start the commit hook" >&2
+    exit 1
+fi
+
+started=$(PRE_COMMIT=1 PATH="$dir/hooks" "$shell" "$script" 2>/dev/null)
+if [ -n "$started" ]; then
+    echo "test-vale-sync: the commit hook started itself again" >&2
     exit 1
 fi
 echo "test-vale-sync: ok"
