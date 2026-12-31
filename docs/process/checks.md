@@ -328,6 +328,14 @@ on its own from the repository root:
 - Roadmap: if the roadmap has no link to one of the accepted decision records,
   `python3 scripts/check-roadmap.py` fails. The script also fails if the roadmap
   leaves out any requirement in `docs/requirements/inventory.md`.
+- Temporary wording: `pre-commit run check-temporary-wording --all-files` finds
+  phrases such as "until ... is built". They are often in sentences that stop
+  being true once a missing part of Dispatch-R is built. If a sentence with such
+  a phrase is not in `scripts/temporary-wording.toml`, the check fails. The check
+  misses a sentence that uses other words. For each sentence, that file names the
+  part of Dispatch-R that will make the sentence false. After the part is built,
+  the check fails until someone rewrites or removes the sentence. The comment at
+  the top of the file explains how to add a sentence.
 - Passages that a change makes false: `python3 scripts/find-related-passages.py`
   lists the paragraphs in our documents that share the most words with the
   paragraphs you changed. Read the list, and look for a paragraph that your
@@ -464,6 +472,7 @@ on its own from the repository root:
   `pre-commit run blank-lines-tests --all-files`,
   `pre-commit run compare-without-comments-tests --all-files`,
   `pre-commit run repeated-names-tests --all-files`,
+  `pre-commit run temporary-wording-tests --all-files`,
   `pre-commit run changed-assertions-tests --all-files`,
   `pre-commit run describe-risk-tests --all-files`,
   `python3 scripts/tests/test-risk-wording.py` (needs Vale),

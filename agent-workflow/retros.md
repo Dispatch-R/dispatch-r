@@ -218,8 +218,8 @@ check them.
   now has a question about such corrections.
 - **A list that nobody sorted.** The first two daily retros picked six changes
   in all. By then, the list of requested checks had 122 entries. We then sorted
-  the whole list into groups. 16 of the 122 checks existed already. The limit of
-  three changes a day stays for now.
+  the whole list into groups. 16 of the 122 checks existed already. We kept the
+  limit of three changes a day.
 
 We do not know yet if retros lead to fewer problems. Three days are too short to
 tell.

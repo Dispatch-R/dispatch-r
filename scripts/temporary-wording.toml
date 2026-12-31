@@ -1,0 +1,78 @@
+# These sentences stop being true once a missing part of Dispatch-R is built.
+# scripts/check-temporary-wording.py reads the list. If a sentence such as "Until
+# sign-in is built, anyone can see the list" is not on the list, the script
+# refuses it. After a part of Dispatch-R is built, the script reports every
+# sentence listed for that part.
+#
+# To add a part, write a [[part]] block. The script uses a key in the block to
+# find out whether the part is built. Give the block one of these keys:
+#
+# - `roadmap` is the beginning of a line in a table of docs/ROADMAP.md. The part
+#   is built once the status of that line is "done".
+# - `path` is a file or folder that comes with the part. The path can contain a
+#   `*`. The part is built once that file or folder exists.
+# - `gone` names a file and some words in it, such as a TODO comment. The part is
+#   built once those words are gone.
+#
+# For each sentence, add an entry to `sentences`. In the entry, name the file that
+# has the sentence, and quote enough of the sentence to find it. If a sentence is
+# true only for now and the script would miss it, add that sentence too.
+#
+# If you build a part, remove or rewrite the sentences listed for that part. If
+# the program does something only because the part is missing, change that
+# behavior. Then delete the block.
+
+[[part]]
+name = "sign-in"
+roadmap = "Sign-in, the permission check, and entry points"
+sentences = [
+  { file = "docs/install.md", words = "Dispatch-R has no sign-in yet" },
+  { file = "docs/REQUIREMENTS.md", words = "until sign-in is built, the read-only inventory screen" },
+  { file = "docs/REQUIREMENTS.md", words = "until sign-in is built, whether the last backup worked" },
+  { file = "docs/architecture/0004-architecture-outline-continued.md", words = "Until sign-in is built, the same entry point" },
+  { file = "docs/architecture/0004-architecture-outline-continued.md", words = "The first read-only inventory screen is one temporary exception more" },
+  { file = "docs/architecture/0004-architecture-outline-continued.md", words = "The exception ends when sign-in is built. Until then, anyone on that network" },
+  { file = "crates/dispatchrr-layout-data/src/saved_request.rs", words = "because Dispatch-R has no sign-in yet" },
+]
+
+[[part]]
+name = "the decision record on the module contract"
+# Record 0001 has a table of the records that nobody has written. Whoever writes
+# this record takes its line out of that table.
+gone = { file = "docs/architecture/0001-architecture-outline.md", words = "| **The module-contract record.**" }
+sentences = [
+  { file = "docs/architecture/0001-architecture-outline.md", words = "Until that record exists, the program simply names" },
+  { file = "docs/architecture/0001-architecture-outline.md", words = "until the module-contract record is written" },
+  { file = "docs/architecture/0001-architecture-outline.md", words = "Until then, the rules above are the contract" },
+]
+
+[[part]]
+name = "writing changes to the folder of a layout"
+roadmap = "Writing to a layout's folder"
+sentences = [
+  { file = "crates/dispatchrr-server/src/car_requests.rs", words = "because Dispatch-R does not write those files yet" },
+]
+
+[[part]]
+name = "the Thai translation"
+path = "crates/*/i18n/th*"
+sentences = [
+  { file = "docs/architecture/0002-translation.md", words = "Until those translations exist, the screen checker makes stand-ins" },
+]
+
+[[part]]
+name = "a crate that reads the files of a second railroad program"
+# The `[!j]` leaves out dispatchrr-jmri-storage, because that crate reads
+# the files of JMRI (https://www.jmri.org/). Nobody has chosen a name for the
+# new crate. If its name does not end in `-storage`, correct this path.
+path = "crates/dispatchrr-[!j]*-storage"
+sentences = [
+  { file = "docs/architecture/0006-reading-and-saving-a-layout.md", words = "until a storage module for a second real program has been built" },
+]
+
+[[part]]
+name = "the tests on Windows"
+gone = { file = ".github/workflows/ci.yml", words = "TODO: turn this job on again" }
+sentences = [
+  { file = "docs/process/checks.md", words = "do not run any tests on Windows for now" },
+]
