@@ -31,6 +31,9 @@ commit hooks on each commit message. If a hook refuses a message, the script
 stops. If a person asks before the checks have passed, the script writes the
 brief and prints a note about the checks.
 
+If the change adds text to CODE_QUALITY.md or CONTRIBUTING.md, the brief asks the
+reviewer whether a person who uses no LLM needs the new text.
+
 GitHub (https://github.com/) and Gerrit (https://www.gerritcodereview.com/) have
 review tools that show a change to a reviewer. This project also needs a brief
 for each review, and this script writes the brief.
@@ -47,6 +50,9 @@ from pathlib import Path
 GUIDE = "docs/process/review.md"
 SEPARATE_TYPES = "scripts/separate-types.toml"
 REJECTED_FINDINGS = "docs/process/rejected-findings.md"
+RULES = "CONTRIBUTING.md"
+PAGES_FOR_PEOPLE = ("CODE_QUALITY.md", RULES)
+RULE_ABOUT_LLM_FILES = "LLM-specific instructions go in LLM-specific files"
 BY_A_PERSON = "a person made this change without an LLM"
 OPENING = "You are reviewing work for the Dispatch-R project."
 
@@ -117,6 +123,40 @@ def rejected_findings(base):
         sys.exit(f'{REJECTED_FINDINGS} must have the heading "## The list".')
 
     return entries.strip()
+
+
+def question_about_readers(base, staged):
+    """If the change adds text to a page for people, returns a question about the new text for the reviewer.
+
+    The function quotes the rule about such pages from the staged version of CONTRIBUTING.md. If a change edits one of
+    the pages and the rule is gone, the script exits.
+    """
+    # If a change only moves the line breaks of a paragraph, a word diff shows no new text. Without the options
+    # --no-color and --no-ext-diff, a person's git settings can change what git prints.
+    options = ("--no-color", "--no-ext-diff", "--word-diff=porcelain", "-U0")
+    changes = git("diff", *options, base, staged, "--", *PAGES_FOR_PEOPLE).splitlines()
+    if not changes:
+        return ""
+
+    paragraphs = re.split(r"\n(?=- |\n)", git("show", f"{staged}:{RULES}"))
+    rule = next((p.strip() for p in paragraphs if RULE_ABOUT_LLM_FILES in " ".join(p.split())), None)
+    if rule is None:
+        sys.exit(
+            f'{RULES} does not have the words "{RULE_ABOUT_LLM_FILES}". The review brief quotes the paragraph around them.'
+            " If you reworded that rule, change RULE_ABOUT_LLM_FILES in scripts/write-review-brief.py too."
+        )
+
+    if not any(line.startswith("+") and not line.startswith("+++ ") for line in changes):
+        return ""
+
+    quote = "\n".join(f"> {line}" for line in rule.splitlines())
+    return (
+        f"\n\n**The readers of the new text.** This change adds text to a page for people. `{RULES}` has this rule:\n\n{quote}\n\n"
+        f"To see the new text, run `git diff {base} {staged} -- {' '.join(PAGES_FOR_PEOPLE)}`. For each rule in the new text,"
+        ' answer this question in your reply: "Would a person who uses no LLM need this?" If the answer is no, the rule'
+        " belongs in a file for LLM agents. Some rules are only for agents and do not mention LLMs. Report each rule that is"
+        " only for agents as a finding that matters."
+    )
 
 
 def commit_messages(args):
@@ -207,6 +247,7 @@ def review_brief(args):
         entries = ""
         tests = ""
         new_types = ""
+        readers = ""
     else:
         staged = git("write-tree", index=args.index)
         work = f"`git diff {base} {staged}`"
@@ -218,9 +259,10 @@ def review_brief(args):
         entries = f"To see the entries, run `git {show_entries}`." if git(*show_entries.split()) else ""
         tests = list_from("changed-assertions.py", base, "--with", staged)
         new_types = list_from("check-repeated-names.py", "--new-types", base, staged)
+        readers = question_about_readers(base, staged)
 
     work += f" Run every command from the folder `{Path.cwd()}`."
-    work += by_agent
+    work += by_agent + readers
     texts = [Path(source).read_text(encoding="utf-8").strip() for source in args.source]
     sources = "".join(f"{text}\n" if text.startswith("- ") else f"- {text}\n" for text in texts)
     notes = "".join(f"- `{note}`\n" for note in args.note)
