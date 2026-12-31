@@ -6,6 +6,7 @@ use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use encoding_rs::WINDOWS_1252;
 use java_properties::PropertiesError;
 
 const USER_FILES_KEY: &str = "jmri-implementation.user-files";
@@ -203,6 +204,12 @@ pub enum ProfileError {
     /// A per-computer `profile/<computer ID>/profile.properties` is not a valid
     /// properties file.
     Computer(PropertiesError),
+    /// The shared `profile/profile.properties` ends in the middle of a
+    /// character.
+    SharedCutShort,
+    /// A per-computer `profile/<computer ID>/profile.properties` ends in the
+    /// middle of a character.
+    ComputerCutShort,
 }
 
 impl ProfileFolders {
@@ -233,7 +240,16 @@ impl ProfileFolders {
         shared_settings: &[u8],
         computer_settings: Option<&[u8]>,
     ) -> Result<ProfileFolders, ProfileError> {
+        if is_cut_short(shared_settings) {
+            return Err(ProfileError::SharedCutShort);
+        }
+
         let shared = java_properties::read(shared_settings).map_err(ProfileError::Shared)?;
+
+        if computer_settings.is_some_and(is_cut_short) {
+            return Err(ProfileError::ComputerCutShort);
+        }
+
         let computer = computer_settings
             .map(java_properties::read)
             .transpose()
@@ -265,11 +281,35 @@ impl fmt::Display for ProfileError {
                 f,
                 "a per-computer profile.properties is not a valid properties file: {error}"
             ),
+            ProfileError::SharedCutShort => {
+                f.write_str("profile/profile.properties is not a valid properties file")
+            }
+            ProfileError::ComputerCutShort => {
+                f.write_str("a per-computer profile.properties is not a valid properties file")
+            }
         }
     }
 }
 
 impl Error for ProfileError {}
+
+// If the decoder of `java_properties` still holds some bytes when the file
+// ends, the crate panics inside `encoding_rs`. The decoder looks for a byte
+// order mark. The panic happens when the file is only the start of a mark, or
+// when it has a mark and ends in the middle of a character. This function reads
+// the bytes with a second decoder of the same type, and then ends the input. If
+// the second decoder writes more text at that point, it was still holding some
+// bytes.
+fn is_cut_short(contents: &[u8]) -> bool {
+    let mut decoder = WINDOWS_1252.new_decoder();
+    // One byte of a file becomes at most 3 bytes of text, so `text` is large
+    // enough. The function discards what the decoder's methods return.
+    let mut text = String::with_capacity(contents.len() * 3 + 16);
+    let (_, _, _) = decoder.decode_to_string(contents, &mut text, false);
+    let length = text.len();
+    let (_, _, _) = decoder.decode_to_string(&[], &mut text, true);
+    text.len() > length
+}
 
 // If the shared user-files setting starts with `profile:`, JMRI ignores the
 // per-computer user-files setting.
