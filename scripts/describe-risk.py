@@ -165,7 +165,7 @@ def describe(base):
         assertions and f"{count(assertions, 'test assertion', 'test assertions')} changed or removed.",
     ]
     found = "\n".join(f"- {fact}" for fact in facts if fact)
-    return f"{START}\n**Risk: {risk}.** {reason}\n\n**Found by a program:**\n\n{found}\n{END}"
+    return f"{START}\n**Risk: {risk}.** {reason}\n\n**This pull request touches:**\n\n{found}\n{END}"
 
 
 def short_names(files):
