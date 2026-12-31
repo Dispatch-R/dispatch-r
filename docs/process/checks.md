@@ -110,32 +110,54 @@ with no test. The run can also skip the mutation tests of our
 [Rust](https://www.rust-lang.org/) code. All these tests have the alias
 `program-tests` or `mutation-tests` in `.pre-commit-config.yaml`. The command
 skips them if only comments and documents changed since the last run in which
-every check passed.
-`scripts/compare-without-comments.py` finds out whether anything else changed.
-If that script cannot find out, every check runs. The checks that read comments
-always run. They include [Clippy](https://github.com/rust-lang/rust-clippy), the
-tests of the examples in the doc comments, and the build of the documentation.
-You can ask for a review after a run that skipped the slowest tests. Before you
-push, run every check on the files that you are going to push:
+every check passed. `scripts/compare-without-comments.py` finds out whether
+anything else changed. If that script cannot find out, all these tests run. You
+can ask for a review after a run that skipped the slowest tests. Before you
+push, run the command with `--full` on the files that you are going to push:
 
 ```sh
 sh scripts/run-checks.sh --full
 ```
 
+If your change cannot affect the Rust code, the command also skips the checks
+below, even with `--full`. An example is a change to only one of our scripts.
+These are the checks:
+
+- [Clippy](https://github.com/rust-lang/rust-clippy)
+- the tests of our programs (the hook `tests`)
+- the tests of the examples in the doc comments
+- the build of the crates that the web page uses
+- the build of the documentation
+- the build of each Cargo feature by itself
+
+`scripts/pick-checks.py` looks at both the committed and the uncommitted changes
+on your branch. GitHub uses the same script, so a pull request skips these
+checks for the same reason. If the script is wrong about a file, GitHub still
+runs the skipped checks on the main branch. On your computer, the command runs
+all these checks in each of these cases:
+
+- You changed `.pre-commit-config.yaml`, because that file holds the commands.
+- You changed a file in `other-layouts/`, because the tests of our programs read
+  the layouts that you have downloaded there.
+- You used `--full`, and the staged files have already passed.
+- git cannot find the commit where your branch started. For example, your clone
+  does not have the main branch of `origin`.
+
 Even with `--full`, `scripts/run-checks.sh` can skip some tests of our scripts.
 It skips such a test if none of the files that the test reads changed since the
 last run in which every check passed. Each test names those files in its `files`
-setting in `.pre-commit-config.yaml`. If a check has no such setting, or if
-GitHub never runs the check, it always runs together with the slowest tests. If
-a test failed, the command runs the test again until it passes, even if its
-files did not change. If no check fails, the command records that every check
-passed, even if it skipped some of these tests. The hook `every-check-ran` then
-lets an LLM agent push the files. The command looks only for changed files, so
-it can skip a test after you install a new version of a tool such as Python. If
-the staged files have already passed, `--full` runs every test again. If a
-`files` setting leaves out a file that a test reads, the test can be skipped by
-mistake. GitHub runs every test of our scripts, so a failure would still show
-there.
+setting in `.pre-commit-config.yaml`. If one of the slowest tests has no such
+setting, or if GitHub never runs that test, the test runs every time the others
+run. If your change cannot affect the Rust code, the command still skips the
+hook `tests`. If a test of our scripts failed, the command runs the test again
+until it passes, even if its files did not change. If no check fails, the
+command records that every check passed, even if it skipped some of these tests.
+The hook `every-check-ran` then lets an LLM agent push the files. The command
+looks only for changed files, so it can skip a test after you install a new
+version of a tool such as Python. If the staged files have already passed,
+`--full` runs every test again. If a `files` setting leaves out a file that a
+test reads, the test can be skipped by mistake. GitHub runs every test of our
+scripts, so a failure would still show there.
 
 If an LLM agent pushes, and the last run on the pushed files skipped the slowest
 tests, the hook `every-check-ran` refuses the push.

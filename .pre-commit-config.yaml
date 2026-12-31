@@ -788,11 +788,17 @@ repos:
   # install yourself. scripts/run-checks.sh runs them all.
   #
   # scripts/run-checks.sh runs the hooks of this file in groups. The hooks with
-  # the alias `slow`, `program-tests`, or `mutation-tests` wait until every other
-  # hook has passed. The hooks with the alias `slow` run next. The hooks with the
-  # alias `program-tests` or `mutation-tests` run last, and the two groups run
-  # side by side. If only comments and documents changed since the last run in
-  # which every check passed, the script skips the last two groups.
+  # the alias `slow`, `rust-steps`, `program-tests`, or `mutation-tests` wait until
+  # every other hook has passed. The hooks with the alias `slow` run next, and then
+  # the hooks with the alias `rust-steps`. The hooks with the alias `program-tests`
+  # or `mutation-tests` run last, and the two groups run side by side. If only
+  # comments and documents changed since the last run in which every check passed,
+  # the script skips the last two groups.
+  #
+  # If scripts/pick-checks.py finds that your change cannot affect the Rust code,
+  # scripts/run-checks.sh skips the hook `tests` and the hooks with the alias
+  # `rust-steps`. Before you give a hook the alias `rust-steps`, make sure that
+  # ci.yml runs the same command in a step that reads `skip_rust_steps`.
   #
   # Before you give a hook the alias `program-tests`, find out which comments and
   # documents of this repository it reads. If `DOCUMENTS` in scripts/pick-checks.py
@@ -824,7 +830,7 @@ repos:
 
       - <<: *slow-check
         id: clippy
-        alias: slow
+        alias: rust-steps
         name: clippy
         entry: cargo clippy --workspace --all-targets --locked -- -D warnings
 
@@ -866,25 +872,25 @@ repos:
 
       - <<: *slow-check
         id: doctests
-        alias: slow
+        alias: rust-steps
         name: the examples in the doc comments
         entry: cargo test --doc --workspace --locked
 
       - <<: *slow-check
         id: web-build
-        alias: slow
+        alias: rust-steps
         name: the web page builds
         entry: cargo build -p dispatchrr-web -p dispatchrr-equipment -p dispatchrr-inventory --target wasm32-unknown-unknown --locked
 
       - <<: *slow-check
         id: doc-build
-        alias: slow
+        alias: rust-steps
         name: the documentation of every crate builds
         entry: env RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --no-deps --locked
 
       - <<: *slow-check
         id: each-feature
-        alias: slow
+        alias: rust-steps
         name: each Cargo feature builds by itself
         entry: cargo hack --each-feature check --workspace --locked
 

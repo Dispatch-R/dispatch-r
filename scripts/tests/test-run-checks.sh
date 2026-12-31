@@ -28,7 +28,9 @@ repos:
       - {id: bell, name: bell, language: unsupported, entry: echo ding, pass_filenames: false, always_run: true, verbose: true, stages: [manual]}
       - {id: printer, alias: comments-only, name: comments-only, language: unsupported, entry: echo all the comments, verbose: true, stages: [manual]}
       - {id: compiler, alias: slow, name: compiler, language: unsupported, entry: test ! -e broken.txt, pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: boiler, alias: rust-steps, name: boiler, language: unsupported, entry: test ! -e cracked.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: engine, alias: program-tests, name: engine, language: unsupported, entry: test ! -e stalled.txt, pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: tests, alias: program-tests, name: tests, language: unsupported, entry: test ! -e derailed.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: switch, alias: program-tests, name: switch, language: unsupported, entry: test ! -e jammed.txt, pass_filenames: false, files: ^scripts/switch, stages: [manual]}
       - {id: turntable, alias: mutation-tests, name: turntable, language: unsupported, entry: test ! -e stuck.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: message, name: message, language: unsupported, entry: grep -q Add, stages: [commit-msg]}
@@ -65,6 +67,7 @@ expect 1 'message.*Failed' "a bad message" bad.txt
 ! did_run caboose || fail "a message check ran after another message check had failed"
 ! did_run roster || fail "another check ran after the check of the message had failed"
 ! did_run compiler || fail "a slow check ran after a quick check had failed"
+! did_run boiler || fail "a check of the Rust code ran after a quick check had failed"
 ! did_run engine || fail "a slow test ran after a quick check had failed"
 
 touch roster.txt
@@ -352,10 +355,76 @@ expect 0 'switch\.*Passed' "a file that is not staged"
 rm note.txt
 commit -m "Reuse a test"
 
+# The made-up hooks `boiler` and `tests` stand for the slow checks of our Rust
+# (https://www.rust-lang.org/) code. The function `rust_checked` reports a failure if
+# one of them was skipped. The function `rust_skipped` reports a failure if one of
+# them ran, or if the script skipped the other tests too.
+rust_checked() {
+    expect 0 'boiler\.*Passed' "$@"
+    did_run tests || fail "$1: the tests of the Rust code did not run"
+}
+rust_skipped() {
+    expect 0 'cannot affect the Rust code' "$@"
+    ! did_run boiler || fail "$1: a check of the Rust code ran"
+    ! did_run tests || fail "$1: the tests of the Rust code ran"
+    did_run engine || fail "$1: the other tests did not run"
+}
+# If the staged files have passed before, the script skips every slow test.
+# After the function `edit_script` stages a new edit, the slow tests run again.
+edit_script() {
+    echo 'echo couple' >>scripts/switch.sh
+    git add .
+}
+# This line makes the last commit the newest one on the main branch of `origin`.
+git update-ref refs/remotes/origin/main HEAD
+rust_checked "nothing changed since main"
+echo 'echo left' >>scripts/switch.sh
+rust_skipped "a script with an edit that is not staged"
+git add .
+rust_skipped "a staged script"
+saved "a run without the checks of the Rust code"
+rust_checked "a full run on files that have passed" --full
+echo 'fn steam() {}' >crates/steam.rs
+rust_checked "a new crate file that is not staged"
+git add crates
+rust_checked "a staged crate file"
+touch cracked.txt
+expect 1 '^  boiler$' "a check of the Rust code fails"
+rm cracked.txt
+commit -m "Steam"
+git update-ref refs/remotes/origin/steam HEAD
+edit_script
+rust_checked "an earlier commit of the branch changed a crate"
+edit_script
+rust_skipped "the branch below this one changed a crate" --base steam
+cp .pre-commit-config.yaml "$repo-settings"
+echo '# The end' >>.pre-commit-config.yaml
+rust_checked "the settings of the checks changed" --base steam
+mv "$repo-settings" .pre-commit-config.yaml
+mkdir other-layouts
+echo 'yard' >other-layouts/yard.xml
+git add .
+rust_checked "a railroad that the tests read changed" --base steam
+rm -r other-layouts
+git add .
+git update-ref refs/remotes/origin/main HEAD
+edit_script
+rust_skipped "main has the crate too"
+edit_script
+rust_skipped "a full run on new files" --full
+git update-ref -d refs/remotes/origin/main
+edit_script
+rust_checked "a clone without the main branch of origin"
+edit_script
+mv scripts/pick-checks.py picks.py
+rust_checked "the script that picks the checks is missing"
+mv picks.py scripts/pick-checks.py
+commit -m "The checks of the Rust code"
+
 # In the real settings, every hook with the alias `program-tests` needs either a
 # `files` setting or `always_run`. GitHub (https://github.com/) does not run the
-# hooks that merge `slow-check`, so those hooks must run every time and must not
-# have a `files` setting.
+# hooks that include the settings of `slow-check`, so those hooks must not have
+# a `files` setting.
 awk '
     function check_hook() {
         if (tests && (files ? always : !always && !runs)) { print "The hook " id " needs either `files` or `always_run`, and not both."; bad = 1 }

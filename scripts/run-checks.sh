@@ -39,11 +39,12 @@
 # A later run can skip the slowest tests. They have the alias `program-tests` or
 # `mutation-tests` in .pre-commit-config.yaml. The script skips them if only
 # comments and documents changed since the last run in which every check passed.
-# scripts/compare-without-comments.py finds out whether anything else changed. If
-# that script cannot find out, every check runs. If the slowest tests were
+# scripts/compare-without-comments.py finds out whether anything else changed.
+# If that script cannot find out, all these tests run. If the slowest tests were
 # skipped, the script saves its empty file in the folder
-# review-records/passed-without-slow-tests. You can then ask for a review. Before
-# you push, run every check on the files that you are going to push:
+# review-records/passed-without-slow-tests. You can then ask for a review.
+# Before you push, run the script with --full on the files that you are going to
+# push:
 #
 #     sh scripts/run-checks.sh --full
 #
@@ -54,10 +55,21 @@
 # these checks too:
 #
 # - a check that GitHub (https://github.com/) does not run
-# - a check that has no `files` setting
+# - a check of our scripts that has no `files` setting
 # - a test that failed and has not passed since then
 #
 # If the staged files have already passed, --full runs every test again.
+#
+# The hook `tests` runs the tests of our Rust (https://www.rust-lang.org/) code.
+# The hook has no `files` setting. If your change cannot affect that code, the
+# script skips this hook, even with --full and even if the hook failed before.
+# The script then also skips every hook with the alias `rust-steps`, such as
+# Clippy (https://github.com/rust-lang/rust-clippy). scripts/pick-checks.py
+# finds out what your change can affect. GitHub uses the same script and skips
+# the same checks. On your computer, these checks also run after a change to
+# .pre-commit-config.yaml, which holds their commands, and after a change to
+# other-layouts/, because the tests read the layouts that you have downloaded
+# there.
 #
 # git-test (https://github.com/mhagger/git-test) also records which files
 # passed. But it saves no result while you have changes that are not committed,
@@ -83,11 +95,11 @@
 #
 #     sh scripts/run-checks.sh --dry-run
 #
-# The script measures the size of your change. It also looks for changed lines of
-# Python (https://www.python.org/) and Rust (https://www.rust-lang.org/) that no
-# test checks. For these jobs, the script looks at every line that your branch
-# changed. If your branch builds on the branch of another pull request, give the
-# script the name of that branch:
+# The script measures the size of your change. It also looks for changed lines
+# of Python (https://www.python.org/) and Rust that no test checks. For these
+# jobs, the script looks at every line that your branch changed. If your branch
+# builds on the branch of another pull request, give the script the name of that
+# branch:
 #
 #     sh scripts/run-checks.sh --base BRANCH
 #
@@ -194,6 +206,21 @@ run() {
 unstaged_files() {
     git diff --name-only
     git ls-files --others --exclude-standard
+}
+
+# If the change cannot affect the Rust code, the function succeeds. The change
+# starts at the commit where your branch left the main branch. If you gave
+# --base, the change starts where your branch left that branch. If the script
+# cannot find that commit, the function fails. The function also fails if you
+# use --full on staged files that have already passed, because every check then
+# runs again.
+rust_code_is_unaffected() {
+    [ "$full" = no ] || [ ! -e "$full_runs/$tree" ] || return 1
+    start=${CHANGE_BASE:-$(git merge-base origin/main HEAD 2>/dev/null)}
+    [ -n "$start" ] || return 1
+    git diff --quiet "$start" -- .pre-commit-config.yaml other-layouts || return 1
+    python3 scripts/pick-checks.py "$start" --with-uncommitted >"$folder/picked.txt" 2>/dev/null
+    grep -qx 'skip_rust_steps=true' "$folder/picked.txt"
 }
 
 # If a check failed, names the failed checks and stops.
@@ -316,7 +343,7 @@ fi
 
 # The script skips the comments-only hook, because that hook only prints comments
 # for a reviewer to read.
-export SKIP="comments-only,slow,program-tests,mutation-tests,$skipped"
+export SKIP="comments-only,slow,rust-steps,program-tests,mutation-tests,$skipped"
 run --all-files --fail-fast --hook-stage manual
 export SKIP="$skipped"
 stop_after_a_failure "The other checks did not run."
@@ -329,6 +356,13 @@ fi
 echo
 echo "The quick checks passed. Now the slow checks run."
 run slow --all-files --hook-stage manual
+if rust_code_is_unaffected; then
+    echo "This run skips Clippy, the tests of the Rust code, and other slow checks, because your change cannot affect the Rust code."
+    export SKIP="tests,$skipped"
+else
+    run rust-steps --all-files --hook-stage manual
+fi
+
 short=no
 if [ "$full" = no ] && [ -z "$(unstaged_files)" ] && only_comments_changed; then
     short=yes
