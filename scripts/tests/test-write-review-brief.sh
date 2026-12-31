@@ -36,7 +36,7 @@ lacks() { if grep -qF -e "$1" "$out/$2"; then fail "$2 has \"$1\""; fi; }
 
 # Fails if the brief still holds a blank from docs/process/review.md.
 no_blank() {
-    for blank in "[the commit" "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages" "[the changed assertions" "[the new types"; do
+    for blank in "[the commit" "[the files" "[the tree's" "[one line" "[the result" "[the path" "[any further" "[If the" "[The git" "[what the" "[If no" "[the passages" "[the changed assertions" "[the new types" "[the rejected"; do
         lacks "$blank" brief.md
     done
 }
@@ -225,6 +225,37 @@ has "Compare each type on the list" brief.md
 has "- \`crates/cars/src/lib.rs:2\`: the enum \`cars::ItemType\`" brief.md
 has "  - \`crates/cars/src/lib.rs:1\`: the enum \`cars::RecordType\` shares Car, Locomotive" brief.md
 git rm -rqf crates
+
+# The brief lists the findings that the owner rejected before. If the list is
+# empty, the brief leaves the list out. If the change under review adds an
+# entry, the brief leaves that entry out.
+rejected=docs/process/rejected-findings.md
+lacks "rejected before" brief.md
+printf '# Findings\n\nHow to add an entry.\n\n## The list\n' >"$rejected"
+git add "$rejected"
+empty=$(git write-tree)
+printf '\n- **Short names.** The reviewers wanted longer names.\n' >>"$rejected"
+git add "$rejected"
+listed=$(git write-tree)
+brief change --type "a list" --comment-read "$out/passed" --base "$empty"
+no_blank
+lacks "Short names" brief.md
+lacks "rejected before" brief.md
+lacks "If the work has one of the problems on that list" brief.md
+printf -- '- **Long names.** The reviewers wanted shorter names.\n' >>"$rejected"
+git add "$rejected"
+brief change --type "a list" --comment-read "$out/passed" --base "$listed"
+no_blank
+has "Findings that the owner rejected before" brief.md
+has "If the work has one of the problems on that list" brief.md
+grep -qxF -e "- **Short names.** The reviewers wanted longer names." "$out/brief.md" || fail "brief.md does not list the rejected finding"
+lacks "Long names" brief.md
+lacks "How to add an entry" brief.md
+echo "Another page" >"$rejected"
+git add "$rejected"
+refused 'must have the heading "## The list"' --comment-read "$out/passed" --base "$(git write-tree)"
+git rm -qf --cached "$rejected"
+rm "$rejected"
 
 # If changed-assertions.py fails, write-review-brief.py shows the error and writes
 # no brief.

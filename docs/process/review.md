@@ -15,7 +15,9 @@ yardstick to measure it against. If someone read the comments first, the
 reviewer gets the reports of those readers too. If an AI agent did the work, the
 reviewer also gets quotes from the project's documents about the subject of the
 work. An AI agent's second and third reviewers get findings from the earlier
-reviewers too. The reviewer gets nothing else.
+reviewers too. Each reviewer also gets the list of
+[findings that the owner rejected](rejected-findings.md). The reviewer gets
+nothing else.
 
 ## If you did the work
 
@@ -49,7 +51,9 @@ reviewers too. The reviewer gets nothing else.
 5. **How many rounds.** For a person's change, one reviewer is enough. Work
    done by an AI agent gets three rounds; see below.
 6. **Nothing about the review goes into the repository.** Keep a "reviewed"
-   line out of documents, and review results out of commit messages.
+   line out of documents, and review results out of commit messages. The one
+   exception is the page about
+   [findings that the owner rejected](rejected-findings.md).
 
 ### If you are an AI agent
 
@@ -506,6 +510,20 @@ work, our usage limits, or security details, report the page.
   copied from JMRI's source, words a user reads written into the code where
   they cannot be translated, a dependency whose license the project does not
   allow, or a crate of our own where a published one would have done.
+
+**Findings that the owner rejected before.** A script copied this list from
+`docs/process/rejected-findings.md`: [the rejected findings. If the list is
+empty, leave out this paragraph and the paragraph that begins with "If the work
+has".]
+
+If the work has one of the problems on that list, still report the problem in a
+line under the minor findings of your reply. Start that line with "Rejected
+before:" and the name of the entry. These lines do not count toward your six minor
+findings. Use an entry only for the exact problem that it describes. If the
+problem in the work is different, or if you know a fact that the owner's reason
+leaves out, report the problem as if it were not on the list. If a problem could
+lose data, open a security hole, or let a train move when it should not, always
+report it under the findings that matter.
 
 **List every possible problem first.** Read the whole work. While you read, write
 down each place that could be wrong. If you are not sure about a place, write it
