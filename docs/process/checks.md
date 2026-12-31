@@ -346,6 +346,10 @@ on its own from the repository root:
   draws some screens. If the test of the `rsx!` code misses words on one of those
   screens, the test in home.rs finds them. A reviewer looks for missed words on
   the rest of the screens.
+- Settings in the install guide: `cargo test -p dispatchrr-server --test install_guide`
+  reads each settings example in `docs/install.md` with the code that reads the server's
+  settings files. If the server would refuse an example, the test fails. In the
+  comment after a setting, put only other values of that setting in quotation marks.
 - `unsafe` code: the workspace's lints forbid it. `sh scripts/check-crate-lints.sh`
   fails if a crate does not use those lints. ast-grep refuses `unsafe` code too,
   in case someone edits the lints. A commit hook refuses `ast-grep-ignore`
