@@ -158,8 +158,11 @@ class Run:
         # Without --simulated, context() blocks requests to any other server.
         self.own_hosts = set()
 
-    def context(self, size, theme, look, extra=None, once=False):
-        """A browser context at a size. storage_script sets the look and theme before the page loads."""
+    def context(self, size, theme, look, extra=None, once=False, scale=1):
+        """A browser context at a size. storage_script sets the look and theme before the page loads.
+
+        `scale` is the number of pixels that the browser draws for each CSS pixel, in both directions.
+        """
         width, height = dims(size)
         ctx = self.browser.new_context(
             viewport={"width": width, "height": height},
@@ -167,6 +170,7 @@ class Run:
             contrast="more" if theme == "contrast" else "no-preference",
             reduced_motion="reduce",
             has_touch=is_phone(size),
+            device_scale_factor=scale,
             service_workers="allow" if self.args.simulated else "block",  # a worker's requests would pass the guard
         )
         if not self.args.simulated:
@@ -208,9 +212,9 @@ class Run:
         return settings
 
     @contextmanager
-    def browsing(self, size, theme, look, extra=None, once=False):
+    def browsing(self, size, theme, look, extra=None, once=False, scale=1):
         """A browser context that is closed when the block ends."""
-        ctx = self.context(size, theme, look, extra, once)
+        ctx = self.context(size, theme, look, extra, once, scale)
         try:
             yield ctx
         finally:

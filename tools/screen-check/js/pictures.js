@@ -21,11 +21,46 @@
     return g.getImageData(0, 0, image.width, image.height);
   },
 
+  // The lightness of the pixel that starts at index k, from 0 to 255.
+  lightness(data, k) {
+    return 0.2126 * data[k] + 0.7152 * data[k + 1] + 0.0722 * data[k + 2];
+  },
+
+  // Measures what is drawn on a PNG given as base64. Returns the lightness of the
+  // most common color, and the amount of ink. A pixel counts as a whole pixel of
+  // ink if it is as far from that color as white is from black, and as a part of
+  // one if it is nearer. If a drawing only moves, the amount stays almost the
+  // same, even if the browser smooths the edges in another way.
+  async inkOf(b64) {
+    const d = this.pixelsOf(await this.loadImage('data:image/png;base64,' + b64)).data;
+    const counts = new Array(256).fill(0);
+    for (let k = 0; k < d.length; k += 4) counts[Math.round(this.lightness(d, k))] += 1;
+    const ground = counts.indexOf(Math.max(...counts));
+    const ink = counts.reduce((sum, n, lightness) => sum + n * Math.abs(lightness - ground), 0) / 255;
+    return { ground, ink };
+  },
+
+  // Takes two PNG pictures as base64, and counts the pixels whose lightness
+  // differs by half of the scale or more. If the sizes differ, returns null. The
+  // browser can smooth an edge in another way when only an invisible background
+  // changes. That difference is fainter, so it does not count.
+  async changedPixels(pictures) {
+    const DIFFERS = 128; // on a scale from 0 to 255
+    const [a, b] = await Promise.all(
+      pictures.map(async (b64) => this.pixelsOf(await this.loadImage('data:image/png;base64,' + b64))),
+    );
+    if (a.width !== b.width || a.height !== b.height) return null;
+    let changed = 0;
+    for (let k = 0; k < a.data.length; k += 4)
+      if (Math.abs(this.lightness(a.data, k) - this.lightness(b.data, k)) >= DIFFERS) changed += 1;
+    return changed;
+  },
+
   // The average lightness of a PNG given as base64, 0 to 255 (the luminance weights on the stored values).
   async meanLuma(b64) {
     const d = this.pixelsOf(await this.loadImage('data:image/png;base64,' + b64)).data;
     let sum = 0;
-    for (let k = 0; k < d.length; k += 4) sum += 0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2];
+    for (let k = 0; k < d.length; k += 4) sum += this.lightness(d, k);
     return sum / (d.length / 4);
   },
 
