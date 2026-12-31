@@ -817,6 +817,19 @@ fn a_typed_number_that_ends_in_a_code_is_refused_even_if_it_is_in_use() -> TestR
     Ok(())
 }
 
+// With these settings, the copy number in `3150-2` would read as the label code
+// `2`. `read_settings` never gives these settings to a layout.
+#[test]
+fn a_copy_number_that_reads_as_a_code_is_refused() -> TestResult {
+    let codes = NonZeroU8::new(1).map_or(LabelCodes::Unused, LabelCodes::AfterRoadNumber);
+    let car = item(RecordType::Car, codes, "ATSF", "3150", "");
+    let items = BTreeMap::from([(NEWER.parse()?, car)]);
+    let new_car = add(NEW, &json!({ "road_name": "ATSF", "road_number": "3150" }));
+    let result = send(&items, codes, json!([new_car]))?;
+    assert_eq!(result, refused(ChangeProblem::ReadsAsLabelCode));
+    Ok(())
+}
+
 #[test]
 fn each_change_sees_the_changes_before_it() -> TestResult {
     let codes = after_number();
