@@ -547,7 +547,9 @@ you want to mention one anyway, put it under minor findings in one line; minor
 findings never hold a change. Wording a person reads (on a screen, in the
 translation files, or in a document) is a finding only when it is wrong,
 misleading, or breaks a stated rule (such as saying only what needs saying),
-never for being less precise than it could be. Wording is misleading only if
+never for being less precise than it could be. Comments and safety rules
+for trains do not have to be exact either. Trust the person who builds from a safety rule,
+and look for safety in the code and its tests. Wording is misleading only if
 a typical reader would believe something false, or do the wrong thing,
 because of it; name that false belief or wrong action. Leaving out something
 implied, obvious, or said in the same place is never a finding. Wording that
@@ -785,6 +787,10 @@ drive is full, so Dispatch-R stops the copy.` If several short sentences in a
 row give closely related facts and have no connecting word, mark those
 sentences. Suggest a sentence that joins the facts. If you split a sentence,
 make each part a whole sentence that does not open with "Or".
+
+Do not nitpick a sentence whose meaning is clear. Do not ask for a more exact
+word or a tighter claim, even in a safety rule for trains. You still mark a
+sentence that a person would not say.
 
 Then ask one more question of each sentence. Picture a programmer who runs
 model trains, explaining the code to a friend. Would that person write this
