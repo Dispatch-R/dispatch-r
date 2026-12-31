@@ -473,8 +473,9 @@ on its own from the repository root:
   Dispatch-R edited". The workflow is
   `.github/workflows/layout-round-trip.yml`.
 - The check scripts' own tests, each on a throwaway repository: every
-  `scripts/tests/test-*.sh` (`scripts/tests/test-mutation-settings.sh` needs
-  cargo-mutants and cargo-nextest), plus `python3 scripts/tests/test-check-private-terms.py`,
+  `scripts/tests/test-*.sh` (`sh scripts/tests/run-shell-tests.sh` runs them all,
+  and `scripts/tests/test-mutation-settings.sh` needs cargo-mutants and
+  cargo-nextest), plus `python3 scripts/tests/test-check-private-terms.py`,
   `python3 scripts/tests/test-check-personal-details.py`,
   `python3 scripts/tests/test-check-comment-density.py`
   (needs rustloc), `python3 scripts/tests/test-check-comment-wrap.py`,

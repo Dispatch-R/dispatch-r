@@ -605,14 +605,14 @@ repos:
       - id: script-tests
         alias: program-tests
         name: the check scripts' own tests
-        entry: sh -c 'status=0; for test in scripts/tests/test-*.sh; do sh "$test" || status=1; done; exit $status'
+        entry: sh scripts/tests/run-shell-tests.sh
         language: unsupported
         pass_filenames: false
         files: ^(scripts/|\.cargo/mutants\.toml$)
 
       # The test of the comments-only hook reads this file and the files in
-      # .vale. The other script tests take about a minute and a half, so a
-      # change to those files runs only this test.
+      # .vale. If you change one of those files and no script, this is the only
+      # shell test that runs. The others take more than a minute.
       - id: comments-only-script-test
         name: the comments-only hook reads each type of file
         entry: sh scripts/tests/test-comments-only.sh
