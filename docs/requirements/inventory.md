@@ -535,6 +535,19 @@ this file" there covers this file too.
   on the rails. If a list or a record is only for cars, the screen uses the word
   "car". If the list or the record is also for locomotives or other equipment,
   the screen uses "rolling stock".
+- **INV-60.** A car whose units share trucks, or cannot be run apart, is one
+  car with one label code. Its form has a section for the units. Each unit has
+  a letter. The units at the ends are A and B, and the units between them are
+  C, D, and onward, counted from the B end. A person can change the letters. A
+  person can type a length for each unit, or one for the whole car. The units
+  that have no length of their own share equally what is left of a typed
+  whole. If every unit has a length, the whole is their sum. If a person then
+  types a new whole, every unit's length changes in proportion. The person can
+  go back to the earlier lengths. A unit's length is its share of the car's
+  length, and not the size of the container it takes. Each unit can carry its
+  own loads (INV-24). A unit can have a road number of its own. A search for
+  any of these numbers finds the car. INV-44 checks each of these numbers for
+  duplicates. JMRI gets one car, under the road number of the car itself.
 - **INV-61.** A person can filter the list of rolling stock to the items whose
   facts do not fit together. The list gives the reason for each item in a few
   words. Examples are a length that is unusual for the type, or one that
