@@ -12,6 +12,7 @@
 //! - link the equipment record of a car or locomotive to its DCC record
 //! - count the locomotives
 //! - read and write the name and the description in a car's comment
+//! - list the usual lengths of each type of car
 //! - define the requests that add a car or change the values of a car
 
 // The workspace sets this too. Repeating it here keeps the rule if this crate's
@@ -19,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 mod car_changes;
+mod car_lengths;
 mod common_type;
 mod dcc_key_link;
 mod inventory_item;
@@ -37,6 +39,7 @@ mod suggested_codes;
 mod suggested_roles;
 
 pub use car_changes::{CarChange, CarValues, ChangeProblem};
+pub use car_lengths::{LengthUnit, common_lengths, usual_length};
 pub use common_type::CommonType;
 pub use dcc_key_link::RecordLinks;
 pub use inventory_item::{InventoryItem, ItemKeys, ItemPlace, NamedPlace, RecordKeys, ShopState};

@@ -14,6 +14,12 @@ example-form-number-hint = 48210…
 example-form-description-hint = Heritage unit…
 example-form-length-hint = 50…
 
+# Below the field for the length are buttons with common lengths. Screen readers
+# announce the first text as the name of this group of buttons. $length is a
+# number on a button, such as 50.
+example-form-common-lengths = Common lengths
+example-form-feet = { $length } ft
+
 # A person picks the unit of the length. Only screen readers read the word
 # "Unit".
 example-form-unit = Unit

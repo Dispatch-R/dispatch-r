@@ -92,13 +92,21 @@
   font-weight: 700;
 }
 
-.option-buttons input {
+.suggestion {
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.option-buttons input,
+.suggestion {
   border: 1px solid var(--quiet-text);
   border-radius: 1.5rem;
   background: var(--surface);
 }
 
-.option-buttons input:hover {
+.option-buttons input:hover,
+.suggestion:hover {
   background: var(--raised);
 }
 

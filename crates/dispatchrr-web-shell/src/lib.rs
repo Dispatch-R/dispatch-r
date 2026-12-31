@@ -17,6 +17,7 @@ pub mod picker;
 mod popup;
 pub mod requests;
 pub mod settings;
+pub mod suggestions;
 pub mod views;
 pub mod words;
 
