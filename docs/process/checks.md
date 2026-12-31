@@ -450,11 +450,13 @@ on its own from the repository root:
   the check yourself, use `python3 scripts/check-agent-wording.py FILE`.
 - Pull requests: `python3 scripts/open-pull-request.py` opens a pull request or
   replaces its description. If an agent's description fails the wording check,
-  the script changes nothing on GitHub. The script also refuses to open a pull
-  request for a branch that has a conflict with its base branch. If your branch
-  has a conflict with another open pull request, the script opens your pull
-  request and lists the files that have a conflict. To make only the checks, add
-  `--dry-run`.
+  the script changes nothing on GitHub. If the base branch has newer wording
+  rules or a newer version of Vale than your branch, the script does not open a
+  pull request. In that case, it also does not replace a description for an
+  agent. The script refuses to open a pull request for a branch that has a
+  conflict with its base branch. If your branch has a conflict with another open
+  pull request, the script opens your pull request and lists the files that have
+  a conflict. To make only the checks, add `--dry-run`.
 - Accessible documents: [markdownlint](https://github.com/DavidAnson/markdownlint)
   refuses a skipped heading level, a second top heading, bold text used as a
   heading, an image with no alt text, and link text such as "click here".
