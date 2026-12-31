@@ -33,7 +33,9 @@ case "$*" in
 esac
 """
 # The pretend `pre-commit` refuses the word "slop" if the setting for agents is on.
-# It stops with an error if the hook `vale-sync` did not run first.
+# It stops with an error if the hook `vale-sync` did not run first. If a test puts
+# an exit code in the file `vale-code`, the hook `vale` ends with that code. The real
+# pre-commit prints the exit code of a hook that failed, and then ends with status 1.
 PRE_COMMIT = """#!/bin/sh
 if [ "$2" = vale-sync ]; then
     touch "$TOOLS/synced"
@@ -45,7 +47,11 @@ if [ "$1 $2 $3" != "run vale --files" ] || ! [ -e "$TOOLS/synced" ]; then
     exit 1
 fi
 [ "$(git config dispatchr.agent)" = true ] || exit 0
-! grep -n slop "$4"
+code=$(cat "$TOOLS/vale-code" 2>/dev/null)
+if [ -n "$code" ] || grep -n slop "$4"; then
+    printf -- '- hook id: vale\\n- exit code: %s\\n' "${code:-1}"
+    exit 1
+fi
 """
 MARK = "\n\nAssisted-by: LLM\n"
 
@@ -166,6 +172,12 @@ class OpenPullRequest(unittest.TestCase):
         self.commit_from_main("main", {".vale.ini": "new\n"})
         self.assertIn("newer wording rules", self.run_script("--title", "My change", status=1))
 
+    def test_a_crash_of_vale_is_an_error(self):
+        (self.tools / "vale-code").write_text("2", encoding="utf-8")
+        said = self.run_script("--title", "My change", status=2)
+        self.assertIn("exit code: 2", said)
+        self.assertNotIn("refuses the description", said)
+
     def test_names_each_pull_request_with_a_conflict(self):
         first = self.other(3, {"car.txt": "theirs\n"})
         second = self.other(4, {"car.txt": "also\n"})
@@ -226,6 +238,11 @@ class OpenPullRequest(unittest.TestCase):
     def test_a_failure_to_fetch_the_wording_rules_is_an_error(self):
         (self.tools / "sync-error").write_text("no network", encoding="utf-8")
         self.assertIn("no network", self.run_script("--title", "My change", status=2))
+
+    def test_a_crash_of_pre_commit_is_an_error(self):
+        path = self.tools / "pre-commit"
+        path.write_text('#!/bin/sh\n[ "$2" = vale-sync ] || { echo "no settings file"; exit 1; }\n', encoding="utf-8")
+        self.assertIn("no settings file", self.run_script("--title", "My change", status=2))
 
     def test_a_failure_of_github_is_an_error(self):
         (self.tools / "open").unlink()
