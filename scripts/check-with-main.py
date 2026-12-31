@@ -30,8 +30,9 @@ prints the command that it would run there.
 
 If the script cannot reach the network, it prints a message and uses the main
 branch that you fetched last. If your Git (https://git-scm.com/) is older than
-2.38, the script prints a message and checks nothing. If cargo-mutants is missing
-and the script needs it, the check fails.
+2.38, the script prints a message and checks nothing. If you changed Rust code
+and cargo-mutants or cargo-nextest (https://nexte.st/) is missing, `mutants`
+fails. `push` fails too, unless the mutation tests have already passed.
 
 On a pull request, GitHub (https://github.com/) makes the same checks. Its merge
 queue also runs every test on the joined code. The script joins the branches with
@@ -244,6 +245,7 @@ def need(tool, advice):
 
 def need_cargo_mutants():
     need("cargo-mutants", "To install it, run `cargo install --locked cargo-mutants`.")
+    need("cargo-nextest", "To install it, run `cargo install --locked cargo-nextest`.")
 
 
 def test_mutants(newest, tree, dry_run):

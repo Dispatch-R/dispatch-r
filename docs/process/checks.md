@@ -446,7 +446,8 @@ on its own from the repository root:
   Dispatch-R edited". The workflow is
   `.github/workflows/layout-round-trip.yml`.
 - The check scripts' own tests, each on a throwaway repository: every
-  `scripts/tests/test-*.sh`, plus `python3 scripts/tests/test-check-private-terms.py`,
+  `scripts/tests/test-*.sh` (`scripts/tests/test-mutation-settings.sh` needs
+  cargo-mutants and cargo-nextest), plus `python3 scripts/tests/test-check-private-terms.py`,
   `python3 scripts/tests/test-check-personal-details.py`,
   `python3 scripts/tests/test-check-comment-density.py`
   (needs rustloc), `python3 scripts/tests/test-check-comment-wrap.py`,
@@ -554,12 +555,13 @@ on its own from the repository root:
   and main both have new code, the command compiles the two together. If an LLM
   agent pushes, a hook does the same for the pushed commit.
 - Rust lines with no test: `python3 scripts/check-with-main.py mutants` runs
-  [cargo-mutants](https://mutants.rs/) on the lines that you changed. The tool
-  breaks one of those lines at a time. If every test still passes after one of
-  those edits, the command fails. If an LLM agent pushes Rust code that has not
-  passed these tests, a hook refuses the push. The tests can take more than ten
-  minutes, because the tool runs the tests of the changed crate again for each
-  edit.
+  [cargo-mutants](https://mutants.rs/) on the lines that you changed. The command
+  also needs [cargo-nextest](https://nexte.st), which runs the tests but not the
+  doctests. cargo-mutants breaks one of those lines at a time. If every test still
+  passes after one of those edits, the command fails. If an LLM agent pushes Rust
+  code that has not passed these tests, a hook refuses the push. The tests can
+  take more than ten minutes, because the tool runs the tests of the changed
+  crate again for each edit.
 - Python lines with no test:
   `pre-commit run check-untested-lines --all-files --hook-stage manual` breaks
   the changed lines of a Python script one by one. After each edit, it runs the
@@ -583,10 +585,12 @@ on its own from the repository root:
   security advisories. If the check finds one at night, the nightly run fails. If
   the check finds one on a pull request, the run still passes.
 - Nightly only: `cargo mutants --workspace` (needs
-  [cargo-mutants](https://mutants.rs)) changes the code to see whether a test
-  fails. `sh scripts/save-sample-railroad.sh <JMRI folder>`, followed by the
-  tests, shows whether the newest [JMRI](https://www.jmri.org/) still saves files
-  that Dispatch-R can read.
+  [cargo-mutants](https://mutants.rs) and [cargo-nextest](https://nexte.st))
+  changes the code to see whether a test fails. If one of the mutation jobs takes
+  70 minutes or longer, it fails with a message about how to add another job.
+  `sh scripts/save-sample-railroad.sh <JMRI folder>`, followed by the tests,
+  shows whether the newest [JMRI](https://www.jmri.org/) still saves files that
+  Dispatch-R can read.
   `sh scripts/check-mirror.sh <mirror address>` fails when a commit has been
   on the main branch for more than a day and the project's mirror still does not
   have it.

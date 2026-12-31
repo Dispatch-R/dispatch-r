@@ -49,6 +49,7 @@ class CheckWithMain(unittest.TestCase):
         self.tools.mkdir()
         self.add_tool("cargo", CARGO)
         self.add_tool("cargo-mutants", "#!/bin/sh\n")
+        self.add_tool("cargo-nextest", "#!/bin/sh\n")
         self.environment = ENVIRONMENT | {"PATH": f"{self.tools}:{ENVIRONMENT['PATH']}"}
         self.git("init", "-q", "--bare", "-b", "main", str(self.top / "origin"), folder=self.top)
         self.git("clone", "-q", str(self.top / "origin"), str(self.clone), folder=self.top)
@@ -317,10 +318,13 @@ class CheckWithMain(unittest.TestCase):
         # cannot find the other tools of this computer.
         os.symlink(shutil.which("git"), self.tools / "git")
         self.environment["PATH"] = str(self.tools)
-        (self.tools / "cargo-mutants").unlink()
         self.commit("crates/mine.rs", "mine\n")
-        for step in ("mutants", "push"):
-            self.assertIn("cargo-mutants is not installed", self.run_script(step, 1))
+        for tool in ("cargo-nextest", "cargo-mutants"):
+            (self.tools / tool).unlink()
+            for step in ("mutants", "push"):
+                self.assertIn(f"{tool} is not installed", self.run_script(step, 1))
+
+            self.add_tool(tool, "#!/bin/sh\n")
 
         (self.tools / "cargo").unlink()
         self.commit_on_main("crates/main.rs", "main\n")
