@@ -197,8 +197,10 @@ owner, and every commit in a pull request is from
 that pull request. If the automatic checks fail on your pull request, fix it
 with a new commit on its branch. If auto-merge is on for the pull request, turn
 it off before you push. Then tell the person in a comment on the pull request.
-Push only to a repository whose owner has said you may; otherwise leave the
-branch ready for the person you are working for to publish.
+Open a pull request as ready for review. Turn it into a draft only while you
+still work on it, and mark it as ready when the work is finished. Push only to a
+repository whose owner has said you may; otherwise leave the branch ready for
+the person you are working for to publish.
 
 ## The mirror
 

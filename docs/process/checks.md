@@ -554,14 +554,6 @@ on its own from the repository root:
   can follow a link to a site that refuses automated visitors.
 - Tests: `cargo nextest run --workspace` ([cargo-nextest](https://nexte.st)) runs the
   tests. Run the doctests with `cargo test --doc --workspace`, because nextest skips them.
-- Finished checks: `python3 scripts/report-finished-checks.py` lists each draft
-  whose checks all passed. It also lists each pull request that conflicts with
-  its base branch. If a check on a pull request did not pass, that pull request
-  goes on the list half an hour after the check ended. To run the script, install
-  [gh](https://cli.github.com/) and sign in to GitHub. A workflow runs the script
-  about every ten minutes. If an LLM agent worked on a listed pull request, the
-  workflow writes a comment there. If GitHub does not answer, the script prints a
-  message and exits with status 0.
 - The merge queue: if a check fails in GitHub's merge queue, GitHub takes the pull
   request out of the queue. The workflow `.github/workflows/left-the-queue.yml` then
   writes the reason in a comment on the pull request.
@@ -643,7 +635,6 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-tools.py`,
   `python3 scripts/tests/test-find-related-passages.py`,
   `python3 scripts/tests/test-open-pull-request.py`,
-  `python3 scripts/tests/test-report-finished-checks.py`,
   `python3 scripts/tests/test-update-names.py`,
   `python3 scripts/tests/test-vale-in-tests.py` (needs Vale),
   `python3 scripts/tests/test-check-commit-wording.py` (needs Vale),
