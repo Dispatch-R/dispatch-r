@@ -31,9 +31,14 @@ pub(crate) fn check_codes(
 
     let code = &after.values.label_code;
     let is_new_code = before.is_none_or(|before| before.values.label_code != *code);
-    let has_code = |other: &ListedItem| !code.is_empty() && other.values.label_code == *code;
+    let has_code = |other: &ListedItem| {
+        other.values.label_code == *code || has_second_code(other, settings, code)
+    };
 
-    if is_new_code && let Some(item) = find_other(&has_code) {
+    if is_new_code
+        && !code.is_empty()
+        && let Some(item) = find_other(&has_code)
+    {
         return Err(ChangeProblem::CodeInUse { item });
     }
 
@@ -47,6 +52,24 @@ pub(crate) fn check_codes(
     }
 
     Ok(())
+}
+
+// If a car has the road number `12345-0042` and the comment `0043 red`, the
+// list shows only one of the two codes. Another car must not get the code that
+// the list leaves out.
+fn has_second_code(item: &ListedItem, settings: &LayoutSettings, code: &str) -> bool {
+    let values = &item.values;
+
+    if !values.road_number.contains(code) && !values.comment.contains(code) {
+        return false;
+    }
+
+    let entry = ItemEntry {
+        place: None,
+        road_number: &item.full_road_number(),
+        comment: &item.full_comment(),
+    };
+    settings.finds_code(&entry, code)
 }
 
 // The fields that decide which label code Dispatch-R reads for a car.

@@ -463,12 +463,7 @@ fn add_with_two_settings(
     place_codes: LabelCodes,
     now: &Value,
 ) -> Result<ChangesResult, Box<dyn Error>> {
-    let mut settings = settings(layout_codes);
-    let place = PlaceSettings {
-        label_codes: Some(place_codes),
-        ..PlaceSettings::default()
-    };
-    settings.places.insert("4".into(), place);
+    let settings = two_settings(layout_codes, place_codes);
     let changes: Vec<CarChange> = serde_json::from_value(json!([add(NEW, now)]))?;
     Ok(apply_changes(
         &BTreeMap::new(),
@@ -476,6 +471,44 @@ fn add_with_two_settings(
         &MadeUpLimits,
         &changes,
     ))
+}
+
+fn two_settings(layout_codes: LabelCodes, place_codes: LabelCodes) -> LayoutSettings {
+    let mut settings = settings(layout_codes);
+    let place = PlaceSettings {
+        label_codes: Some(place_codes),
+        ..PlaceSettings::default()
+    };
+    settings.places.insert("4".into(), place);
+    settings
+}
+
+// The boxcar has the label code `0042` and a second code, `0050`. The second
+// code is at the start of the comment or after the road number.
+#[test]
+fn a_second_code_of_an_item_is_taken() -> TestResult {
+    let id: PermanentId = BOXCAR.parse()?;
+    let codes = after_number();
+    let mut items = layout(codes)?;
+    let boxcar = items.get_mut(&id).ok_or("no boxcar")?;
+    boxcar.values.comment = "0050 paint".into();
+    let now = json!({ "road_name": "SP", "road_number": "1", "label_code": "0050" });
+    let changes: Vec<CarChange> = serde_json::from_value(json!([add(NEW, &now)]))?;
+    let apply = |items: &Items, settings| apply_changes(items, &settings, &MadeUpLimits, &changes);
+
+    let result = apply(&items, two_settings(codes, in_comment()));
+    assert_eq!(result, refused(ChangeProblem::CodeInUse { item: id }));
+
+    // If no place on the layout keeps label codes in comments, `0050` is only a
+    // number.
+    changed(apply(&items, settings(codes)))?;
+
+    let mut items = layout(in_comment())?;
+    let boxcar = items.get_mut(&id).ok_or("no boxcar")?;
+    boxcar.values.road_number = "12345-0050".into();
+    let result = apply(&items, two_settings(in_comment(), codes));
+    assert_eq!(result, refused(ChangeProblem::CodeInUse { item: id }));
+    Ok(())
 }
 
 #[test]

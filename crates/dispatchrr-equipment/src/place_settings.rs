@@ -218,10 +218,21 @@ impl LayoutSettings {
     /// Finds out whether any setting on the layout reads a code from the item
     /// other than `code`.
     pub fn finds_other_code(&self, item: &ItemEntry<'_>, code: &str) -> bool {
-        self.settings_in_use()
-            .iter()
-            .filter_map(|&form| self.read_moved_code(item, form)?.1)
-            .any(|found| found != code)
+        self.all_codes(item).iter().any(|found| found != code)
+    }
+
+    /// Finds out whether any setting on the layout reads `code` from the item.
+    /// An item can have one code after the road number and another code in the
+    /// comment.
+    pub fn finds_code(&self, item: &ItemEntry<'_>, code: &str) -> bool {
+        self.all_codes(item).iter().any(|found| found == code)
+    }
+
+    fn all_codes(&self, item: &ItemEntry<'_>) -> Vec<String> {
+        let settings = self.settings_in_use().into_iter();
+        settings
+            .filter_map(|form| self.read_moved_code(item, form)?.1)
+            .collect()
     }
 
     // Looks for a code that the item got at another place. Skips road numbers,
