@@ -231,17 +231,46 @@
     );
   },
 
-  // `control` is a link to an element of this page. If that element shows that it
-  // has the focus and a person can see the whole element, the function returns
-  // true.
-  // For example, a message above a form can link to a field with a mistake. If
-  // the field is already on the screen, a click on the link moves only the
-  // keyboard focus.
-  focusFollowedLink(control) {
+  // Saves what the page looks like before the tool clicks `control`. After
+  // the click, the tool compares the page with this saved copy.
+  rememberPage(control) {
+    this.rememberTexts();
+    const target = this.linkTarget(control);
+    // An earlier click can leave the focus on the target, and the page then
+    // already draws the outline. The tool takes the focus away, so that it can
+    // see the outline appear.
+    if (target && target === document.activeElement) target.blur();
+    window.__scTargetOutline = target && this.outline(target);
+  },
+
+  // Returns the element of this page that the link `control` goes to. If
+  // `control` is not a link to an element of this page, returns null.
+  linkTarget(control) {
     const link = document.querySelector('a[href^="#"][data-control="' + control + '"]');
+    return link && document.getElementById(link.getAttribute('href').slice(1));
+  },
+
+  // Returns the style of the outline that a person can see around the element.
+  // If there is no such outline, returns ''.
+  outline(e) {
+    const c = getComputedStyle(e);
+    const seen = c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 1 && this.rgba(c.outlineColor)[3] > 0;
+    return seen ? [c.outlineStyle, c.outlineWidth, c.outlineColor].join(' ') : '';
+  },
+
+  // `control` is a link to an element of this page, such as a link from a message
+  // above a form to a field with a mistake. If the field is already on the screen,
+  // a click on the link moves only the keyboard focus. If the element shows that
+  // it has the focus and a person can see the whole element, the function returns
+  // true.
+  focusFollowedLink(control) {
     const target = document.activeElement;
-    const isTarget = link && target.id && link.getAttribute('href') === '#' + target.id;
-    return Boolean(isTarget) && target.matches(':focus-visible') && this.isInFullView(target);
+    if (this.linkTarget(control) !== target) return false;
+    // After a mouse click, a browser may not match `:focus-visible` on a group
+    // that got the focus, but the page can still draw an outline around the group.
+    const outline = this.outline(target);
+    const showsFocus = target.matches(':focus-visible') || (outline && outline !== window.__scTargetOutline);
+    return Boolean(showsFocus) && this.isInFullView(target);
   },
 
   // Returns true if the whole element is on the screen and nothing covers its
