@@ -223,6 +223,8 @@ on its own from the repository root:
   that are too long, too tangled, or nested too deeply (limits in `clippy.toml`),
   about names that would fit any variable, such as `tmp`, about errors that are dropped, about
   a `sleep`, and about leftover `dbg!` and `println!` in library code.
+  If a test waits for the server without the function `assert_exit_code`, clippy
+  warns too. That function also checks the exit code.
 - Python, everywhere in the repository: `pip install -r tools/requirements-dev.txt`,
   then [ruff](https://docs.astral.sh/ruff/)'s `pre-commit run ruff-check --all-files` and
   `pre-commit run ruff-format --all-files` (limits and rules in `ruff.toml`,

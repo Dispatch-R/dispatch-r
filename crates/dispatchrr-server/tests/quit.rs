@@ -4,6 +4,8 @@
 #![cfg(unix)]
 
 mod common;
+#[path = "common/exit_code.rs"]
+mod exit_code;
 #[path = "../../dispatchrr-server-shell/tests/common/folder_contents.rs"]
 mod folder_contents;
 #[path = "common/layout_database.rs"]
@@ -15,11 +17,11 @@ use std::fs;
 
 use common::copy_layout;
 use dispatchrr_layout_data::{LayoutDatabase, SaveMark};
+use exit_code::assert_exit_code;
 use folder_contents::contents;
 use layout_database::{LAYOUT_ID, set_up_layout};
 use server::{LONGEST_WAIT, Server, TestResult, start, write_install_settings};
 use tokio::process::Command;
-use tokio::time::timeout;
 
 // Reads the log up to the line with `words`. Nobody has asked the server to
 // quit yet.
@@ -43,12 +45,6 @@ async fn send(signal: &str, server: &mut Server) -> TestResult {
     Ok(())
 }
 
-async fn wait_for_end(mut server: Server) -> TestResult {
-    let status = timeout(LONGEST_WAIT, server.program.wait()).await??;
-    assert!(status.success(), "{status}");
-    Ok(())
-}
-
 #[tokio::test]
 async fn a_new_layout_opens_and_its_own_files_stay_the_same() -> TestResult {
     let folder = tempfile::tempdir()?;
@@ -61,7 +57,7 @@ async fn a_new_layout_opens_and_its_own_files_stay_the_same() -> TestResult {
     wait_while_running(&mut server, "the layout is open for changes").await?;
     assert!(layout.join("dispatch-r/in-use.json").exists());
     send("TERM", &mut server).await?;
-    wait_for_end(server).await?;
+    assert_exit_code(server, 0).await?;
 
     let mut after = contents(&layout)?;
     after.retain(|path, _| !path.starts_with(layout.join("dispatch-r")));
@@ -82,7 +78,7 @@ async fn a_layout_that_is_set_up_has_a_copy_after_the_server_stops() -> TestResu
     wait_while_running(&mut server, "the layout is open for changes").await?;
     assert!(layout.join("dispatch-r/in-use.json").exists());
     send("INT", &mut server).await?;
-    wait_for_end(server).await?;
+    assert_exit_code(server, 0).await?;
 
     let mut after = contents(&layout)?;
     let copy = after.remove(&layout.join("dispatch-r/layout-1.sqlite3"));
@@ -110,8 +106,7 @@ async fn a_last_copy_that_fails_ends_the_server_with_an_error() -> TestResult {
     wait_while_running(&mut server, "the layout is open for changes").await?;
     send("INT", &mut server).await?;
     server.wait_for("could not copy the last changes").await?;
-    let status = timeout(LONGEST_WAIT, server.program.wait()).await??;
-    assert_eq!(status.code(), Some(1));
+    assert_exit_code(server, 1).await?;
     Ok(())
 }
 
@@ -134,7 +129,7 @@ async fn a_second_signal_ends_the_wait() -> TestResult {
     server.wait_for("will quit after it copies").await?;
     send("INT", &mut server).await?;
     server.wait_for("quit before it finished copying").await?;
-    wait_for_end(server).await?;
+    assert_exit_code(server, 0).await?;
     assert_eq!(contents(&layout)?, before);
     Ok(())
 }
