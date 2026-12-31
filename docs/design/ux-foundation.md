@@ -97,6 +97,11 @@ varied, made-up examples, never one person's setup.
   side column or the tabs, never again in the body.
 - **Every view has its own address,** so it can be bookmarked, saved to a
   phone's home screen, or sent to someone.
+- **If a backup fails twice in a row,** every view shows a line of text with the
+  time of the last backup. The line is in the top bar. If the bar has no room
+  for the line, the line is below the bar. If a screen has train controls and
+  the bar has no room, that screen does not show the line. The line would push
+  the controls down.
 - **Track power shows in the top bar** as a lamp that is lit or dark. Switching
   power is a tap on the switch, for people with the permission to switch
   power; a second tap that would switch it back on within a short time is

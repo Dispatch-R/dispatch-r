@@ -2,10 +2,10 @@
 //! looks like a wooden letter board. The bottom bar looks like a steel panel,
 //! and the settings panel looks like a card from a file drawer.
 //!
-//! TODO: Draw the Home page, the list of cars, the search box, the forms, and
-//! the pickers. This look has no styles for them yet. For example, a filter
-//! button looks the same whether it is on or off. Until these parts are drawn,
-//! only example pages should offer this look.
+//! TODO: Draw the Home page, the list of cars, the search box, the forms, the
+//! pickers, and the message about failed backups. This look has no styles for
+//! them yet. For example, a filter button looks the same whether it is on or
+//! off. Until these parts are drawn, only example pages should offer this look.
 
 // The workspace forbids unsafe code too. If this crate's Cargo.toml stops using
 // the workspace lints, this line still forbids unsafe code.

@@ -17,6 +17,7 @@ dispatchrr-core = { path = "../dispatchrr-core" }
 futures-timer = { version = "3.0.4", features = ["wasm-bindgen"] }
 futures-util = { version = "0.3.31", default-features = false }
 gloo-net = { version = "0.8", default-features = false, features = ["http"] }
+serde_json = "1"
 # Dioxus (https://dioxuslabs.com/) fails to build unless the `Location` feature
 # of web-sys is on.
 web-sys = { version = "0.3", features = [

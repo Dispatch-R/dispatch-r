@@ -3,7 +3,7 @@
 
 use dioxus::prelude::*;
 use dispatchrr_core::{FluentArgs, TextFile};
-use dispatchrr_web_shell::words::{Words, date_and_time, message, message_with};
+use dispatchrr_web_shell::words::{Words, date_and_time, message, message_with, time_or_day};
 use gibberish::untranslated_text;
 
 #[path = "common/gibberish.rs"]
@@ -43,14 +43,20 @@ fn a_value_fills_the_gap_in_a_message() {
 
 #[component]
 fn DateWithoutWords() -> Element {
-    let problem = date_and_time(0.0).err();
-    rsx! { {problem.map(|problem| problem.to_string())} }
+    let problems = [date_and_time(0.0).err(), time_or_day(0).err()];
+    let problems = problems.map(|problem| problem.map(|problem| problem.to_string()));
+    rsx! {
+        for problem in problems {
+            p { {problem} }
+        }
+    }
 }
 
 #[test]
 fn a_page_without_words_cannot_write_a_date() {
     let page = dioxus_ssr::render_element(rsx! { DateWithoutWords {} });
-    assert_eq!(page, "the page has no language");
+    let problem = "<p>the page has no language</p>";
+    assert_eq!(page, problem.repeat(2));
 }
 
 #[test]

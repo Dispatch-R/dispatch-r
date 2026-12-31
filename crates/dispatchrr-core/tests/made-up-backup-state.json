@@ -1,0 +1,8 @@
+{
+  "was_tried": true,
+  "failure": {
+    "reason": "folder_disk_full",
+    "failed_tries": 2,
+    "last_backup": 1798402920000
+  }
+}

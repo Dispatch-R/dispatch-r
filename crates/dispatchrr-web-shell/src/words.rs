@@ -9,7 +9,7 @@ use dispatchrr_core::{
     FluentArgs, LanguageIdentifier, MessageError, TextFile, TextFileError, TextLookup,
 };
 
-use crate::browser::date_and_time_in;
+use crate::browser::{date_and_time_in, time_or_day_in};
 
 /// The text files of this crate.
 pub const TEXT_FILES: &[TextFile] = &[
@@ -95,11 +95,32 @@ pub type DateAndTime = fn(f64) -> Result<(String, String)>;
 ///
 /// If the page does not provide the [`Words`], this function returns an error.
 pub fn date_and_time(milliseconds: f64) -> Result<(String, String)> {
-    let words = try_consume_context::<Words>();
-    let language = words.as_ref().and_then(Words::language);
-    let language = language.ok_or_else(|| anyhow!("the page has no language"))?;
+    let language = page_language()?;
 
     // The first call takes about 50 milliseconds on a slow phone. Call this
     // function only if a person needs to see the date.
-    Ok(date_and_time_in(&language.to_string(), milliseconds))
+    Ok(date_and_time_in(&language, milliseconds))
+}
+
+/// Has the type of [`time_or_day`]. A screen stores such a function as a value.
+/// A test can then use a function of its own.
+pub type TimeOrDay = fn(i64) -> Result<String>;
+
+/// If the time is from today, writes the time of day, such as "9:42 AM". Writes
+/// any other time as a day, such as "Thu, Nov 26". `milliseconds` counts from
+/// the start of 1970. This function works only in a browser.
+///
+/// # Errors
+///
+/// If the page does not provide the [`Words`], or if the time is millions of
+/// years away, this function returns an error.
+pub fn time_or_day(milliseconds: i64) -> Result<String> {
+    Ok(time_or_day_in(&page_language()?, milliseconds)?)
+}
+
+fn page_language() -> Result<String> {
+    let words = try_consume_context::<Words>();
+    let language = words.as_ref().and_then(Words::language);
+    let language = language.ok_or_else(|| anyhow!("the page has no language"))?;
+    Ok(language.to_string())
 }

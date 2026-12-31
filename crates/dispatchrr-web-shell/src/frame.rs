@@ -4,6 +4,7 @@
 use dioxus::prelude::*;
 use dispatchrr_core::MessageError;
 
+use crate::backup_message::{BackupLine, BackupSpeech};
 use crate::bottom_bar::draw_bar;
 use crate::browser::focus_view;
 use crate::icons::{HOME_ICON, draw_icon};
@@ -94,26 +95,32 @@ pub fn show_frame(
             // person clicks the page or moves the keyboard focus there.
             onclick: move |_| close_popup(open),
             onfocusin: move |_| close_popup(open),
-            header { class: "top-bar", "data-topbar": "", "data-chrome": "",
-                a {
-                    href: "#view",
-                    class: "skip-link",
-                    "data-control": "skip",
-                    // The browser normally adds `#view` to the web address when
-                    // someone clicks this link. Dispatch-R would then try to
-                    // open a view named `view`. This link leaves the address
-                    // alone and moves the keyboard focus to the open view.
-                    onclick: |click| {
-                        click.prevent_default();
-                        focus_view();
-                    },
-                    {skip}
+            header { class: "page-top",
+                div { class: "top-bar", "data-topbar": "", "data-chrome": "",
+                    a {
+                        href: "#view",
+                        class: "skip-link",
+                        "data-control": "skip",
+                        // The browser normally adds `#view` to the web address
+                        // when someone clicks this link. Dispatch-R would then
+                        // try to open a view named `view`. This link leaves the
+                        // address alone and moves the keyboard focus to the
+                        // open view.
+                        onclick: |click| {
+                            click.prevent_default();
+                            focus_view();
+                        },
+                        {skip}
+                    }
+                    // TODO: Show the layout's name here too. A person can then
+                    // tell which layout the page belongs to. See UI-15 in
+                    // docs/requirements/screens.md.
+                    {program}
+                    BackupLine { in_top_bar: true }
+                    {settings}
                 }
-                // TODO: Show the layout's name here too. A person can then tell
-                // which layout the page belongs to. See UI-15 in
-                // docs/requirements/screens.md.
-                {program}
-                {settings}
+                BackupLine { in_top_bar: false }
+                BackupSpeech {}
             }
             {list}
             {view}

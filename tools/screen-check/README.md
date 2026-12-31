@@ -69,12 +69,14 @@ python tools/screen-check/check.py --list-checks
 To check Dispatch-R's web page, first build the page as
 [its README](../../crates/dispatchrr-web/README.md) describes. The Find page needs a list of cars and
 locomotives, but the server below only hands out files. Copy the page and add a made-up list before
-you start the server:
+you start the server. Also add a made-up report of failed backups. The page that the
+tool checks then has the line about failed backups.
 
 ```sh
-mkdir -p /tmp/web-page/api/v0/equipment
+mkdir -p /tmp/web-page/api/v0/equipment /tmp/web-page/api/v0/layout
 cp -r target/dx/dispatchrr-web/release/web/public/. /tmp/web-page
 cp crates/dispatchrr-inventory/tests/made-up-list.json /tmp/web-page/api/v0/equipment/items
+cp crates/dispatchrr-core/tests/made-up-backup-state.json /tmp/web-page/api/v0/layout/backup
 ```
 
 Then run these commands in two terminals:

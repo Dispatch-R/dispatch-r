@@ -13,15 +13,19 @@ use gloo_net::http::Request;
 use web_sys::js_sys::Intl::{
     DateTimeFormatOptions, DayFormat, MonthFormat, NumericFormat, WeekdayFormat,
 };
-use web_sys::js_sys::{Date, Function};
+use web_sys::js_sys::{Date, Function, Number, TryFromIntError};
 use web_sys::wasm_bindgen::JsCast;
 use web_sys::wasm_bindgen::prelude::Closure;
 use web_sys::{AbortController, FocusOptions, HtmlElement, MediaQueryList, Storage};
 
+use crate::backup_message::Backups;
 use crate::frame::{Job, STYLE_SHEET, show_frame};
 use crate::looks::{LOOK_SETTING, Look, find_look};
 use crate::settings::{Settings, THEME_SETTING, Theme, saved_as};
 use crate::words::Words;
+
+// If the screen is this wide, the top bar has room for a short text.
+const WIDE_BAR: &str = "(min-width: 43.75em)";
 
 /// Reads the web address and draws the matching view in the reader's language.
 /// Call this function once, in the page's root component. The CSS in
@@ -51,6 +55,13 @@ pub fn show_page(
     };
     use_context_provider(|| words);
     let fragment = use_fragment();
+    let backups = try_use_context::<Backups>();
+    let has_wide_bar = use_media(WIDE_BAR);
+    use_effect(move || {
+        if let Some(backups) = backups {
+            backups.set_has_wide_bar(has_wide_bar());
+        }
+    });
     // `document::Style` puts the CSS on the page once and ignores later
     // changes. When a person picks another look, `use_look` replaces the CSS.
     let look_style_sheet = use_hook(|| {
@@ -126,14 +137,7 @@ fn use_look(looks: &'static [Look]) -> Signal<&'static str> {
 // another device, that device should show the same colors.
 fn use_theme() -> Signal<Theme> {
     let theme = use_signal(saved_theme);
-    let mut asked = use_signal(device_asks_for_contrast);
-    let follow = use_callback(move |()| asked.set(device_asks_for_contrast()));
-
-    use_hook(|| {
-        if let Some(query) = contrast_query() {
-            query.set_onchange(Some(&listen(move || follow.call(()))));
-        }
-    });
+    let asked = use_media("(prefers-contrast: more)");
 
     use_effect(move || {
         let theme = theme();
@@ -168,13 +172,24 @@ fn saved(setting: &str) -> Option<String> {
     storage()?.get_item(&saved_as(setting)).ok()?
 }
 
-fn device_asks_for_contrast() -> bool {
-    contrast_query().is_some_and(|query| query.matches())
+// Follows a media query, such as `(min-width: 43.75em)`. The signal is true
+// while the query matches.
+fn use_media(query: &'static str) -> Signal<bool> {
+    let matches = move || media_query(query).is_some_and(|query| query.matches());
+    let mut is_match = use_signal(matches);
+    let follow = use_callback(move |()| is_match.set(matches()));
+
+    use_hook(|| {
+        if let Some(query) = media_query(query) {
+            query.set_onchange(Some(&listen(move || follow.call(()))));
+        }
+    });
+
+    is_match
 }
 
-fn contrast_query() -> Option<MediaQueryList> {
-    let window = web_sys::window()?;
-    window.match_media("(prefers-contrast: more)").ok()?
+fn media_query(query: &str) -> Option<MediaQueryList> {
+    web_sys::window()?.match_media(query).ok()?
 }
 
 fn storage() -> Option<Storage> {
@@ -346,6 +361,24 @@ pub(crate) fn date_and_time_in(language: &str, milliseconds: f64) -> (String, St
     let date = moment.to_locale_date_string(language, &date_format);
     let time = moment.to_locale_time_string_with_options(language, &time_format);
     (date.into(), time.into())
+}
+
+/// Writes a time from today as a time of day, such as `9:42 AM`. Writes any
+/// other time as a day, such as `Thu, Nov 26`. See
+/// [`time_or_day`](crate::words::time_or_day).
+pub(crate) fn time_or_day_in(language: &str, milliseconds: i64) -> Result<String, TryFromIntError> {
+    let milliseconds = Number::try_from(milliseconds)?;
+    let moment = Date::new(&milliseconds);
+
+    if moment.to_date_string() == Date::new_0().to_date_string() {
+        return Ok(date_and_time_in(language, milliseconds.value_of()).1);
+    }
+
+    let format = DateTimeFormatOptions::new();
+    format.set_weekday(WeekdayFormat::Short);
+    format.set_month(MonthFormat::Short);
+    format.set_day(DayFormat::Numeric);
+    Ok(moment.to_locale_date_string(language, &format).into())
 }
 
 fn find(selector: &str) -> Option<HtmlElement> {

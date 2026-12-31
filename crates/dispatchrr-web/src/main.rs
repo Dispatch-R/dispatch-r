@@ -8,11 +8,12 @@ use dioxus::prelude::*;
 use dispatchrr_core::TextFile;
 use dispatchrr_inventory_screens::{LayoutItems, SHOP};
 use dispatchrr_web_shell::Home;
+use dispatchrr_web_shell::backup_message::Backups;
 use dispatchrr_web_shell::browser::{download, show_page};
 use dispatchrr_web_shell::frame::Job;
 use dispatchrr_web_shell::looks::Look;
 use dispatchrr_web_shell::requests::RequestTimes;
-use dispatchrr_web_shell::words::{self, date_and_time};
+use dispatchrr_web_shell::words::{self, date_and_time, time_or_day};
 
 const JOBS: &[Job] = &[SHOP];
 
@@ -37,6 +38,7 @@ fn show_markers() {
 }
 
 fn page() -> Element {
+    use_context_provider(|| Backups::new(download, time_or_day, RequestTimes::default()));
     use_context_provider(|| LayoutItems::new(download, date_and_time, RequestTimes::default()));
     let style_sheet = dispatchrr_inventory_screens::STYLE_SHEET;
     show_page(&text_files(), style_sheet, LOOKS, Home, JOBS)

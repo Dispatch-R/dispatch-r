@@ -23,9 +23,6 @@
 //! SQLite database. It cannot read a database that Dispatch-R has locked, so
 //! this project needs its own code. A person would also need Litestream to
 //! restore a copy that Litestream made.
-//!
-//! TODO: show on the web page that a copy failed. The page can already ask the
-//! server for the [`BackupReport`].
 
 use std::error::Error;
 use std::path::PathBuf;

@@ -18,6 +18,17 @@ web-shell-no-such-view-title = Page not found - Dispatch-R
 web-shell-no-such-view = There is no page at this address.
 web-shell-go-home = Go to Home
 
+# Dispatch-R saves each change on its own computer. It then copies the change into
+# the layout's folder. The screen calls that copy a backup. If backups fail, the
+# page shows one of the two texts below. $time is a time of day, such as
+# 9:42 AM. If the last backup is not from today, $time is a day, such as
+# Thu, Nov 26. The second text is for a layout that has never had a backup.
+web-shell-backup-since = No backup since { $time }
+web-shell-backup-none = No backup yet
+
+# Screen readers announce this when backups work again.
+web-shell-backup-works = Every change has a backup.
+
 # The first link on every page. With this link, keyboard users can skip the list
 # of jobs.
 web-shell-skip = Skip to the main content
