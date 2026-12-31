@@ -18,9 +18,10 @@
 # script stops at once. The slow checks run after every quick check has passed.
 # If a slow check fails, the other slow checks still run. Before the quick
 # checks start, scripts/check-tools.py looks for the tools that the checks need.
-# If a tool is missing, scripts/run-checks.sh stops at once. Do not edit files
-# during the run. If a file changes while a check runs, pre-commit reports that
-# the check failed.
+# If a tool is missing, scripts/run-checks.sh stops at once. In an LLM agent's
+# clone, it also stops at once if a git hook is missing. Do not edit files during
+# the run. If a file changes while a check runs, pre-commit reports that the
+# check failed.
 #
 # This script starts pre-commit several times. A Makefile or just
 # (https://just.systems/) could do that too. But then you would have to install

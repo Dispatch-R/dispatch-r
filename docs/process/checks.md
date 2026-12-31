@@ -546,7 +546,9 @@ on its own from the repository root:
   on everything, and `pre-commit install` makes git run them for you, before
   each commit, before each push, on each commit message, and after each commit.
   Add `-f` to replace hooks installed some other way, and run it again when the
-  types of hook in `default_install_hook_types` change.
+  types of hook in `default_install_hook_types` change. In an LLM agent's clone,
+  `scripts/run-checks.sh` stops at once if one of these hooks is missing. To look
+  for the hooks yourself, run `sh scripts/check-git-hooks.sh`.
 - Review gate, for LLM agents: after you run `pre-commit install`, Claude Code
   cannot commit a change until a reviewer has passed it. The review covers every
   change made since the last commit. The steps of a review are in
