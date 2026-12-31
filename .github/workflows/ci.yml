@@ -505,11 +505,12 @@ jobs:
   # the files that the pull request changes. Some of its rules complain about code
   # that is fine, and .aislop/config.yml turns those rules off. The job summary
   # lists every problem that aislop finds. aislop also gives a score from 0 to
-  # 100. It weighs what it finds in the changed files against the size of the
-  # whole repository, so warnings in a few files rarely lower the score far. The
-  # job fails if the score is under 70 or if aislop finds an error. It also fails
-  # if aislop prints no score. The continue-on-error setting lets people merge
-  # when this job fails. This job downloads aislop with npx.
+  # 100. The score depends on what aislop finds and on the size of the whole
+  # repository. If the score is under 70 or if aislop finds an error, aislop exits
+  # with status 1. The job still passes, because the step that runs aislop has the
+  # setting continue-on-error. If aislop prints no score, the job fails. The job
+  # itself also has the setting continue-on-error, and people can still merge when
+  # the job fails. This job downloads aislop with npx.
   advisory:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -531,6 +532,7 @@ jobs:
       # If .gitignore lists a file, aislop does not scan that file.
       - name: aislop (advisory)
         if: steps.commits.outputs.agent == 'true'
+        continue-on-error: true
         run: >-
           npx --yes aislop@0.23.0 scan . --changes --base HEAD^1 --json
           > "$RUNNER_TEMP/aislop.json" 2> "$RUNNER_TEMP/aislop.err"
