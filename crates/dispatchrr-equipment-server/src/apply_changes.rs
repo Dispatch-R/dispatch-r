@@ -11,7 +11,7 @@ use dispatchrr_equipment::{
 };
 use serde_json::{Map, Value};
 
-use crate::check_codes::check_codes;
+use crate::check_codes::{check_codes, check_new_label_code};
 use crate::copy_numbers::{loses_copy_number, with_copy_number};
 
 /// A car or locomotive on the layout.
@@ -154,6 +154,13 @@ fn apply_change(
             )
         }
     };
+
+    // If a person types a label code as part of the road number, the change is
+    // refused. An example is the `4207` in `3150-4207`. If the layout writes
+    // copy numbers in parentheses, `check_codes` would not find the code in
+    // `3150-4207-(2)`. The code is checked here, before the copy number is
+    // added.
+    check_new_label_code(settings, before, &after)?;
 
     // A person can take the `-2` off `3150-2`. If another item has `3150`,
     // `check_codes` refuses the change. A new copy number would not be what the
