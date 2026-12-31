@@ -529,6 +529,12 @@ on its own from the repository root:
   `.pre-commit-config.yaml`, and `scripts/tests/review-gate-callers.txt`) uses
   an option the gate no longer has.
 - Editors: `.editorconfig` sets encoding, line ends, and indentation.
+- Plain files. The commit checks refuse a JSON or YAML file that does not parse.
+  They refuse a file with a merge mark. They also refuse a missing final newline
+  and trailing spaces, and they repair those two in your file. Stage the repaired
+  file, and commit again. Some test data, license files, and one file that ESLint
+  writes are left alone. The comments in `.pre-commit-config.yaml` name them.
+  Trailing spaces stay in Markdown.
 - Before a commit: pre-commit runs the fast checks on what is staged
   (`.pre-commit-config.yaml`). `pre-commit run --all-files` runs the fast checks
   on everything, and `pre-commit install` makes git run them for you, before

@@ -33,12 +33,37 @@ repos:
         # Cargo and npm write the lockfiles, and JMRI (https://www.jmri.org/)
         # saved the techline and mega layouts. These files may be over 100 KB.
         exclude: ^(Cargo\.lock|tools/screen-check/lint/package-lock\.json|crates/jmri-records/tests/layouts/(techline\.jmri/operations/OperationsLocationRoster|mega\.jmri/(roster|operations/\w+))\.xml)$
+      # A data file with a mistake in it can sit in the repository until the day a
+      # program reads it. Some tests need a file that is broken, or a file whose
+      # bytes must not change. The next five hooks leave such files alone. They
+      # skip test data, license files, which are copies, and
+      # eslint-suppressions.json, which ESLint (https://eslint.org/) writes. The
+      # test data is named in the pattern below. It holds no code and no
+      # Markdown. The hook taplo checks TOML files.
+      - id: check-json
+        exclude: &kept-files ^((crates/[^/]+|agent-workflow/plugin/hooks|\.ast-grep)/tests/(?!.*\.(rs|py|md)$)|scripts/tests/review-gate-callers\.txt$|(.*/)?LICENSE[^/]*$|tools/screen-check/lint/eslint-suppressions\.json$)
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+        exclude: *kept-files
+      - id: check-merge-conflict
+        # Without this option, the hook looks only while git is merging.
+        args: [--assume-in-merge]
+        exclude: *kept-files
+      # .editorconfig asks editors for a final newline and no trailing spaces.
+      # The next two hooks check for the same things, and they change a file
+      # that lacks one. The line ends in a commit are set by .gitattributes.
+      - id: end-of-file-fixer
+        exclude: *kept-files
+      - id: trailing-whitespace
+        # The settings in .editorconfig leave Markdown alone too. In Markdown,
+        # two spaces at the end of a line start a new line.
+        exclude: *kept-files
+        exclude_types: [markdown]
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # frozen: v0.12.0.1-1
     hooks:
       - id: shellcheck
-        files: ^scripts/.*\.sh$
 
   # Checks the wording of our documents and code comments. In Rust, JavaScript,
   # Python (https://www.python.org/), and shell files, the hook checks the strings
