@@ -410,7 +410,7 @@ class Runs(unittest.TestCase):
     """The run on main has to find a mistake that got through because a needed job was skipped."""
 
     def test_a_run_starts_after_every_push_to_main(self):
-        self.assertEqual(WORKFLOW["on"]["push"], {"branches": ["main"]})
+        self.assertEqual(WORKFLOW["on"]["push"], {"branches": ["main", "trial/**"]})
 
     def test_the_runs_on_main_take_turns(self):
         """If each merge canceled the run before it, the last known good commit would fall behind during a busy hour."""

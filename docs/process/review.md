@@ -3,11 +3,12 @@
 Nothing is committed to Dispatch-R until someone who did not do the work has
 tried to find what is wrong with it (requirement PROJ-6 in
 [REQUIREMENTS.md](../REQUIREMENTS.md)). Documents are reviewed in the same way
-as code. The one exception is a repository's owner with nobody else to ask:
-the decision is then the owner's. "Steps for every change" in
-[CONTRIBUTING.md](../../CONTRIBUTING.md) covers that case. An AI agent also
-has its plans and designs reviewed before it shows them to the person it is
-working for.
+as code. This rule has two exceptions. If a repository's owner has nobody else to
+ask, the decision is the owner's. If a change makes the checks fail on the main
+branch, a program may take that change out again without a review. "Steps for
+every change" in [CONTRIBUTING.md](../../CONTRIBUTING.md) covers both cases. An
+AI agent also has its plans and designs reviewed before it shows them to the
+person it is working for.
 
 The review is adversarial on purpose. A reviewer who hears the author's
 account of a change often agrees with it. The reviewer gets the work and the

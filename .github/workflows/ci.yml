@@ -7,8 +7,11 @@ on:
   # skipped. A comment above `advisories` gives the reason for the exception. A run on
   # main also saves downloads and compiled crates in a cache on GitHub
   # (https://github.com/), and later pull requests start from that cache.
+  #
+  # If the checks fail on main, scripts/back-out-red-change.py pushes branches
+  # whose names start with `trial/`. The checks then run there too.
   push:
-    branches: [main]
+    branches: [main, "trial/**"]
   pull_request:
   # A merge queue on GitHub tests each pull request on top of the newest main
   # branch. A run in the queue does not have the details of the pull request. If a
