@@ -29,6 +29,6 @@ oldest_missing=$(git log --first-parent --format=%ct "$mirrored..HEAD" | tail -n
 age=$(($(date +%s) - ${oldest_missing:-$(date +%s)}))
 
 if [ "$age" -gt "$day" ]; then
-    echo "check-mirror: the oldest commit missing from the mirror is $((age / 3600)) hours old. Push the main branch to the mirror." >&2
+    echo "check-mirror: the oldest commit missing from the mirror is $((age / 3600)) hours old. Find out whether the program that updates the mirror still runs." >&2
     exit 1
 fi

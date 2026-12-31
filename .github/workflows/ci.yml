@@ -525,9 +525,9 @@ jobs:
           path: unanswered-links.json
           key: unanswered-links-${{ github.run_id }}
 
-  # The main branch is pushed to the mirror by hand after a merge, and a missed
-  # push shows up here. The address is the repository variable MIRROR_URL, and
-  # a fork without that variable skips the job.
+  # The owner of the repository runs a program that pushes the main branch to the
+  # mirror. If that program stops, this job fails. The address is the repository
+  # variable MIRROR_URL, and a fork without that variable skips the job.
   mirror:
     if: >-
       vars.MIRROR_URL != '' && github.ref == 'refs/heads/main' &&
