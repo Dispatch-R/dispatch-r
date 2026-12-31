@@ -1,12 +1,57 @@
-# This rule catches a sentence that names a thing and then adds a clause with
-# "whether" or "how". An example is "The DCC address of a roster entry, and
-# whether it is short or long." The sentence reads better with two nouns, as in
-# "The DCC address and the address type of a roster entry."
+# This rule catches a phrase that names a thing and then adds a clause with a
+# word such as "whether" or "how". An example is "The DCC address of a roster
+# entry, and whether it is short or long." The phrase has no main verb.
+#
+# The part of the pattern that starts with `(?!` lists the ways in which a whole
+# sentence can open, so that the rule accepts most whole sentences. The rule still
+# reports a whole sentence if the pattern does not find the verb. The rule also misses
+# some phrases, such as "The changes people can make, and how to undo them."
+# The words "that" and "which" often start a clause that describes the noun, so the
+# pattern does not count a verb after them. The lines under `raw` make up one pattern.
 extends: existence
-message: "This sentence names a thing and then adds a clause: '%s'. Use two nouns, such as 'the address and the address type', or write two sentences."
+message: "'%s' adds a clause, and this rule found no main verb before it. In a phrase, use two nouns, such as 'the address and the address type'. If this is a whole sentence, the rule missed its verb, so reword the sentence."
 level: error
 ignorecase: true
-nonword: true
-tokens:
-  - '(?<=(?:^|[.!?:]\s)[^,;:.!?]{1,120}),\s(?:and|or)\s(?:whether|how|what|where|which|why)\s\w+'
-  - '(?<=(?:^|[.!?:]\s)(?:a|an|each|every|the)\s[^,;:.!?]{1,120})\s(?:and|or)\swhether\s\w+'
+raw:
+  - '(?<='
+  - '(?:^|[.!?:]\s)'
+  - '(?!'
+  - '\W*(?:(?:and|but|here|now|so|then)\s)?'
+  - '(?:'
+  # A sentence that starts with a pronoun, such as "It shows".
+  - '(?:he|I|it|nobody|nothing|she|somebody|someone|there|they|we|you)\s'
+  # An order, such as "Check the name" or "Do not change the name".
+  - '|(?:do\snot|don[’'']t|never)\s'
+  - '|(?:add|check|choose|compare|count|decide|describe|explain|find|give|judge|keep|list|look\sat|make|name|put|read|report|review|say|see|show|state|tell|use|write)\s'
+  - '(?:only\s|for\s(?:each\s)?\w+\s)?'
+  - '(?:an?|each|every|how|it|its|our|that|the|their|these|this|those|what|when|where|whether|which|who|why|your)\b'
+  # A question, such as "What does the crate do, and how does it work?"
+  - '|(?:how|what|when|where|which|who|whose|why)\b[^,;:.!?()]*?'
+  - '\b(?:are|can|could|did|do|does|had|has|have|is|may|must|should|was|were|will|would)\b[^.;:!?]*\?'
+  # A subject and its verb, such as "The report about the car shows".
+  - '|(?:'
+  - '(?:that|these|this|those)\s'
+  - '|(?:(?:an?|each|every|her|his|its|my|no|our|that|the|their|these|this|those|your)\s)?'
+  - '(?:'
+  - '(?:about|and|at|between|by|for|from|in|into|of|on|or|to|with|without)\s(?:an?|each|every|her|his|its|my|no|our|that|the|their|these|this|those|your)\s'
+  - '|(?!(?:although|an?|as|because|each|every|he|her|his|how|I|if|it|its|my|no|once|our|she|since|than|that|the|their|these|they|this|those|though|unless|until|we|what|when|where|whether|which|while|who|whose|why|you|your)\b)[^\s,;:.!?]+\s'
+  - '){1,12}?'
+  - ')'
+  - '(?:'
+  - 'am|are|can|cannot|could|did|do|does|had|has|have|is|may|might|must|shall|should|was|were|will|would|\w+n[’'']t'
+  - '|allows|asks|became|becomes|began|begins|belongs|came|chose|comes|contains|decides|depends|describes|exists|explains|finds|gave|gets|gives|goes|holds|includes|keeps|knows|lets|loses|makes|means|refuses|remains|said|saw|say|says|seems|sees|shows|takes|tells|took|tries|wants|went|wrote'
+  # The verbs in the next line can also be plural nouns, as in "the lists of cars". The pattern
+  # counts them as verbs only in front of a word such as "the".
+  - '|(?:adds|changes|checks|covers|leaves|lists|loads|marks|matches|needs|opens|prints|reads|records|removes|reports|runs|saves|sends|splits|starts|stops|stores|uses|writes)\s(?:an?|any|each|every|its|no|only|that|the|their|where|which|who|your)'
+  - '|\w+(?:ed|s)\s(?:how|what|whether|why)'
+  - ')\b(?!\s*,)'
+  - ')'
+  - ')'
+  - '(?:'
+  - '[^,;:.!?]{1,120}(?=,)'
+  - '|(?:an?|each|every|the)\s[^,;:.!?]{1,120}(?=\s(?:and|or)\swhether\b)'
+  - ')'
+  - ')'
+  - ',?\s(?:and|or)\s(?:how|what|where|whether|which|why)\s\w+'
+  # A main verb after the clause, such as "How to do that, and what it costs, is in the guide."
+  - '(?![^,;:.!?]*,\s(?:\w+\s)?(?:are|belongs?|can|is|must|needs?|was|were|will)\b)'
