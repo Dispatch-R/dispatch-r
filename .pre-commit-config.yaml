@@ -803,7 +803,7 @@ repos:
         entry: python3 scripts/tests/test-open-pull-request.py
         language: unsupported
         pass_filenames: false
-        files: ^scripts/(open-pull-request\.py|tests/test-open-pull-request\.py)$
+        files: ^scripts/(open-pull-request\.py|find-agent-description\.sh|run-for-agents\.sh|tests/test-open-pull-request\.py)$
 
       - id: compare-without-comments-tests
         alias: program-tests
@@ -865,12 +865,13 @@ repos:
   # check-untested-lines looks for `nomut`, add the word to `MARK_FOR_A_CHECK` in the
   # same script.
   #
-  # If the hook has a `files` setting, scripts/run-checks.sh runs the hook only
-  # after a change to those files. Name every file that the hook reads. If a change
-  # to a file makes scripts/run-checks.sh run every test, you can leave out that
-  # file. If you cannot name every other file, leave out `files` and set
-  # `always_run`. Also do that if GitHub (https://github.com/) does not run the
-  # hook.
+  # If the hook has a `files` setting, scripts/run-checks.sh and
+  # .github/workflows/ci.yml run the hook only after a change to those files. If a
+  # change to a file starts every test of our scripts, you can leave that file out
+  # of `files`. scripts/pick-checks.py finds out which files start every test. Name
+  # every other file that the hook reads. If you cannot name them all, leave out
+  # `files` and set `always_run`. Also do that if GitHub (https://github.com/) does
+  # not run the hook.
   #
   # TODO: let .github/workflows/ci.yml run these hooks by their IDs. Each command
   # is written in both files today, so a check can pass on your computer and fail

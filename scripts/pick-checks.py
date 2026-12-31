@@ -4,6 +4,7 @@
     python3 scripts/pick-checks.py BASE
     python3 scripts/pick-checks.py BASE --pull-request
     python3 scripts/pick-checks.py BASE --with-uncommitted
+    python3 scripts/pick-checks.py BASE --files-for-script-tests [NEW]
     python3 scripts/pick-checks.py --is-document FILE
 
 BASE is the commit that the change starts from. To see the answer for your
@@ -36,6 +37,16 @@ With --with-uncommitted, the script also looks at your uncommitted changes and n
 files. Run the script from the repository root. On your own computer,
 scripts/run-checks.sh uses the option --with-uncommitted.
 
+With --files-for-script-tests, the script answers another question: which tests of our
+scripts can the change affect? Each of these tests has the alias `program-tests` in
+.pre-commit-config.yaml, and its `files` setting names the files that it reads. The
+script prints the changed files, one on each line, for the option `--files` of
+pre-commit (https://pre-commit.com). pre-commit then runs the tests that read one of
+the files. If every test has to run, the script prints no file. It gives the reason
+and exits with status 1. The function `reason_for_every_script_test` decides whether a
+changed file starts every test. On GitHub, the script compares BASE with HEAD.
+scripts/run-checks.sh gives two hashes from `git write-tree` as BASE and NEW.
+
 To ask whether one file is a document, use --is-document. If the file is on the list
 of documents below, the script exits with status 0. If not, the script exits with
 status 1.
@@ -66,11 +77,10 @@ from types import SimpleNamespace
 
 # Most of these names are names of jobs in ci.yml. `rust-steps` stands for the steps
 # of the jobs `check` and `hygiene` that read Rust (https://www.rust-lang.org/) code.
-# `script-tests` stands for the tests of our scripts in the job `check`.
 RUST_BUILDS = frozenset({"rust-steps", "oldest-rust", "rust-version-not-too-high", "windows", "coverage"})
 PROGRAM = frozenset({"container", "web-page-build", "speed"})
 WORKSPACE = RUST_BUILDS | PROGRAM | {"advisories"}
-CHECKS = WORKSPACE | {"mutants-diff", "tools-lint", "workflows", "script-tests"}
+CHECKS = WORKSPACE | {"mutants-diff", "tools-lint", "workflows"}
 
 # No check in the table below reads these files. The job `check` still looks at their
 # wording and spelling, and the job `hygiene` checks their links. The settings file
@@ -159,6 +169,35 @@ READERS = (
         ),
         set(),
     ),
+)
+
+# Tests of several scripts read the first two files, so a change to one of these files
+# starts every test on GitHub. The `files` settings do not name the two files. If they
+# did, a person would have to wait for slow tests before a commit. The next two files
+# decide which tests run. The last file has the versions of the tools that the tests
+# use.
+STARTS_EVERY_SCRIPT_TEST = {
+    "docs/process/protected-files.txt",
+    "docs/process/review.md",
+    "scripts/pick-checks.py",
+    "scripts/run-checks.sh",
+    "tools/requirements-dev.txt",
+}
+# If a test of our scripts reads a file in one of these places, the test's `files`
+# setting names the file.
+NAMED_BY_THE_TESTS = (
+    ".ast-grep/*",
+    "agent-workflow/*",
+    "crates/*",
+    "docs/*",
+    "scripts/*",
+    "tools/*",
+    "other-layouts/*",
+    "Cargo.lock",
+    "Cargo.toml",
+    "Dockerfile",
+    "LICENSE-*",
+    "l10n.toml",
 )
 
 
@@ -296,18 +335,74 @@ def changed_files(base, *, with_uncommitted):
     return (git(*compare) + new_files).split("\0")[:-1]
 
 
+def undoes_a_change(base):
+    titles = git("log", "--format=%s", f"{base}..HEAD").splitlines()
+    return any(title.startswith(('Revert "', 'Reapply "', 'Back out "')) for title in titles)
+
+
+class EveryTestRuns(Exception):
+    """Raised if every test of our scripts has to run. The message of the exception gives the reason."""
+
+
+def reason_for_every_script_test(file):
+    """If a change to the file has to start every test of our scripts, returns the reason."""
+    if file in STARTS_EVERY_SCRIPT_TEST:
+        return f"{file} changed"
+
+    # pre-commit ignores the name of a deleted file, so it would not run the tests
+    # that read the file.
+    if not Path(file).exists():
+        return f"{file} was deleted"
+
+    if any(fnmatchcase(file, pattern) for pattern in NAMED_BY_THE_TESTS):
+        return None
+
+    # A test reads .github/pull_request_template.md, so a Markdown file in a hidden
+    # folder starts every test. No test reads a Markdown file from any other place.
+    if file.endswith(".md") and not file.startswith("."):
+        return None
+
+    return f"{file} changed, and the `files` setting of a test that reads the file may not name it"
+
+
+def files_for_script_tests(base, new):
+    """Returns the changed files. If every test of our scripts has to run, raises `EveryTestRuns` with the reason."""
+    if not base:
+        raise EveryTestRuns("there is no commit to compare with")
+
+    try:
+        # `git write-tree` prints the hash of a set of files, so there is no commit title
+        # to read for such a hash.
+        if new == "HEAD" and undoes_a_change(base):
+            raise EveryTestRuns("the change undoes an earlier one")
+
+        files = git("diff", "--no-renames", "--name-only", "-z", base, new).split("\0")[:-1]
+    except OSError as error:
+        raise EveryTestRuns(f"of an error: {error}") from None
+
+    if not files:
+        raise EveryTestRuns("git lists no changed file")
+
+    for file in files:
+        reason = reason_for_every_script_test(file)
+        if reason:
+            raise EveryTestRuns(reason)
+
+    return files
+
+
 def pick(base, *, pull_request, with_uncommitted):
     """Returns the checks that have to run, each with the reason."""
     if not base:
         return dict.fromkeys(CHECKS, "there is no commit to compare with")
 
     try:
-        titles = git("log", "--format=%s", f"{base}..HEAD").splitlines()
+        undoes = undoes_a_change(base)
         files = changed_files(base, with_uncommitted=with_uncommitted)
     except OSError as error:
         return dict.fromkeys(CHECKS, f"of an error: {error}")
 
-    if any(title.startswith(('Revert "', 'Reapply "', 'Back out "')) for title in titles):
+    if undoes:
         return dict.fromkeys(CHECKS, "the change undoes an earlier one")
 
     if not files:
@@ -320,9 +415,6 @@ def pick(base, *, pull_request, with_uncommitted):
     picked = {}
     for file in files:
         checks = set(checks_for(file, crates))
-        if not is_document(file):
-            checks.add("script-tests")
-
         if pull_request:
             checks -= left_for_the_queue(file)
 
@@ -337,10 +429,26 @@ def main():
     parser.add_argument("base", nargs="?", default="", help="the commit that the change starts from")
     parser.add_argument("--pull-request", action="store_true", help="skip what the merge queue runs later")
     parser.add_argument("--with-uncommitted", action="store_true", help="also look at uncommitted changes")
+    parser.add_argument(
+        "--files-for-script-tests",
+        nargs="?",
+        const="HEAD",
+        metavar="NEW",
+        help="list the changed files for the tests of our scripts",
+    )
     parser.add_argument("--is-document", metavar="FILE", help="ask whether FILE is a document that no job needs")
     args = parser.parse_args()
     if args.is_document is not None:
         return 0 if is_document(args.is_document) else 1
+
+    if args.files_for_script_tests is not None:
+        try:
+            print("\n".join(files_for_script_tests(args.base, args.files_for_script_tests)))
+        except EveryTestRuns as reason:
+            print(f"Every test of our scripts runs, because {reason}.", file=sys.stderr)
+            return 1
+
+        return 0
 
     picked = pick(args.base, pull_request=args.pull_request, with_uncommitted=args.with_uncommitted)
     for check in sorted(CHECKS):

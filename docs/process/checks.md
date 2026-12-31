@@ -26,9 +26,31 @@ python3 scripts/pick-checks.py "$(git merge-base origin/main HEAD)" --pull-reque
 ```
 
 Some checks run on every pull request. They look at wording, spelling, formatting,
-links, passwords, and text copied from [JMRI](https://www.jmri.org/). If a pull
-request changes only documents, and the tests of our scripts never read them, GitHub
-skips most of those tests. The merge queue still runs them.
+links, passwords, and text copied from [JMRI](https://www.jmri.org/).
+
+Most tests of our scripts run only after a change to a file that they read. Each
+test names those files in its `files` setting in `.pre-commit-config.yaml`.
+GitHub runs all these tests on the main branch. On a pull request and in the merge
+queue, GitHub also runs them all in these cases:
+
+- The change deletes a file.
+- The change edits a file that several of the tests read, such as this project's
+  [review rules](review.md).
+- The change edits a file that decides which checks run, such as
+  `.pre-commit-config.yaml` or a workflow.
+- The change edits `tools/requirements-dev.txt`, which has the versions of the tools
+  that the tests use.
+- The change edits a Markdown file in a hidden folder, or another type of file
+  outside the places that `NAMED_BY_THE_TESTS` in `scripts/pick-checks.py` lists.
+  A test may read such a file although its setting does not name the file.
+- The change undoes an earlier one.
+
+To list the changed files, run the command below. If every test has to run, the
+command prints the reason instead:
+
+```sh
+python3 scripts/pick-checks.py "$(git merge-base origin/main HEAD)" --files-for-script-tests
+```
 
 If a pull request changes the code of a crate, two slow checks wait for the
 merge queue. They are the build of the container image and the search for a
@@ -69,7 +91,9 @@ in none of the tables. The test cannot notice a job that reads a whole folder,
 or one that builds the name of a file from parts. If the run on the main branch
 fails because a pull request skipped a check that it needed, find the changed
 file that the check reads. Then correct the row of that file in
-`scripts/pick-checks.py`, and add the file to the cases in the test.
+`scripts/pick-checks.py`, and add the file to the cases in the test. If the run
+skipped a test of our scripts, add the file to the `files` setting of that test
+instead.
 
 First install [pre-commit](https://pre-commit.com) and a few other tools with
 `pip install -r tools/requirements-dev.txt`. Then run the command below. It
@@ -156,8 +180,10 @@ The hook `every-check-ran` then lets an LLM agent push the files. The command
 looks only for changed files, so it can skip a test after you install a new
 version of a tool such as Python. If the staged files have already passed,
 `--full` runs every test again. If a `files` setting leaves out a file that a
-test reads, the test can be skipped by mistake. GitHub runs every test of our
-scripts, so a failure would still show there.
+test reads, GitHub can also skip the test by mistake on a pull request and in
+the merge queue. GitHub runs every test of our scripts on the main branch, so a
+failure would still show there. If that happens, add the file to the `files`
+setting of the test.
 
 If an LLM agent pushes, and the last run on the pushed files skipped the slowest
 tests, the hook `every-check-ran` refuses the push.
