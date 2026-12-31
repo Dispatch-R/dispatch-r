@@ -1,0 +1,44 @@
+name: Try drafts
+
+# The workflow shows whether its token can turn a pull request into a draft, and then
+# whether the token can mark the draft as ready for review. The jobs run only on the
+# branch that is named below. To start them, edit the description of the pull request.
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  pull-requests-only:
+    if: github.head_ref == 'claude/project-thread-29z2df'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - &try
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.node_id }}
+        # If the first change fails, the step still tries the second change.
+        run: |
+          result=0
+          for change in convertPullRequestToDraft markPullRequestReadyForReview; do
+            echo "$change:"
+            gh api graphql -f id="$PULL_REQUEST" -f query="mutation(\$id: ID!) { $change(input: {pullRequestId: \$id}) {
+              pullRequest { isDraft autoMergeRequest { enabledAt } } } }" || result=1
+            # The history of the pull request then has a different time for each change.
+            sleep 20
+          done
+          exit "$result"
+  contents-too:
+    needs: pull-requests-only
+    if: always() && github.head_ref == 'claude/project-thread-29z2df'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - *try

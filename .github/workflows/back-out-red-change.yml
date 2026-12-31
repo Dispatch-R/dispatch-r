@@ -20,6 +20,7 @@ on:
       - Left the merge queue
       - Risk of a pull request
       - Tests of the screen checker
+      - Try drafts
     types: [completed]
 
 permissions: {}
