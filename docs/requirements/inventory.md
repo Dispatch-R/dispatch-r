@@ -169,12 +169,22 @@ this file" there covers this file too.
   locomotive, or about driving or programming one, also apply to a car with a
   decoder.
 - **INV-22.** Recording a new car or locomotive offers its length already
-  filled in with the usual prototype length for its type, with the other
-  common lengths to pick from. Any other length can be typed in scale feet,
-  real inches, or real centimeters, and is converted using the layout's scale,
-  or the scale of the item where it carries one. Real measurements are shown in
-  inches or centimeters, as each person chooses in their personal menu,
-  starting from their language's usual units.
+  filled in where one is known: a length that a person recorded, what a length
+  source holds, or the usual length for its type, with the other common
+  lengths to pick from. That length is the body without couplers, as JMRI
+  records it, and never the container or trailer size in the name of a well or
+  spine car. No real car and no catalog number is needed. A model is looked
+  up by its road name and road number, and a match is only offered. Every
+  offered length shows where it came from. A length that a person recorded
+  wins over every source, and each source can be switched off. Looking up a
+  length never asks a language model. A car of several units that share trucks
+  is one car. A person can search the web for the one car from the form, and
+  can record the real car's length, which never decides whether a train fits.
+  Any other length can be typed in scale feet, real inches, or real
+  centimeters, with or without couplers, and is converted using the layout's
+  scale, or the scale of the item where it carries one. Real measurements are
+  shown in inches or centimeters, as each person chooses in their personal
+  menu, starting from their language's usual units.
 - **INV-23.** Containers nest as deep as a person keeps them (a tote holding
   tubs and totes holding the boxes items come in). A storage container (a
   tote, a tub, a drawer, a carry case) can carry a label of its own, with a

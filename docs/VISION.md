@@ -219,8 +219,9 @@ can also come earlier if wanted.
   rows of its own. If you want, those rows are added by default to every piece
   you record after it.
 - **A new car takes a minute to record.** Dispatch-R fills in the car's length
-  from its type. You can also give the length in scale feet or measure the model
-  in inches or centimeters. Every scale works, and one collection can mix them.
+  from a recorded length or a length source, or else from its type. You can
+  also give the length in scale feet or measure the model in inches or
+  centimeters. Every scale works, and one collection can mix them.
 - **Packing for a show is a list you work through:** tick what you take, then
   move everything taken to the go bag in one step, and afterwards put it all
   back in one step.

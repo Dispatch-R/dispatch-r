@@ -492,18 +492,20 @@ The inventory and shop requirements, INV-1 onward, are in
   can share the file when asking for help. The file leaves out passwords,
   keys, network addresses, people's names, device names, and the raw bytes of
   any message it cannot describe.
-- **HW-22.** Dispatch-R works out a train's length from its locomotives and cars
-  (INV-22) and the space their couplers take, and the train's card shows the
-  length. Before Dispatch-R sends a train that runs itself to the track where it
-  will stop, it checks that the whole train fits there. A train that is too long
-  is not sent. Recording lengths is optional, and a missing length never holds a
-  train or asks anyone to confirm. If the track's length is missing, the train
-  runs without the check. If a locomotive's or car's length is missing, the
-  train is too long only when the other lengths already add up to more than the
-  track. If Dispatch-R cannot tell whether the train fits on a track, the train's
-  card lists that track. The card also names every car, locomotive, or track
-  whose length is missing. If a person is driving the train, Dispatch-R warns the
-  dispatcher and does not hold the train.
+- **HW-22.** Dispatch-R works out a train's length from its locomotives and
+  cars (INV-22) and the room that JMRI counts for couplers at each end of each
+  one, which is 2 scale feet in a layout kept in feet. The train's card shows
+  the length. Before Dispatch-R sends a train that runs itself to the track
+  where it will stop, it checks that the whole train fits there. A train that
+  is too long is not sent.
+  Recording lengths is optional, and a missing length never holds a train or
+  asks anyone to confirm. If the track's length is missing, the train runs
+  without the check. If a locomotive's or car's length is missing, the train
+  is too long only when the other lengths already add up to more than the
+  track. If Dispatch-R cannot tell whether the train fits on a track, the
+  train's card lists that track. The card also names every car, locomotive, or
+  track whose length is missing. If a person is driving the train, Dispatch-R
+  warns the dispatcher and does not hold the train.
 - **HW-23.** A train can be sent to a yard, or to any other place with several
   tracks, without naming a track. Each such place lists its tracks in order of
   preference, and a person can change the order. Dispatch-R picks the first
