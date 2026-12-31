@@ -4,7 +4,9 @@
 # .pre-commit-config.yaml. The release number is in a comment such as
 # "# frozen: v1.2.3". The test changes the number to v9.9.9 and checks that the
 # URL has the new number. Then the test takes the comment out, and the script
-# must fail. Run it from the repository root:
+# must fail. In the last part of the test, the stand-in fails. If only the first
+# two tries fail, the script must pass. If the third try fails too, the script
+# must fail. Run the test from the repository root:
 #
 #     sh scripts/tests/test-vale-sync.sh
 
@@ -33,6 +35,30 @@ sed '/repo: https:\/\/github.com\/vale-cli\/vale$/{n;s/ # frozen: v[0-9.]*$//;}'
     "$config" >.pre-commit-config.yaml
 if PATH="$dir/bin:$PATH" sh "$script" >/dev/null 2>&1; then
     echo "test-vale-sync: a rev with no release named was let through" >&2
+    exit 1
+fi
+
+cp "$config" .pre-commit-config.yaml
+printf '#!/bin/sh\n' >"$dir/bin/sleep"
+cat >"$dir/bin/vale" <<'SH'
+#!/bin/sh
+echo try >>"$TRIES"
+[ "$(wc -l <"$TRIES")" -gt "$FAILURES" ]
+SH
+chmod +x "$dir/bin/sleep"
+
+# Runs the script and makes the first $1 downloads fail.
+sync_with_failures() {
+    TRIES="$dir/tries-$1" FAILURES=$1 PATH="$dir/bin:$PATH" sh "$script" 2>/dev/null
+}
+
+if ! sync_with_failures 2; then
+    echo "test-vale-sync: the script gave up before the third try" >&2
+    exit 1
+fi
+
+if sync_with_failures 3; then
+    echo "test-vale-sync: the script passed after three failed tries" >&2
     exit 1
 fi
 echo "test-vale-sync: ok"
