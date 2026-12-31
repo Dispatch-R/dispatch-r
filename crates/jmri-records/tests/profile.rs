@@ -245,3 +245,74 @@ fn the_computer_error_message_names_a_computer_file() {
     let message = read("", Some("key=\\u12")).unwrap_err().to_string();
     assert!(message.starts_with("a per-computer profile.properties"));
 }
+
+// If the reader passed one of these files to the crate that reads properties
+// files, the crate would panic. Each file is the start of a byte order mark, or
+// has a mark and ends in the middle of a character.
+const CUT_SHORT: [&[u8]; 9] = [
+    b"\xEF",
+    b"\xFE",
+    b"\xFF",
+    b"\xEF\xBB",
+    b"\xEF\xBB\xBFkey=\xC3",
+    b"\xEF\xBB\xBFkey=\xF0\x9F\x9A",
+    b"\xFF\xFEk\x00=",
+    b"\xFE\xFF\x00k\x00",
+    b"\xFF\xFEk\x00\x00\xD8",
+];
+
+#[test]
+fn a_shared_file_that_is_cut_short_is_refused() {
+    for contents in CUT_SHORT {
+        let result = ProfileFolders::from_properties(contents, None);
+        let error = result.expect_err(&format!("accepted {contents:?}"));
+        assert!(
+            matches!(error, ProfileError::SharedCutShort),
+            "{contents:?}"
+        );
+        assert_eq!(
+            error.to_string(),
+            "profile/profile.properties is not a valid properties file"
+        );
+    }
+}
+
+#[test]
+fn a_computer_file_that_is_cut_short_is_refused() {
+    for contents in CUT_SHORT {
+        let result = ProfileFolders::from_properties(b"", Some(contents));
+        let error = result.expect_err(&format!("accepted {contents:?}"));
+        assert!(
+            matches!(error, ProfileError::ComputerCutShort),
+            "{contents:?}"
+        );
+        assert_eq!(
+            error.to_string(),
+            "a per-computer profile.properties is not a valid properties file"
+        );
+    }
+}
+
+#[test]
+fn a_file_with_a_byte_order_mark_and_whole_characters_is_still_read() {
+    let contents = b"\xEF\xBB\xBFjmri-implementation.user-files=home\\:\xC3\xA9t\xC3\xA9";
+    let folders = ProfileFolders::from_properties(contents, None).unwrap();
+    assert_eq!(folders.user_files.path, "\u{e9}t\u{e9}");
+}
+
+// By chance, a random test can find a short file that makes the reader panic.
+// This test tries all files of one or two bytes, every time.
+#[test]
+fn of_all_files_of_one_or_two_bytes_only_four_are_cut_short() {
+    let one_byte = (0..=u8::MAX).map(|first| vec![first]);
+    let two_bytes =
+        (0..=u8::MAX).flat_map(|first| (0..=u8::MAX).map(move |second| vec![first, second]));
+    let cut_short: Vec<Vec<u8>> = one_byte
+        .chain(two_bytes)
+        .filter(|contents| {
+            let result = ProfileFolders::from_properties(contents, None);
+            matches!(result, Err(ProfileError::SharedCutShort))
+        })
+        .collect();
+    assert_eq!(cut_short, CUT_SHORT[..4].to_vec());
+}
