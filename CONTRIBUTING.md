@@ -430,7 +430,8 @@ GitHub is back, push Tangled's main branch to a new branch on GitHub. Then open
 one pull request from that branch into GitHub's main branch. The owner merges
 that pull request with "Create a merge commit". A squash or a rebase would give
 the commits new hashes, and the two main branches would no longer match. If the
-pull request is over the size limit, the owner adds the "large change" label.
+pull request is over the size limit, it needs the "large change" label, which only
+the owner can allow.
 
 ## Sending a change from outside
 

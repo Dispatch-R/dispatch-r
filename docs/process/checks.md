@@ -704,8 +704,8 @@ on its own from the repository root:
   benchmarks. A benchmark then also fails if it needs over 3% more
   instructions than on the main branch. If a pull request can change the speed of
   a benchmark, the automatic checks run that comparison. If the owner thinks a
-  change is worth the extra instructions, the owner adds the label "slower is
-  fine" to the pull request.
+  change is worth the extra instructions, the owner allows the label "slower is
+  fine" for that pull request. The owner or an LLM agent then adds the label.
   [Gungraun](https://github.com/gungraun/gungraun) counts processor instructions,
   so a slow or busy computer gives the same result. You need
   [Valgrind](https://valgrind.org/), which has no Windows version, and
