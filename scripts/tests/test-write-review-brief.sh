@@ -257,6 +257,70 @@ refused 'must have the heading "## The list"' --comment-read "$out/passed" --bas
 git rm -qf --cached "$rejected"
 rm "$rejected"
 
+# If a change adds text to CODE_QUALITY.md or CONTRIBUTING.md, the brief quotes the
+# rule about such pages and asks whether a person who uses no LLM needs the text.
+question="Would a person who uses no LLM need this?"
+lacks "$question" brief.md
+cat >CONTRIBUTING.md <<'END'
+- **Short lines.** Wrap each line.
+- **Write for people.** LLM-specific instructions go in
+  LLM-specific files.
+
+Another paragraph.
+END
+printf 'Keep each\nfunction small.\n' >CODE_QUALITY.md
+git add CONTRIBUTING.md CODE_QUALITY.md
+pages=$(git write-tree)
+# These two settings change what `git diff` prints.
+git config color.ui always
+git config diff.external true
+for page in CODE_QUALITY.md CONTRIBUTING.md; do
+    printf '\nSay each sentence aloud.\n' >>"$page"
+    git add "$page"
+    brief change --type "a rule" --comment-read "$out/passed" --base "$pages"
+    no_blank
+    has "$question" brief.md
+    has "> - **Write for people.** LLM-specific instructions go in" brief.md
+    has ">   LLM-specific files." brief.md
+    lacks "> - **Short lines.**" brief.md
+    lacks "> Another paragraph." brief.md
+    has "git diff $pages $(git write-tree) -- CODE_QUALITY.md CONTRIBUTING.md" brief.md
+    git read-tree "$pages"
+    git checkout-index -f "$page"
+done
+
+git config --unset color.ui
+git config --unset diff.external
+
+# If a change only deletes text, moves a line break, or edits a file such as
+# notes.md, the brief leaves the question out.
+for text in 'Keep each' 'Keep each function\nsmall.'; do
+    printf '%b\n' "$text" >CODE_QUALITY.md
+    echo "Another line" >>notes.md
+    git add CODE_QUALITY.md notes.md
+    brief change --type "a rule" --comment-read "$out/passed" --base "$pages"
+    lacks "$question" brief.md
+done
+
+# If a change deletes or rewords the rule, the script stops and names the
+# constant to change. After its author changes the constant, the brief quotes the
+# new rule.
+echo "- **Short lines.** Wrap each line." >CONTRIBUTING.md
+git add CONTRIBUTING.md
+refused "RULE_ABOUT_LLM_FILES" --comment-read "$out/passed" --base "$pages"
+echo "- Rules for agents go in AGENTS.md." >CONTRIBUTING.md
+git add CONTRIBUTING.md
+refused "RULE_ABOUT_LLM_FILES" --comment-read "$out/passed" --base "$pages"
+sed -i.old 's/^RULE_ABOUT_LLM_FILES = .*/RULE_ABOUT_LLM_FILES = "Rules for agents go in AGENTS.md"/' scripts/write-review-brief.py
+brief change --type "a rule" --comment-read "$out/passed" --base "$pages"
+has "> - Rules for agents go in AGENTS.md." brief.md
+cp "$root/scripts/write-review-brief.py" scripts
+git rm -qf --cached CONTRIBUTING.md CODE_QUALITY.md
+rm CONTRIBUTING.md CODE_QUALITY.md
+git checkout -q "$base" -- notes.md
+echo two >>notes.md
+git add notes.md
+
 # If changed-assertions.py fails, write-review-brief.py shows the error and writes
 # no brief.
 echo 'raise SystemExit("ast_grep_py is missing")' >scripts/changed-assertions.py
