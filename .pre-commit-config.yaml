@@ -756,6 +756,27 @@ repos:
         # If the hook skips a step, this setting shows the reason.
         verbose: true
 
+      # If an LLM agent pushes a branch that can change the web page, this hook builds
+      # the page and checks it in Firefox (https://www.firefox.com/). If the page does
+      # not build, or if Firefox shows a problem, the hook refuses the push.
+      - id: check-page-in-firefox
+        name: the web page works in Firefox
+        entry: sh scripts/run-for-agents.sh python3 scripts/check-page-in-firefox.py --before-push
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+        # If the script could not check the page, this setting shows the reason.
+        verbose: true
+
+      - id: check-page-in-firefox-tests
+        alias: program-tests
+        name: the tests of check-page-in-firefox.py
+        entry: python3 scripts/tests/test-check-page-in-firefox.py
+        language: unsupported
+        pass_filenames: false
+        files: ^(scripts/((check-page-in-firefox|pick-checks)\.py|tests/test-check-page-in-firefox\.py)|\.github/workflows/ci\.yml|Cargo\.lock)$
+
       - id: check-with-main-tests
         alias: program-tests
         name: the tests of check-with-main.py

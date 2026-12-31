@@ -197,6 +197,25 @@ If you change a screen, also run the
 [screen check](../../tools/screen-check/README.md). It needs
 [Python](https://www.python.org/) and the browsers that the README names.
 
+If an LLM agent pushes a branch that can change the web page, the hook
+`check-page-in-firefox` builds the page and checks it in
+[Firefox](https://www.firefox.com/). If the page does not build, or if Firefox
+shows a problem, the hook refuses the push. The first run takes about four
+minutes, and a later run takes two to three. To check your staged files earlier,
+run this command:
+
+```sh
+python3 scripts/check-page-in-firefox.py
+```
+
+If the files of the page have not changed since they passed, the hook does not
+check the page again. The script checks fewer window sizes and themes than
+GitHub does. If the script cannot install Firefox or the build tools, it prints
+the reason, and the push goes on. The script installs packages, so it works only
+if you run it as root on an x86-64 computer with
+[Ubuntu](https://ubuntu.com/) 24.04. On any other computer, the script prints
+that it did not check the page, and the push goes on.
+
 The automatic checks also keep the code easy to read. Each of these can be run
 on its own from the repository root:
 
@@ -578,6 +597,7 @@ on its own from the repository root:
   (needs rustloc), `python3 scripts/tests/test-check-comment-wrap.py`,
   `python3 scripts/tests/test-check-copied-text.py`,
   `python3 scripts/tests/test-check-outside-links.py`,
+  `python3 scripts/tests/test-check-page-in-firefox.py`,
   `python3 scripts/tests/test-check-roadmap.py`,
   `python3 scripts/tests/test-check-tools.py`,
   `python3 scripts/tests/test-find-related-passages.py`,
