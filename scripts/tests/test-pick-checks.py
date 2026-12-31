@@ -90,7 +90,7 @@ CASES = [
     ("clippy.toml", {"rust-steps"}),
     ("deny.toml", {"rust-steps", "advisories"}),
     ("Dockerfile", {"container"}),
-    ("docs/install.md", {"container"}),
+    ("docs/install.md", RUST | {"container", "speed"}),
     ("docs/design/ux-foundation.md", {"web-page-build"}),
     ("tools/screen-check/check.py", {"web-page-build", "tools-lint"}),
     ("tools/screen-check/tests/test_words.py", {"tools-lint"}),

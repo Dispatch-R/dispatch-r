@@ -46,6 +46,10 @@ proptest = "1.12"
 tempfile = "3"
 time = { version = "0.3.55", default-features = false, features = ["macros"] }
 tokio = { version = "1", features = ["io-util", "net", "process", "time"] }
+toml = { version = "1.2.3", default-features = false, features = [
+  "parse",
+  "serde",
+] }
 tower = { version = "0.5", features = ["util"] }
 
 [lints]

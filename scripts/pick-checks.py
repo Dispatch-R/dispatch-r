@@ -109,7 +109,10 @@ READERS = (
     (("clippy.toml", ".cargo/mutants.toml"), {"rust-steps"}),
     (("deny.toml",), {"rust-steps", "advisories"}),
     ((".cargo-crap.toml",), {"coverage"}),
-    (("Dockerfile", ".dockerignore", "docs/install.md", "scripts/check-container.sh"), {"container"}),
+    (("Dockerfile", ".dockerignore", "scripts/check-container.sh"), {"container"}),
+    # A test of the server reads the settings examples in docs/install.md.
+    # scripts/tests/test-pick-checks.py also expects "speed", because that job builds crates.
+    (("docs/install.md",), RUST_BUILDS | {"container", "speed"}),
     (("scripts/install-dx.sh",), {"container", "web-page-build"}),
     (("scripts/fetch-tool.sh",), {"container", "web-page-build", "workflows", "rust-steps"}),
     (("scripts/download-mingw.sh",), {"oldest-rust", "rust-version-not-too-high"}),
