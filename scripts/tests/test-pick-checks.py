@@ -170,6 +170,12 @@ class Changes(unittest.TestCase):
         self.git("add", "--all")
         self.git("commit", "-q", "--allow-empty", "-m", title)
 
+    def run_git(self, *arguments):
+        done = subprocess.run(
+            ["git", *arguments], cwd=self.repo, env=self.environment, capture_output=True, encoding="utf-8", check=True
+        )
+        return done.stdout.strip()
+
     def run_script(self, *arguments):
         command = [sys.executable, SCRIPT, *arguments]
         return subprocess.run(
@@ -190,9 +196,9 @@ class Changes(unittest.TestCase):
         self.commit("Delete")
         self.assertEqual(self.picked("HEAD^"), set())
 
-    def test_one_other_file_starts_its_checks_and_the_script_tests(self):
+    def test_one_other_file_starts_its_checks(self):
         self.commit("Edit", "docs/VISION.md", ".vale.ini", "scripts/check-roadmap.py")
-        self.assertEqual(self.picked("HEAD^"), {"tools-lint", "script-tests"})
+        self.assertEqual(self.picked("HEAD^"), {"tools-lint"})
 
     def test_two_slow_checks_of_code_wait_for_the_merge_queue(self):
         self.commit("Edit", "crates/dispatchrr-core/src/id.rs")
@@ -211,7 +217,7 @@ class Changes(unittest.TestCase):
         (self.repo / "docs/process").mkdir()
         self.git("mv", "crates/omrif/src/plan.rs", "docs/process/plan.md")
         self.commit("Move")
-        self.assertEqual(self.picked("HEAD^"), CODE | {"script-tests"})
+        self.assertEqual(self.picked("HEAD^"), CODE)
 
     def test_a_file_name_with_other_letters_counts(self):
         self.commit("Edit", "docs/process/gleisplan-für-später.md")
@@ -220,16 +226,16 @@ class Changes(unittest.TestCase):
     def test_an_earlier_commit_of_the_change_counts(self):
         self.commit("Edit", "scripts/check-roadmap.py")
         self.commit("Edit", "docs/VISION.md")
-        self.assertEqual(self.picked("HEAD~2"), {"tools-lint", "script-tests"})
+        self.assertEqual(self.picked("HEAD~2"), {"tools-lint"})
 
     def test_changes_without_a_commit_count_only_if_the_caller_asks(self):
         self.commit("Edit", "docs/VISION.md")
         (self.repo / "Dockerfile").write_text("new\n", encoding="utf-8")
         (self.repo / "docs/VISION.md").write_text("edited\n", encoding="utf-8")
         self.assertEqual(self.picked("HEAD^"), set())
-        self.assertEqual(self.picked("HEAD^", "--with-uncommitted"), {"container", "script-tests"})
+        self.assertEqual(self.picked("HEAD^", "--with-uncommitted"), {"container"})
         self.git("add", "Dockerfile")
-        self.assertEqual(self.picked("HEAD^", "--with-uncommitted"), {"container", "script-tests"})
+        self.assertEqual(self.picked("HEAD^", "--with-uncommitted"), {"container"})
         self.git("rm", "-q", "crates/omrif/src/plan.rs")
         self.assertLessEqual(CODE, self.picked("HEAD^", "--with-uncommitted"))
 
@@ -279,6 +285,108 @@ class Changes(unittest.TestCase):
             with self.subTest(file=file):
                 self.assertEqual(self.run_script("--is-document", file).returncode, status)
 
+    def script_tests(self, *arguments):
+        """Returns the files that the script lists for pre-commit. If every test has to run, returns the reason."""
+        done = self.run_script(*arguments[:1], "--files-for-script-tests", *arguments[1:])
+        self.assertEqual(done.returncode, 0 if done.stdout else 1, done.stderr)
+        return done.stdout.splitlines() or done.stderr
+
+    def test_the_tests_of_our_scripts_get_every_changed_file(self):
+        files = [
+            ".ast-grep/rules/no-sleep.yml",
+            "Cargo.lock",
+            "LICENSE-MIT",
+            "README.md",
+            "agent-workflow/plugin/hooks/check.py",
+            "crates/omrif/src/plan.rs",
+            "docs/VISION.md",
+            "docs/für später.md",
+            "other-layouts/fetch.sh",
+            "scripts/check-roadmap.py",
+            "tools/screen-check/check.py",
+        ]
+        self.commit("Edit", *files)
+        self.assertEqual(self.script_tests("HEAD^"), files)
+
+    def test_some_files_start_every_test_of_our_scripts(self):
+        for file in (
+            ".pre-commit-config.yaml",
+            ".github/workflows/ci.yml",
+            ".github/pull_request_template.md",
+            ".vale.ini",
+            "docs/process/protected-files.txt",
+            "docs/process/review.md",
+            "scripts/pick-checks.py",
+            "scripts/run-checks.sh",
+            "tools/requirements-dev.txt",
+            ".claude/settings.json",
+            "a-new-file.toml",
+        ):
+            with self.subTest(file=file):
+                self.commit("Edit", "scripts/check-roadmap.py", file)
+                self.assertIn(f"because {file} changed", self.script_tests("HEAD^"))
+
+    def test_a_deleted_file_starts_every_test_of_our_scripts(self):
+        self.git("rm", "-q", "crates/omrif/src/plan.rs")
+        self.commit("Delete", "docs/VISION.md")
+        self.assertIn("because crates/omrif/src/plan.rs was deleted", self.script_tests("HEAD^"))
+
+    def test_every_test_of_our_scripts_runs_if_the_script_cannot_compare(self):
+        self.commit("Edit", "docs/VISION.md")
+        for base, reason in (
+            ("", "no commit"),
+            ("missing", "because of an error: git log"),
+            ("HEAD", "no changed file"),
+        ):
+            with self.subTest(base=base):
+                self.assertIn(reason, self.script_tests(base))
+
+    def test_every_test_of_our_scripts_runs_if_the_change_undoes_an_earlier_one(self):
+        self.commit('Back out "Edit the vision"', "docs/VISION.md")
+        self.commit("Edit", "docs/VISION.md")
+        self.assertIn("undoes an earlier one", self.script_tests("HEAD~2"))
+
+    def test_two_trees_without_commits_can_be_compared(self):
+        """scripts/run-checks.sh compares the staged files with the files of an earlier run."""
+        old = self.run_git("write-tree")
+        (self.repo / "docs/VISION.md").write_text("edited\n", encoding="utf-8")
+        self.git("add", "--all")
+        self.assertEqual(self.script_tests(old, self.run_git("write-tree")), ["docs/VISION.md"])
+
+    def run_step(self, base):
+        """Runs the step of ci.yml that starts the tests of our scripts. Returns the arguments that pre-commit gets."""
+        stand_ins = {
+            "python": f'#!/bin/sh\nexec "{sys.executable}" "$@"\n',
+            "pre-commit": '#!/bin/sh\nprintf "%s\\n" "$@"\n',
+        }
+        for name, text in stand_ins.items():
+            (self.cargo.parent / name).write_text(text, encoding="utf-8")
+            (self.cargo.parent / name).chmod(0o755)
+
+        settings = {"BASE": base, "RUNNER_TEMP": str(self.cargo.parent)}
+        done = subprocess.run(
+            ["bash", "-e", "-c", script_tests_step()["run"]],
+            cwd=self.repo,
+            env=self.environment | settings,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        )
+        return done.stdout.splitlines()
+
+    def test_github_gives_pre_commit_the_changed_files_or_starts_every_test(self):
+        (self.repo / "scripts").mkdir()
+        (self.repo / "scripts/pick-checks.py").write_bytes(SCRIPT.read_bytes())
+        self.commit("Add the script")
+        self.commit("Edit", "scripts/check-roadmap.py", "docs/two words.md")
+        start = ["run", "program-tests"]
+        changed = ["--show-diff-on-failure", "--files", "docs/two words.md", "scripts/check-roadmap.py"]
+        everything = [*start, "--all-files", "--show-diff-on-failure"]
+        self.assertEqual(self.run_step("HEAD^"), start + changed)
+        self.assertEqual(self.run_step(""), everything)
+        self.commit("Edit the settings", ".pre-commit-config.yaml")
+        self.assertEqual(self.run_step("HEAD^"), everything)
+
 
 # If a job's condition does not read the answer of pick-checks.py, the job runs after
 # every change. The job `container` always runs, so each of its two slow steps reads
@@ -289,6 +397,11 @@ JOBS = WORKFLOW["jobs"]
 
 def reads_answer(check, condition):
     return f"needs.pick-checks.outputs.skip_{check.replace('-', '_')} != 'true'" in str(condition)
+
+
+def script_tests_step():
+    [step] = [step for step in JOBS["check"]["steps"] if step.get("name") == "The tests of our scripts"]
+    return step
 
 
 def steps_of(check):
@@ -310,7 +423,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(JOBS["pick-checks"]["outputs"], wanted)
 
     def test_each_job_reads_its_own_answer(self):
-        for check in EVERY_CHECK - {"rust-steps", "script-tests", "container"}:
+        for check in EVERY_CHECK - {"rust-steps", "container"}:
             with self.subTest(check=check):
                 self.assertEqual(JOBS[check]["needs"], "pick-checks")
                 self.assertTrue(reads_answer(check, JOBS[check].get("if")))
@@ -331,6 +444,23 @@ class Workflow(unittest.TestCase):
             self.assertIn(command, skipped)
             self.assertNotIn(command, kept)
 
+    def test_the_tests_of_our_scripts_run_in_a_step_of_their_own(self):
+        """After a push to main, the step gets no commit to compare with, so every test runs.
+
+        On a pull request and in the merge queue, the step needs a commit to compare
+        with. Without one, every test would run there too.
+        """
+        steps = JOBS["check"]["steps"]
+        [hooks] = [step for step in steps if step.get("name") == "Pre-commit hooks on every file"]
+        self.assertEqual(hooks["env"], {"SKIP": "program-tests"})
+        step = script_tests_step()
+        self.assertEqual(step["if"], "${{ !cancelled() }}")
+        base = "github.event_name == 'pull_request' && 'HEAD^' || github.event.merge_group.base_sha"
+        self.assertEqual(step["env"], {"BASE": f"${{{{ {base} }}}}"})
+        self.assertEqual(JOBS["pick-checks"]["steps"][1]["env"]["BASE"], step["env"]["BASE"])
+        one_commit = "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')"
+        self.assertEqual(steps[0]["with"]["fetch-depth"], f"${{{{ {one_commit} && 1 || 0 }}}}")
+
     def test_the_notes_for_a_reviewer_run_on_every_pull_request(self):
         conditions = {step["run"].split()[1]: step.get("if") for step in JOBS["check"]["steps"] if "run" in step}
         for script in ("scripts/check-protected-files.sh", "scripts/changed-assertions.py"):
@@ -346,40 +476,6 @@ class Workflow(unittest.TestCase):
                 environment = ENVIRONMENT | {"RESULT": result, "SKIPPED": skipped}
                 done = subprocess.run(["sh", "-c", step["run"]], env=environment, check=False)
                 self.assertEqual(done.returncode, status)
-
-    @unittest.skipIf(os.name == "nt", "the stand-ins are shell scripts")
-    def test_the_script_tests_are_skipped_only_if_they_read_no_changed_document(self):
-        """Runs the step that starts the hooks, with stand-ins for `python` and `pre-commit`."""
-        [step] = [step for step in JOBS["check"]["steps"] if step.get("name") == "Pre-commit hooks on every file"]
-        answer = "github.event_name == 'pull_request' && needs.pick-checks.outputs.skip_script_tests"
-        self.assertEqual(step["env"]["SKIP_SCRIPT_TESTS"], f"${{{{ {answer} }}}}")
-        with tempfile.TemporaryDirectory() as folder:
-            command = "scripts/compare-without-comments.py HEAD^ HEAD"
-            stand_ins = {
-                "python": f'#!/bin/sh\n[ "$*" = "{command}" ] && exit "$COMPARED"\n',
-                "pre-commit": '#!/bin/sh\necho "$SKIP"\n',
-            }
-            for name, text in stand_ins.items():
-                (Path(folder) / name).write_text(text, encoding="utf-8")
-                (Path(folder) / name).chmod(0o755)
-
-            for skip, compared, wanted in (
-                ("true", "0", "program-tests"),
-                ("true", "1", ""),
-                ("false", "0", ""),
-                ("", "0", ""),
-            ):
-                with self.subTest(skip=skip, compared=compared):
-                    path = f"{folder}:{ENVIRONMENT['PATH']}"
-                    settings = {"SKIP_SCRIPT_TESTS": skip, "COMPARED": compared, "SKIP": "", "PATH": path}
-                    done = subprocess.run(
-                        ["sh", "-c", step["run"]],
-                        env=ENVIRONMENT | settings,
-                        capture_output=True,
-                        text=True,
-                        check=True,
-                    )
-                    self.assertEqual(done.stdout.strip(), wanted)
 
 
 class ChecksAtHome(unittest.TestCase):
@@ -404,6 +500,31 @@ class ChecksAtHome(unittest.TestCase):
         for name, entry in entries.items():
             with self.subTest(hook=name):
                 self.assertIn(entry, commands)
+
+
+class ScriptTests(unittest.TestCase):
+    """Checks the hooks that run the tests of our scripts on GitHub."""
+
+    @classmethod
+    def setUpClass(cls):
+        settings = read_yaml((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+        hooks = [hook for group in settings["repos"] for hook in group["hooks"]]
+        cls.hooks = [hook for hook in hooks if hook.get("alias") == "program-tests" and "files" in hook]
+
+    def started_by(self, file):
+        return {hook["id"] for hook in self.hooks if re.search(hook["files"], file)}
+
+    def test_a_change_to_one_script_starts_only_the_tests_that_name_it(self):
+        """The hook `script-tests` runs every shell test after a change to any script."""
+        self.assertEqual(self.started_by("scripts/check-roadmap.py"), {"check-roadmap-tests", "script-tests"})
+        for file in ("docs/VISION.md", "tools/screen-check/check.py", "LICENSE-MIT"):
+            self.assertEqual(self.started_by(file), set())
+
+    def test_a_change_to_a_test_starts_the_test(self):
+        for hook in self.hooks:
+            for file in re.findall(r"\S+/test\S*\.py", hook["entry"]):
+                with self.subTest(file=file):
+                    self.assertIn(hook["id"], self.started_by(file))
 
 
 class Runs(unittest.TestCase):
@@ -518,7 +639,7 @@ class ThisRepository(unittest.TestCase):
             and not file.removeprefix(CHECKER).startswith(NOT_IN_THE_JOB)
         )
         found = set()
-        for check in sorted(EVERY_CHECK - {"script-tests"}):
+        for check in sorted(EVERY_CHECK):
             text = str(steps_of(check))
             if check in pick_checks.RUST_BUILDS | {"speed"}:
                 text += crates

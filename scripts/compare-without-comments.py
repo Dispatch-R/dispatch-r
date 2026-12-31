@@ -9,8 +9,8 @@ comments and documents differ, the script exits with status 0. If the script
 finds any other change, it names the first file that has one. It then exits with
 status 1. If the script cannot parse a file, it treats every change to
 that file as a change to the program. Any other status means that the script broke.
-scripts/run-checks.sh and .github/workflows/ci.yml run this script to find out
-whether they can skip the slowest tests.
+scripts/run-checks.sh runs this script to find out whether it can skip the slowest
+tests.
 
 The script reads Rust (https://www.rust-lang.org/), Python (https://www.python.org/),
 and shell files. It removes the comments from both versions of a file. If the rest of

@@ -248,36 +248,14 @@ only_comments_changed() {
 }
 
 # Lists the files that changed since the last run in which every check passed. If
-# this list cannot show which tests have to run, the function fails, and every
-# test runs. If the staged files have passed before, --full does the same.
+# scripts/pick-checks.py cannot tell from these files which tests have to run, the
+# function fails, and every test runs. The rules for picking tests are in that
+# script, so that GitHub can use the same rules. If the staged files have passed
+# before, --full runs every test again.
 list_changed_files() {
     [ -n "$last" ] && [ "$last" != "$tree" ] || return 1
     [ "$full" = no ] || [ ! -e "$full_runs/$tree" ] || return 1
-    git -c core.quotePath=off diff-tree -r --name-only --no-renames "$last" "$tree" >"$folder/changed.txt" || return 1
-    while IFS= read -r file; do
-        # pre-commit ignores the name of a deleted file, so it would not run the
-        # tests that read the file.
-        [ -e "$file" ] || return 1
-        case $file in
-            # Tests of several scripts read these files. If the `files` settings
-            # named the files, a commit that changes one of the files would have
-            # to wait for slow tests.
-            docs/process/protected-files.txt | docs/process/review.md) return 1 ;;
-            # This script decides which tests run. After a change to the script,
-            # every test runs.
-            scripts/run-checks.sh) return 1 ;;
-            # If a test reads a file in one of these places, its `files` setting
-            # names the file.
-            .ast-grep/* | agent-workflow/* | crates/* | docs/* | scripts/* | tools/layout-roundtrip/*) ;;
-            Cargo.lock | Cargo.toml) ;;
-            # A test reads .github/pull_request_template.md. Every test runs
-            # after a change to any other hidden folder too.
-            .*) return 1 ;;
-            # No test reads a Markdown file from the other places.
-            *.md) ;;
-            *) return 1 ;;
-        esac
-    done <"$folder/changed.txt"
+    python3 scripts/pick-checks.py "$last" --files-for-script-tests "$tree" >"$folder/changed.txt"
 }
 
 # Runs the tests that read one of the changed files, and the tests that always

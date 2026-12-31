@@ -100,7 +100,6 @@ jobs:
       skip_oldest_rust: ${{ steps.pick.outputs.skip_oldest_rust }}
       skip_rust_steps: ${{ steps.pick.outputs.skip_rust_steps }}
       skip_rust_version_not_too_high: ${{ steps.pick.outputs.skip_rust_version_not_too_high }}
-      skip_script_tests: ${{ steps.pick.outputs.skip_script_tests }}
       skip_speed: ${{ steps.pick.outputs.skip_speed }}
       skip_tools_lint: ${{ steps.pick.outputs.skip_tools_lint }}
       skip_web_page_build: ${{ steps.pick.outputs.skip_web_page_build }}
@@ -130,17 +129,16 @@ jobs:
     needs: pick-checks
     runs-on: ubuntu-latest
     steps:
-      # On a pull request, two steps below compare the branch with the commit that
-      # the branch started from. Those steps need the older commits. Every other
-      # run needs only the newest commit. A depth of 0 fetches the whole history.
-      # The line below sets a depth of 0 for a pull request and a depth of 1 for
-      # every other run. The 1 has to come before the 0 in that line, because
-      # GitHub (https://github.com/) treats 0 as false. If the 0 came first,
-      # every run would get a depth of 1.
+      # On a pull request and in the merge queue, some steps below compare the change
+      # with the commit that it started from. Those steps need the older commits. A
+      # run on main and a manual run need only the newest commit. A depth of 0 fetches
+      # the whole history. The 1 has to come before the 0 in the line below, because
+      # GitHub (https://github.com/) treats 0 as false. If the 0 came first, every run
+      # would get a depth of 1.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
+          fetch-depth: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 1 || 0 }}
       # This command installs the version of Rust (https://www.rust-lang.org/),
       # the components, and the target that rust-toolchain.toml names.
       - run: rustup toolchain install --profile minimal --no-self-update
@@ -172,19 +170,31 @@ jobs:
           fallback: none
       # The hooks in .pre-commit-config.yaml run here as they do before a commit.
       # They check formatting and spelling, lint the scripts, and refuse large
-      # files. The checks written for this project run too, with their tests. If a
-      # pull request changes only documents, and our script tests never read them,
-      # this step skips the script tests that have the alias `program-tests`. The
-      # merge queue still runs them. The script compare-without-comments.py has the
-      # list of documents that the tests read.
+      # files. The checks written for this project run too. The next step runs their
+      # tests, which have the alias `program-tests`.
       - name: Pre-commit hooks on every file
+        run: pre-commit run --all-files --show-diff-on-failure
         env:
-          SKIP_SCRIPT_TESTS: ${{ github.event_name == 'pull_request' && needs.pick-checks.outputs.skip_script_tests }}
+          SKIP: program-tests
+      # On a pull request and in the merge queue, this step runs only the tests that
+      # read one of the changed files. The `files` setting of each test in
+      # .pre-commit-config.yaml names the files that the test reads. If pick-checks.py
+      # cannot tell which tests the change affects, every test runs. A run on main has no
+      # commit to compare with, so every test runs there too. If the `files`
+      # setting of a test leaves out a file that the test reads, the run on main can
+      # still find the mistake. The step also runs if the step above fails, so that one
+      # run shows every failure.
+      - name: The tests of our scripts
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^' || github.event.merge_group.base_sha }}
         run: |
-          if [ "$SKIP_SCRIPT_TESTS" = true ] && python scripts/compare-without-comments.py HEAD^ HEAD; then
-            export SKIP=program-tests
+          if python scripts/pick-checks.py "$BASE" --files-for-script-tests > "$RUNNER_TEMP/changed.txt"; then
+            tr '\n' '\0' < "$RUNNER_TEMP/changed.txt" |
+              xargs -0 pre-commit run program-tests --show-diff-on-failure --files
+          else
+            pre-commit run program-tests --all-files --show-diff-on-failure
           fi
-          pre-commit run --all-files --show-diff-on-failure
       # This test takes several seconds, so it does not run before each commit.
       - name: The tests of pick-checks.py
         run: pre-commit run pick-checks-tests --all-files --hook-stage manual
