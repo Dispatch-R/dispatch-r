@@ -56,6 +56,18 @@ repos:
         name: the wording of the lines that an LLM agent wrote
         entry: sh scripts/run-for-agents.sh python3 scripts/check-agent-wording.py
         types_or: [rust, markdown, python, shell, javascript, yaml, toml]
+      # pre-commit (https://pre-commit.com/) has no type for the files that hold
+      # the texts of the screens (.ftl), so the next two hooks find them by name.
+      # Our rules are for English, so the hooks skip other languages.
+      - id: vale
+        name: the wording of the texts on the screens
+        args: [--output=line]
+        files: &english-texts /i18n/en-[^/]+/[^/]+\.ftl$
+      - id: vale
+        alias: agent-wording
+        name: the wording of the texts that an LLM agent wrote
+        entry: sh scripts/run-for-agents.sh python3 scripts/check-agent-wording.py
+        files: *english-texts
       - id: vale
         alias: agent-wording-tests
         name: the tests of the wording check for agents
@@ -79,7 +91,7 @@ repos:
         name: Vale checks the messages in our tests and skips the test data
         entry: python3 scripts/tests/test-vale-in-tests.py
         pass_filenames: false
-        files: ^(\.vale\.ini|\.vale/config/|scripts/tests/test-vale-in-tests\.py)
+        files: ^(\.vale\.ini|\.vale/config/|\.pre-commit-config\.yaml|scripts/tests/test-vale-in-tests\.py)
       - id: vale
         alias: commit-wording
         name: the wording of an LLM agent's commit message
