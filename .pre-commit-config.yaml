@@ -579,7 +579,7 @@ repos:
         entry: sh -c 'status=0; for test in scripts/tests/test-*.sh; do sh "$test" || status=1; done; exit $status'
         language: unsupported
         pass_filenames: false
-        files: ^scripts/
+        files: ^(scripts/|\.cargo/mutants\.toml$)
 
       # The test of the comments-only hook reads this file and the files in
       # .vale. The other script tests take about a minute and a half, so a

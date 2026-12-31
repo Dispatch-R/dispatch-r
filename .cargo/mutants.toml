@@ -1,7 +1,19 @@
 # Settings for cargo-mutants (https://mutants.rs/).
 
-# cargo-mutants skips the files that talk to the browser, because `cargo test`
-# runs without a browser.
+# cargo-mutants finishes sooner with nextest (https://nexte.st/) than with `cargo
+# test`, because nextest runs the tests of several files side by side. nextest
+# does not run doctests, so if a mutant makes only a doctest fail, cargo-mutants
+# reports the mutant as missed.
+test_tool = "nextest"
+
+# One failed test is enough to catch a mutant. With `immediate`, the first failed
+# test also stops the tests that are already running. nextest usually fails if a
+# crate has no tests, and cargo-mutants would then count every mutant of that crate
+# as caught. `--no-tests=pass` prevents this error.
+additional_cargo_test_args = ["--max-fail=1:immediate", "--no-tests=pass"]
+
+# cargo-mutants skips the files that talk to the browser, because the tests
+# run without a browser.
 # TODO: Test those files in a browser. A bug in them could leave someone looking
 # at a blank page.
 exclude_globs = [
