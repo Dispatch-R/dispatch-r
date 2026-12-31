@@ -222,8 +222,8 @@ can also come earlier if wanted.
   from a recorded length or a length source, or else from its type. You can
   also give the length in scale feet or measure the model in inches or
   centimeters. Every scale works, and one collection can mix them.
-  A car whose units share trucks or cannot be run apart is one car, and each
-  unit can carry its own load.
+  A car whose units share trucks or cannot be run apart is one car. Each unit
+  can carry its own load, and can have its own name and road number.
 - **Packing for a show is a list you work through:** tick what you take, then
   move everything taken to the go bag in one step, and afterwards put it all
   back in one step.
