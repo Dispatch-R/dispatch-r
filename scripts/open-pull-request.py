@@ -8,8 +8,8 @@ commands from the repository root:
     python3 scripts/open-pull-request.py description.md --edit 123
 
 The first command opens a pull request for the current branch. The second
-command replaces the description of pull request 123. The script checks your
-branch only when it opens a pull request. If the script finds a problem, it
+command replaces the description of pull request 123. The script looks for
+conflicts only when it opens a pull request. If the script finds a problem, it
 changes nothing on GitHub and exits with status 1. If it cannot finish a check,
 it changes nothing and exits with status 2.
 
@@ -53,7 +53,14 @@ CONFLICT = 1
 # is 2.
 EXIT_CODE = re.compile(r"^- exit code: (\d+)$", re.MULTILINE)
 REFUSED = "1"
-WORDING_RULES = (".vale", ".vale.ini", "scripts/check-agent-wording.py", "scripts/vale-sync.sh")
+WORDING_RULES = (
+    ".vale",
+    ".vale.ini",
+    "scripts/check-agent-wording.py",
+    "scripts/find-agent-description.sh",
+    "scripts/run-for-agents.sh",
+    "scripts/vale-sync.sh",
+)
 
 
 class CheckError(Exception):
@@ -114,6 +121,26 @@ def wording_problems(text):
     return [f"The wording check refuses the description:\n{report}"]
 
 
+def vale_version(commit):
+    """Returns the lines that name Vale and its version in .pre-commit-config.yaml."""
+    vale = "repo: https://github.com/vale-cli/vale$"
+    return git("grep", "-h", "--no-line-number", "-A1", vale, commit, "--", ".pre-commit-config.yaml")
+
+
+def old_wording_rules(mine, base, newest):
+    """If the base branch has newer wording rules or a newer Vale than your branch, returns a list with one message. Otherwise returns an empty list."""
+    # GitHub merges your branch with the base branch before it checks the description.
+    # Your branch needs the newest wording rules from the base branch, so that the
+    # script and GitHub use the same rules.
+    split = git("merge-base", mine, newest)
+    same_rules = not git("diff", "--name-only", split, newest, "--", *WORDING_RULES)
+    if same_rules and vale_version(newest) in (vale_version(split), vale_version(mine)):
+        return []
+
+    old = f"The branch {base} has newer wording rules or a newer version of Vale than your branch."
+    return [f"{old} Merge {base} into your branch first."]
+
+
 def conflicts(one, other):
     """Returns the names of the files in which two commits have a conflict."""
     done = run("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", one, other)
@@ -128,36 +155,44 @@ def open_pull_requests():
     return [json.loads(line) for line in lines.splitlines()]
 
 
-def newest_commits(*branches):
-    """Asks `origin` for the newest commit of each branch. If `origin` does not have a branch, the result has no entry for it."""
-    lines = git("ls-remote", "origin", *(f"refs/heads/{branch}" for branch in branches)).splitlines()
-    return {name.removeprefix("refs/heads/"): commit for commit, name in map(str.split, lines)}
-
-
-def check_branch(branch, base):
-    """Returns a list of problems. A second list names each pull request that has a conflict with your branch."""
-    newest = newest_commits(branch, base)
+def newest_commits(base, *branches):
+    """Asks `origin` for the newest commit of each branch. If `origin` does not have the base branch, raises a CheckError."""
+    lines = git("ls-remote", "origin", *(f"refs/heads/{branch}" for branch in (base, *branches))).splitlines()
+    newest = {name.removeprefix("refs/heads/"): commit for commit, name in map(str.split, lines)}
     if base not in newest:
         raise CheckError(f"`origin` has no branch {base}.")
 
-    mine = git("rev-parse", "HEAD")
-    others = open_pull_requests()
+    return newest
+
+
+def fetch(*commits):
     if git("rev-parse", "--is-shallow-repository") == "true":
         # In a shallow clone, git may not find the commit where two branches split.
         git("fetch", "--quiet", "--no-tags", "--unshallow", "origin")
 
-    git("fetch", "--quiet", "--no-tags", "origin", newest[base], *(other["head"]["sha"] for other in others))
-    problems = []
+    git("fetch", "--quiet", "--no-tags", "origin", *commits)
+
+
+def check_edit(number, description):
+    """If an agent edits a description in a clone with old wording rules, returns a list with one message. Otherwise returns an empty list."""
+    if not agent_wrote(description):
+        return []
+
+    base = output("gh", "api", "--jq", ".base.ref", f"{PULL_REQUESTS}/{number}")
+    newest = newest_commits(base)[base]
+    fetch(newest)
+    return old_wording_rules(git("rev-parse", "HEAD"), base, newest)
+
+
+def check_branch(branch, base):
+    """Returns a list of problems. A second list names each pull request that has a conflict with your branch."""
+    newest = newest_commits(base, branch)
+    mine = git("rev-parse", "HEAD")
+    others = open_pull_requests()
+    fetch(newest[base], *(other["head"]["sha"] for other in others))
+    problems = old_wording_rules(mine, base, newest[base])
     if newest.get(branch) != mine:
         problems.append(f"The newest commit of {branch} is not on GitHub. Push the branch first.")
-
-    # GitHub merges your branch with the base branch before it checks the description.
-    # Your branch needs the newest wording rules from the base branch, so that the
-    # script and GitHub use the same rules.
-    if git("diff", "--name-only", f"{mine}...{newest[base]}", "--", *WORDING_RULES):
-        problems.append(
-            f"The branch {base} has newer wording rules than your branch. Merge {base} into your branch first."
-        )
 
     if files := conflicts(newest[base], mine):
         problems.append(f"Your branch has a conflict with {base} in these files:\n{listed(files)}")
@@ -199,6 +234,7 @@ def main():
     text = options.description.read_text(encoding="utf-8")
     problems, messages = wording_problems(text), []
     if options.edit:
+        problems += check_edit(options.edit, options.description)
         method, path, fields = "PATCH", f"{PULL_REQUESTS}/{options.edit}", {"body": text}
     else:
         branch = git("symbolic-ref", "--short", "HEAD")

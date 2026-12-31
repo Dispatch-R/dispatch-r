@@ -23,11 +23,13 @@ SCRIPT = Path(__file__).resolve().parent.parent / "open-pull-request.py"
 LEFT_OUT = ("GIT_", "PRE_COMMIT_", "CLAUDE_CODE_CHILD_SESSION")
 ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith(LEFT_OUT)}
 IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
-# The pretend `gh` answers with the open pull requests, one on each line. If it is
-# asked to change something, it saves the request.
+# The pretend `gh` answers with the open pull requests, one on each line. It also
+# gives the base branch of pull request 5. If it is asked to change something, it
+# saves the request.
 GH = """#!/bin/sh
 case "$*" in
     *"-X "*) echo "$*" >>"$TOOLS/sent"; cat >"$TOOLS/fields"; echo '{"html_url": "https://example.invalid/7"}' ;;
+    "api --jq .base.ref repos/{owner}/{repo}/pulls/5") echo main ;;
     "api --paginate --jq .[] "*"/pulls?state=open"*) cat "$TOOLS/open" ;;
     *) exit 1 ;;
 esac
@@ -53,6 +55,7 @@ if [ -n "$code" ] || grep -n slop "$4"; then
     exit 1
 fi
 """
+VALE = "  - repo: https://github.com/vale-cli/vale\n    rev: {}\n  - repo: other\n    rev: {}\n"
 MARK = "\n\nAssisted-by: LLM\n"
 
 
@@ -74,7 +77,8 @@ class OpenPullRequest(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.git("init", "-q", "--bare", "../origin")
         self.git("remote", "add", "origin", "../origin")
-        self.commit("main", {"car.txt": "old\n", "engine.txt": "old\n", ".vale.ini": "old\n"})
+        files = {"car.txt": "old\n", "engine.txt": "old\n", ".vale.ini": "old\n"}
+        self.commit("main", files | {".pre-commit-config.yaml": VALE.format("v1", "v1")})
         self.others()
         self.git("checkout", "-q", "-b", "mine")
         self.commit("mine", {"car.txt": "mine\n"})
@@ -171,6 +175,55 @@ class OpenPullRequest(unittest.TestCase):
     def test_refuses_old_wording_rules(self):
         self.commit_from_main("main", {".vale.ini": "new\n"})
         self.assertIn("newer wording rules", self.run_script("--title", "My change", status=1))
+
+    def test_refuses_an_old_script_of_the_wording_check(self):
+        first = self.git("rev-parse", "main")
+        for name in ("check-agent-wording.py", "find-agent-description.sh", "run-for-agents.sh", "vale-sync.sh"):
+            with self.subTest(name):
+                self.git("push", "-qf", "origin", f"{first}:refs/heads/main")
+                (self.clone / "scripts").mkdir(exist_ok=True)
+                self.commit_from_main("main", {f"scripts/{name}": "new\n"})
+                self.assertIn("newer wording rules", self.run_script("--title", "My change", status=1))
+
+    def test_refuses_old_wording_rules_of_a_person(self):
+        self.commit_from_main("main", {".vale.ini": "new\n"})
+        self.assertIn("newer wording rules", self.run_script("--title", "My change", text="Good words.", status=1))
+
+    def test_refuses_an_old_version_of_vale(self):
+        self.commit_from_main("main", {".pre-commit-config.yaml": VALE.format("v2", "v1")})
+        self.assertIn("newer wording rules", self.run_script("--title", "My change", status=1))
+
+    def test_accepts_the_same_new_version_of_vale(self):
+        self.commit_from_main("main", {".pre-commit-config.yaml": VALE.format("v2", "v1")})
+        self.commit("mine", {".pre-commit-config.yaml": VALE.format("v2", "v1")})
+        self.run_script("--title", "My change")
+
+    def test_accepts_a_branch_that_updates_vale(self):
+        self.commit("mine", {".pre-commit-config.yaml": VALE.format("v2", "v1")})
+        self.run_script("--title", "My change")
+
+    def test_ignores_a_new_line_above_vale(self):
+        self.git("config", "grep.lineNumber", "true")
+        self.commit_from_main("main", {".pre-commit-config.yaml": "repos:\n" + VALE.format("v1", "v1")})
+        self.run_script("--title", "My change")
+
+    def test_ignores_a_newer_version_of_another_tool(self):
+        self.commit_from_main("main", {".pre-commit-config.yaml": VALE.format("v1", "v2")})
+        self.run_script("--title", "My change")
+
+    def test_an_edit_refuses_old_wording_rules(self):
+        self.commit_from_main("main", {".vale.ini": "new\n"})
+        self.assertIn("The branch main has newer wording rules", self.run_script("--edit", "5", status=1))
+
+    def test_an_edit_fetches_the_base_branch(self):
+        self.commit_from_main("main", {".vale.ini": "new\n"})
+        self.git("clone", "-q", "--single-branch", "--branch", "mine", f"file://{self.top}/origin", "../fresh")
+        self.clone = self.top / "fresh"
+        self.assertIn("newer wording rules", self.run_script("--edit", "5", status=1))
+
+    def test_an_edit_by_a_person_needs_no_new_wording_rules(self):
+        self.commit_from_main("main", {".vale.ini": "new\n"})
+        self.run_script("--edit", "5", text="Good words.")
 
     def test_a_crash_of_vale_is_an_error(self):
         (self.tools / "vale-code").write_text("2", encoding="utf-8")
