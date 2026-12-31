@@ -48,6 +48,9 @@ class RiskWording(unittest.TestCase):
         names = describe_risk.short_names(["ruff.toml", "clippy.toml", "lychee.toml"])
         self.check_wording(describe_risk.list_changed(names, "tool", "tools"))
 
+    def test_the_whole_text_passes_the_wording_rules(self):
+        self.check_wording(describe_risk.describe("HEAD"))
+
     def check_wording(self, text):
         with tempfile.TemporaryDirectory() as folder:
             description = Path(folder, "description.md")

@@ -118,7 +118,7 @@ class DescribeRisk(unittest.TestCase):
             self.after(CODE, "fn d() {}\n"),
             "<!-- risk: start -->\n"
             "**Risk: medium.** The change edits the program.\n\n"
-            "**Found by a program:**\n\n"
+            "**This pull request touches:**\n\n"
             "- 2 lines of the program changed. The limit is 400.\n"
             "- No protected files changed.\n"
             "- No checks or tools for developers changed.\n"
