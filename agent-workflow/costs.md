@@ -148,18 +148,22 @@ The table above is about work that is not finished. If you have new work, you ca
 also choose between an old session and a new one. On January 1, 2027, we compared
 what each of them pays to read its conversation again. We assumed that a new
 session first reads 150,000 tokens, which is a guess. We left out the cost of a
-handoff note.
+handoff note. The cache can last an hour or five minutes. A write for an hour
+costs more than a write for five minutes, so the table has a column for each
+length.
 
-| Steps of the new work | The old session costs more if it has over |
-|---|---|
-| 40 | 220,000 tokens |
-| 120 | 170,000 tokens |
-| 300 | 160,000 tokens |
+The old session costs more if it has over this many tokens:
+
+| Steps of the new work | The cache lasts an hour | The cache lasts five minutes |
+|---|---|---|
+| 40 | 220,000 | 190,000 |
+| 120 | 170,000 | 160,000 |
+| 300 | 160,000 | 160,000 |
 
 For this reason, our [plugin](plugin/README.md#new-work-goes-to-a-new-thread)
 asks before new work goes to a session with more than 200,000 tokens. If the old
-session has been idle for more than an hour, a new session is cheaper even
-sooner.
+session has been idle for longer than the cache lasts, a new session is cheaper
+if the old session has more than 150,000 tokens.
 
 ## Claude settings
 

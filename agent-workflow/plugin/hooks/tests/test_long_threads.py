@@ -127,6 +127,7 @@ class LongThreads(MadeUpProject):
         self.assertIn("send the same message again within 10 minutes", refusal)
         self.assertIn("python3 /x/costs.py decide --help", refusal)
         self.assertIn("python3 /x/costs.py change TITLE --thread new", refusal)
+        self.assertIn("If the new thread needs no handoff note, use --nothing-before", refusal)
         self.now += timedelta(minutes=10)
         self.assertEqual(self.send(), "")
         self.assertEqual(self.log(), [["asked", "cmsg_1", "Add a boat too."], ["sent", "cmsg_1", "Add a boat too."]])
