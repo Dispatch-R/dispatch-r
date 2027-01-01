@@ -145,15 +145,20 @@
     return this.partAround([e]);
   },
 
-  // Hides a radio button, and leaves its label where it is. Returns the part of
-  // the window that the label takes up, or null if a person can't see a label.
+  // Hides a radio button and the labels of all other controls. The label of the
+  // radio button stays where it is. If a person can't see that label, returns
+  // null. Otherwise, returns the part of the window that the label takes up.
   // putBack() undoes the change.
   showLabel(id) {
     const e = this.radio(id);
     const labels = [...(e.labels || [])].filter((x) => this.shown(x));
     if (!labels.length) return null;
     labels[0].scrollIntoView({ block: 'center', inline: 'center' });
-    this.setAside(e, '[data-sc-aside] {visibility: hidden !important}');
+    for (const label of labels) label.setAttribute('data-sc-label', '');
+    this.setAside(
+      e,
+      'label:not([data-sc-label]), label:not([data-sc-label]) *, [data-sc-aside] {visibility: hidden !important}',
+    );
     return this.partAround(labels);
   },
 
@@ -170,6 +175,7 @@
     document.getElementById('sc-aside').remove();
     const e = document.querySelector('[data-sc-aside]');
     e.removeAttribute('data-sc-aside');
+    for (const label of e.labels || []) label.removeAttribute('data-sc-label');
     e.popover = null;
   },
 

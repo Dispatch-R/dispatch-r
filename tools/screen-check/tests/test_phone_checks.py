@@ -981,6 +981,26 @@ class ForcedColorsChoices(unittest.TestCase):
                 css = "input {appearance: none; border-radius: 50%} " + self.LABEL_DOT % (size, size)
                 self.assertTrue(self.native_lines(css))
 
+    def test_an_empty_mark_that_moves_the_next_label_is_flagged(self):
+        # The labels touch, so the picture of a label can show the border of the
+        # label before it.
+        css = "input {appearance: none; border-radius: 50%} label {border-right: 5px solid} "
+        found = self.native_lines(css + self.LABEL_DOT % ("0.6em", "0.6em"))
+        self.assertTrue([line for line in found if "u-cm looks the same in both states" in line], found)
+
+    def test_a_mark_around_the_button_and_its_label_passes(self):
+        # The box around the button and its label shows the choice. The box is
+        # tight, because the check looks no more than 3 px beyond the label.
+        body = "".join(
+            f'<div class="option"><input type="radio" name="u" id="{x}" data-control="u-{x}"{picked}>'
+            f'<label for="{x}">{x}</label></div>'
+            for x, picked in (("cm", ""), ("ft", " checked"))
+        )
+        css = "input {appearance: none; width: 24px; height: 24px; border: 1px solid} .option {display: inline-flex; border: 1px solid} "
+        for mark in (" {border-width: 4px}", " {outline: 3px solid}", "::after {content: '✓'}"):
+            with self.subTest(mark):
+                self.assertEqual(problems("forced-colors", css + ".option:has(:checked)" + mark, body), [])
+
     def test_an_empty_mark_that_moves_a_long_label_is_flagged(self):
         # The browser smooths the letters in another way when the text moves by a
         # part of a pixel.
