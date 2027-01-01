@@ -50,9 +50,11 @@ decision.
    large targets, whole cards to tap, and only the words that are needed. Press
    the help key on any screen for a tour that explains each control. Dispatch-R
    does what a person expects. A person at the layout can tell why something
-   happened without looking at a screen. If the right behavior is unclear,
-   Dispatch-R follows the most similar tool that people already know, such as a
-   command station, a throttle app, or JMRI.
+   happened without looking at a screen. Dispatch-R assumes that nobody is
+   watching a screen, so when something goes wrong, it tries to fix the problem
+   by itself first. It asks for help only if that doesn't work. If the right
+   behavior is unclear, Dispatch-R follows the most similar tool that people
+   already know, such as a command station, a throttle app, or JMRI.
 4. **Made for everyone.** Model railroading is for everyone, and Dispatch-R
    strives to support inclusion. Many model railroaders are older or have a
    disability; some may no longer travel to shows or visit friends' layouts. Every
