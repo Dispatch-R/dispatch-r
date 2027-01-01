@@ -142,6 +142,20 @@ class OpenLists(unittest.TestCase):
         self.assertTrue(all("more like this" in line for line in found), found)
         self.assertEqual(len(found), 1)
 
+    def test_the_tool_waits_before_it_opens_a_list(self):
+        # The page logs an error if the tool presses Enter less than 30 ms after
+        # the focus. The page ignores the Tab key, because another check presses
+        # Tab without a wait.
+        watch = """let focused;
+        button.onfocus = () => { focused = performance.now(); };
+        button.onkeydown = (press) => {
+          if (press.key === 'Enter' && performance.now() - focused < 30) console.error('opened too soon');
+        };
+        </script>"""
+        page = (PAGE % ("", "")).replace("</script>", watch)
+        found = of_check(run_tool(page, *OPTIONS[:-3], "focus-not-obscured,console"), "console")
+        self.assertEqual(found, [])
+
     def test_a_control_under_a_bar_after_the_list_closes_is_flagged(self):
         css = f"{ROOM_FOR_THE_BAR}}} [data-control=next] {{position: absolute; top: 300px"
         found = problems(

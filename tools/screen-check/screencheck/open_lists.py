@@ -32,6 +32,10 @@ def problems_of(page, control):
     """
     if not js(page, f"focusControl({json.dumps(control)})"):
         return []
+    # After a control gets the focus, WebKit (https://webkit.org/) scrolls to it
+    # a moment later. If the tool opened the list before that, WebKit would
+    # scroll to the list instead.
+    wait_until_still(page)
     page.keyboard.press("Enter")
     wait_until_still(page)
     was_in_bar = js(page, "scrollIfFocusInBar()") is not None
