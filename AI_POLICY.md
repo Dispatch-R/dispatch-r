@@ -38,8 +38,8 @@ slop"), and it is encouraged that contributors also adopt that language.
 
 ## Humans working with LLMs
 
-Humans must know about every change that goes in, to a level of detail such that
-they can be quizzed about it and answer the quiz questions accurately.
+You should know every change you submit well enough to be quizzed about it and
+answer accurately.
 
 Giving an LLM a prompt and then handing back the result is not enough. You must
 understand _why_ the LLM gave that result. You must also know _why_ the result
