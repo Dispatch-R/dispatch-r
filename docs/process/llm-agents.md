@@ -198,10 +198,17 @@ Commit on a branch of your own, never on the main branch. Commit your work after
 it passes review. If findings are still open after the third review round, see
 docs/process/review.md for what to do. Until the work passes review, commit only
 when asked, or on an [MVP branch](#mvp-branches). In the commit message, explain
-the change and the reason for it. Then leave a blank line and write
-`Assisted-by: LLM`. If you also add a line such as `Co-Authored-By: Sam`, put
-that line directly above or below. Link only to things in the repository, and
-leave out the address of your agent session.
+the change and the reason for it. End the message with a blank line and then one
+line for each model that wrote the change, such as `Assisted-by: Claude Sonnet
+5.6 Low`. Give the model's version and its effort. Leave out a model that only
+reviewed the change. If you use [Claude
+Code](https://claude.com/product/claude-code), leave these lines to the commit
+hook, which reads the models from the log of your session. The hook cannot see a
+model from an earlier session. If such a model wrote part of the change, add its
+line yourself. With any other tool, look up your model and its effort, and write
+the lines yourself. If you also add a line such as `Co-Authored-By: Sam`, leave
+no blank line between that line and yours. Link only to things in the
+repository, and leave out the address of your agent session.
 
 ## Pull requests
 
@@ -234,10 +241,11 @@ as one from a fork, first run `pre-commit run vale --files <the file>.md` on the
 description, and fix each sentence that the command refuses. Fix each problem
 that the script finds. If the script names another pull request that has a
 conflict with yours, ask the person who merges pull requests which one to merge
-first. End a description that you write with a blank line and then the line
-`Assisted-by: LLM`. If a description ends with that line, or if Claude Code
-wrote the description, another job on GitHub repeats the check. If a pull
-request is over the size limit in CONTRIBUTING.md, split it. Never waive the
+first. A description that you write ends with the same `Assisted-by:` lines as
+its commits. `scripts/open-pull-request.py` adds them. If you open a pull
+request without that script, write the lines yourself. If a description ends
+with such a line, or if Claude Code wrote the description, another job on GitHub
+repeats the check. If a pull request is over the size limit in CONTRIBUTING.md, split it. Never waive the
 limit yourself. Do not skip `check-change-size`. The label "large change" turns
 off the size limit, and the label "slower is fine" turns off the comparison of
 speed with the main branch. You may add one of these labels only after the owner

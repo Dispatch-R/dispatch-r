@@ -16,6 +16,9 @@ it changes nothing and exits with status 2.
 If an LLM agent wrote the description or works in your clone, the script runs
 the same wording check that .github/workflows/description.yml runs.
 
+In such a description, the script also writes one `Assisted-by:` line for each
+model that the commits name. Your file stays as it is.
+
 The script also asks git to merge your branch with its base branch and with
 every other open pull request. git writes the result into its own database and
 leaves your files alone. If your branch has a conflict with the base branch, the
@@ -89,6 +92,32 @@ def agent_wrote(path):
     """Returns true if an LLM agent wrote the description or works in this clone."""
     marked = output("sh", str(SCRIPTS / "find-agent-description.sh"), str(path)) == "true"
     return marked or output("sh", str(SCRIPTS / "run-for-agents.sh"), "echo", "agent") == "agent"
+
+
+def name_models(text, commits):
+    """Returns the description with one `Assisted-by:` line for each model that wrote the commits."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder, "description.md")
+        path.write_text(text, encoding="utf-8")
+        output(sys.executable, str(SCRIPTS / "name-models.py"), "--commits", commits, str(path))
+        return path.read_text(encoding="utf-8")
+
+
+def commits_of(number):
+    """Returns the range of the commits in a pull request."""
+    address = f"{PULL_REQUESTS}/{number}"
+    base = output("gh", "api", "--jq", ".base.ref", address)
+    newest = newest_commits(base)[base]
+    head = output("gh", "api", "--jq", ".head.sha", address)
+    fetch(newest, head)
+    return f"{newest}..{head}"
+
+
+def commits_since(base):
+    """Returns the range of the commits that your branch adds to its base branch."""
+    newest = newest_commits(base)[base]
+    fetch(newest)
+    return f"{newest}..HEAD"
 
 
 def wording_problems(text):
@@ -274,6 +303,9 @@ def main():
         )
 
     text = options.description.read_text(encoding="utf-8")
+    if agent_wrote(options.description):
+        text = name_models(text, commits_of(options.edit) if options.edit else commits_since(options.base or "main"))
+
     problems, messages = wording_problems(text), []
     if options.edit:
         problems += check_edit(options.edit, options.description)

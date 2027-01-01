@@ -1,7 +1,8 @@
 #!/bin/sh
 # Finds out whether an LLM agent wrote any of the commits in a range. An agent
-# ends each commit message with a paragraph of credits, and writes the line
-# `Assisted-by: LLM` in that paragraph. If at least one message has an
+# ends each commit message with a paragraph of credits. That paragraph names the
+# models that wrote the change, in lines such as `Assisted-by: Claude Sonnet 5.6
+# Low`. Older commits say `Assisted-by: LLM`. If at least one message has an
 # `Assisted-by:` line there, the script prints `agent=true`. Otherwise, the
 # script prints `agent=false`. To check the commits on your branch, run this
 # command from the repository root:

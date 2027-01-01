@@ -37,7 +37,7 @@ expect_exactly() {
 # `expect STATUS MESSAGE` adds an `Assisted-by:` line to the message. Then it
 # runs the hook on the message.
 expect() {
-    expect_exactly "$1" "$2\\nAssisted-by: LLM\\n"
+    expect_exactly "$1" "$2\\nAssisted-by: Claude Sonnet 5.6 Low\\n"
 }
 
 # The hook checks only the messages of LLM agents.
@@ -64,12 +64,17 @@ expect 0 '\nAdd the roster\n\nA locomotive is picked from the roster.\n'
 
 expect_exactly 1 'Add the roster\n\nA locomotive is picked from the roster.\n'
 expect_exactly 1 'Add the roster\n\nA locomotive is picked from the roster.\n\nAssisted-by:\n'
-expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\n\nCo-Authored-By: Sam <sam@example.com>\n'
-expect_exactly 1 'Add the roster\n\nThe list was empty.\nAssisted-by: LLM\n'
-expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\nThe roster is short.\n'
-expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\nCo-Authored-By: Sam <sam@example.com>\n'
-expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nCo-Authored-By: Sam <sam@example.com>\nAssisted-by: LLM\n'
-expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nAssisted-by: a tool\n\n# Please enter the commit message.\n'
+expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: Claude Sonnet 5.6 Low\n\nCo-Authored-By: Sam <sam@example.com>\n'
+expect_exactly 1 'Add the roster\n\nThe list was empty.\nAssisted-by: Claude Sonnet 5.6 Low\n'
+expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: Claude Sonnet 5.6 Low\nThe roster is short.\n'
+expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nAssisted-by: Claude Sonnet 5.6 Low\nCo-Authored-By: Sam <sam@example.com>\n'
+expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nCo-Authored-By: Sam <sam@example.com>\nAssisted-by: Claude Sonnet 5.6 Low\n'
+expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nAssisted-by: GPT-6 High\n\n# Please enter the commit message.\n'
+expect_exactly 0 'Add the roster\n\nThe list was empty.\n\nAssisted-by: Claude Opus 5.6 High\nAssisted-by: GPT-6 High\n'
+# These lines name no model.
+expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\n'
+expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nassisted-by:  ai \n'
+expect_exactly 1 'Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\nAssisted-by: GPT-6 High\n'
 expect_exactly 0 "Merge branch 'main' into roster\n"
 expect_exactly 0 "Merge remote-tracking branch 'origin/main'\n"
 expect_exactly 0 'Merge pull request #12 from sam/roster\n'

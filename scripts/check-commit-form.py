@@ -16,7 +16,9 @@ To check a message, use this command from the repository root:
 Our commit hook checks only the messages of LLM agents. See
 scripts/run-for-agents.sh for how the hook recognizes an agent. The hook adds the
 argument --agent. With --agent, the message must also end with a paragraph of
-credits. One of the credits must be a line such as `Assisted-by: LLM`.
+credits. The credits must name each model that wrote the change, in a line such
+as `Assisted-by: Claude Sonnet 5.6 Low`. See scripts/name-models.py, which writes
+these lines for Claude Code (https://claude.com/product/claude-code).
 
 Other tools do a similar job. The tool named committed (version 1.1.12) catches
 "added" but misses "Added". The tool named git-sumi has no rule for a missing
@@ -49,7 +51,9 @@ NEEDS_ONLY_SUMMARY = re.compile(
     r"Merge ((remote-tracking )?branch(es)?|tags?|commits?) '|Merge pull request #|(fixup|squash)! "
 )
 BODY = re.compile(r"\n+(?!#|(?i:[\w-]+-by: ))[^\n]")
-ASSISTED_BY = re.compile(r"^Assisted-by: *\S", re.IGNORECASE | re.MULTILINE)
+# Finds the value of each `Assisted-by:` line.
+ASSISTED_BY = re.compile(r"^Assisted-by:[ \t]*(.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
+NAMES_NO_MODEL = {"", "ai", "llm"}
 CREDIT = re.compile(r"(?i)[\w-]+-by:")
 # Git writes this line above the diff that `git commit --verbose` adds.
 SCISSORS = re.compile(r"^. -+ >8 -+$.*", re.MULTILINE | re.DOTALL)
@@ -182,6 +186,12 @@ def staged_problems(message):
     yield from limits_without_figure(words)
 
 
+def names_models(message):
+    """Returns true if the credits have an `Assisted-by:` line and each such line names a model."""
+    values = ASSISTED_BY.findall(trailers(message))
+    return bool(values) and not any(value.lower() in NAMES_NO_MODEL for value in values)
+
+
 def problems(message, by_agent):
     summary, _, rest = message.lstrip("\n").partition("\n")
     first_word = re.match(r"[\w-]*", summary).group().lower()
@@ -202,10 +212,12 @@ def problems(message, by_agent):
     if not BODY.match(rest):
         yield "Leave a blank line below the summary, then write the reason for the change."
 
-    if by_agent and not ASSISTED_BY.search(trailers(message)):
+    if by_agent and not names_models(message):
         yield (
-            "If the message already ends with a line such as `Co-Authored-By: Sam`, write `Assisted-by: LLM` on the next "
-            "line. Otherwise, leave a blank line after the message and then write `Assisted-by: LLM`."
+            "Write one line for each model that wrote the change, such as `Assisted-by: Claude Sonnet 5.6 Low`. The line "
+            "gives the model, its version, and the effort. If you are not sure of them, look them up. If the message "
+            "already ends with a line such as `Co-Authored-By: Sam`, write yours on the next line. Otherwise, leave a "
+            "blank line after the message and then write yours."
         )
 
 

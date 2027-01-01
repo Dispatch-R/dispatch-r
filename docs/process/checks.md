@@ -297,8 +297,13 @@ on its own from the repository root:
   `at_most` limit of a benchmark, the message has to give a figure. With Python
   3.10, the check needs tomli, which `tools/requirements-dev.txt` installs. If
   you amend a commit, the check reads only the changes that you newly staged.
-  An agent's message must also end with a paragraph of credits. One of the
-  credits must be a line such as `Assisted-by: LLM`.
+  An agent's message must also end with a paragraph of credits. The credits must
+  name each model that wrote the change, in a line such as
+  `Assisted-by: Claude Sonnet 5.6 Low`. The check refuses `Assisted-by: LLM`.
+  For [Claude Code](https://claude.com/product/claude-code), the hook
+  `name-models` adds these lines before the check reads the message. The hook
+  reads each model and its effort from the log that Claude Code keeps for each
+  session.
 - Personal details: `python3 scripts/check-personal-details.py` refuses an e-mail
   address, an IPv4 address, a home folder, and a web address or login on a home
   network. Addresses reserved for examples pass, and so does `/home/someone`.
@@ -682,6 +687,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-draft-failing-pull-requests.py`,
   `python3 scripts/tests/test-find-related-passages.py`,
   `python3 scripts/tests/test-list-random-failures.py`,
+  `python3 scripts/tests/test-name-models.py`,
   `python3 scripts/tests/test-open-pull-request.py`,
   `python3 scripts/tests/test-update-names.py`,
   `python3 scripts/tests/test-update-roadmap.py`,
