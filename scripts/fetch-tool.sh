@@ -39,7 +39,10 @@ program=$folder/${member##*/}
 
 archive=$(mktemp)
 trap 'rm -f "$archive"' EXIT
-curl -sSfL --proto '=https' -o "$archive" "$url"
+# If the server is busy, does not answer, or sends almost nothing for 30 seconds,
+# curl tries again up to five times.
+curl -sSfL --proto '=https' --retry 5 --retry-all-errors --connect-timeout 20 \
+    --speed-limit 1000 --speed-time 30 -o "$archive" "$url"
 if ! echo "$sum  $archive" | sha256sum -c --status -; then
     echo "fetch-tool: $url does not have the expected SHA-256; refusing it" >&2
     exit 1

@@ -146,9 +146,19 @@ jobs:
       - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r tools/requirements-dev.txt
+      # pre-commit downloads and builds the tools that the hooks below use.
+      # GitHub's cache keeps the tools. Later runs with the same
+      # .pre-commit-config.yaml do not download them, so a failed download cannot
+      # stop those runs. Each tool is installed for one version of Python
+      # (https://www.python.org/), so the key of the cache includes that version.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: hook-tools-${{ steps.python.outputs.python-version }}-${{ hashFiles('.pre-commit-config.yaml') }}
       # The hooks below use wording rules from other projects. GitHub's cache keeps
       # the downloaded rules for later runs. The cached folder also has our own
       # rules in it. If someone changes one of our rules or the script that
