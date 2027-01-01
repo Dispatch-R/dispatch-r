@@ -169,6 +169,29 @@ class OpenPullRequest(unittest.TestCase):
         self.git("commit", "-q", "--allow-empty", "-m", "More")
         self.assertIn("Push the branch first", self.run_script("--title", "My change", status=1))
 
+    def test_refuses_an_mvp_branch(self):
+        self.git("checkout", "-q", "-b", "mvp/cars")
+        self.git("push", "-q", "origin", "mvp/cars")
+        self.assertIn("An MVP branch is never merged into main", self.run_script("--title", "My change", status=1))
+
+    def test_refuses_a_commit_from_an_mvp_branch(self):
+        self.git("push", "-q", "origin", "mine:mvp/cars")
+        said = self.run_script("--title", "My change", status=1)
+        self.assertIn("are also on an MVP branch", said)
+        self.assertRegex(said, "  [0-9a-f]+ mine\n")
+
+    def test_refuses_a_commit_that_reached_an_mvp_branch_through_a_merge(self):
+        self.commit_from_main("mvp/cars", {"engine.txt": "demo\n"})
+        self.git("checkout", "-q", "--detach", "origin/mvp/cars")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge", "mine")
+        self.git("push", "-q", "origin", "HEAD:refs/heads/mvp/cars")
+        self.git("checkout", "-q", "mine")
+        self.assertIn("are also on an MVP branch", self.run_script("--title", "My change", status=1))
+
+    def test_accepts_new_commits_next_to_an_mvp_branch(self):
+        self.commit_from_main("mvp/cars", {"engine.txt": "demo\n"})
+        self.run_script("--title", "My change")
+
     def test_refuses_a_conflict_with_main(self):
         self.commit_from_main("main", {"car.txt": "theirs\n"})
         said = self.run_script("--title", "My change", status=1)

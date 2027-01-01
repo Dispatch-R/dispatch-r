@@ -93,30 +93,35 @@ repos:
   # Checks the wording of our documents and code comments. In Rust, JavaScript,
   # Python (https://www.python.org/), and shell files, the hook checks the strings
   # too. The settings are in .vale.ini.
+  #
+  # On a branch whose name starts with `mvp/`, scripts/run-unless-mvp.sh skips
+  # the checks of wording, comments, and size.
   - repo: https://github.com/vale-cli/vale
     rev: 25540b75b3156918ac8b83da064c1db8ce318141 # frozen: v3.32.0
     hooks:
       - id: vale-sync
         entry: sh scripts/vale-sync.sh
       - id: vale
+        entry: sh scripts/run-unless-mvp.sh vale
         args: [--output=line]
         types_or: [rust, markdown, python, shell, javascript, css, yaml, toml, dockerfile, dockerignore]
       - id: vale
         alias: agent-wording
         name: the wording of the lines that an LLM agent wrote
-        entry: sh scripts/run-for-agents.sh python3 scripts/check-agent-wording.py
+        entry: sh scripts/run-for-agents.sh sh scripts/run-unless-mvp.sh python3 scripts/check-agent-wording.py
         types_or: [rust, markdown, python, shell, javascript, css, yaml, toml]
       # pre-commit (https://pre-commit.com/) has no type for the files that hold
       # the texts of the screens (.ftl), so the next two hooks find them by name.
       # Our rules are for English, so the hooks skip other languages.
       - id: vale
         name: the wording of the texts on the screens
+        entry: sh scripts/run-unless-mvp.sh vale
         args: [--output=line]
         files: &english-texts /i18n/en-[^/]+/[^/]+\.ftl$
       - id: vale
         alias: agent-wording
         name: the wording of the texts that an LLM agent wrote
-        entry: sh scripts/run-for-agents.sh python3 scripts/check-agent-wording.py
+        entry: sh scripts/run-for-agents.sh sh scripts/run-unless-mvp.sh python3 scripts/check-agent-wording.py
         files: *english-texts
       - id: vale
         alias: agent-wording-tests
@@ -145,7 +150,7 @@ repos:
       - id: vale
         alias: commit-wording
         name: the wording of an LLM agent's commit message
-        entry: sh scripts/run-for-agents.sh sh scripts/check-commit-wording.sh
+        entry: sh scripts/run-for-agents.sh sh scripts/run-unless-mvp.sh sh scripts/check-commit-wording.sh
         stages: [commit-msg]
       - id: vale
         alias: commit-wording-tests
@@ -388,13 +393,13 @@ repos:
 
       - id: check-comments
         name: comment policy
-        entry: sh scripts/check-comments.sh
+        entry: sh scripts/run-unless-mvp.sh sh scripts/check-comments.sh
         language: unsupported
         types: [rust]
 
       - id: check-change-size
         name: a change small enough to review in one sitting
-        entry: python3 scripts/check-change-size.py
+        entry: sh scripts/run-unless-mvp.sh python3 scripts/check-change-size.py
         language: unsupported
         pass_filenames: false
         always_run: true
@@ -402,7 +407,7 @@ repos:
 
       - id: check-comment-wrap
         name: Rust comments wrapped at 80
-        entry: python3 scripts/check-comment-wrap.py
+        entry: sh scripts/run-unless-mvp.sh python3 scripts/check-comment-wrap.py
         language: unsupported
         types: [rust]
 
@@ -653,7 +658,7 @@ repos:
 
       - id: check-temporary-wording
         name: sentences that can go out of date are listed
-        entry: python scripts/check-temporary-wording.py
+        entry: sh scripts/run-unless-mvp.sh python scripts/check-temporary-wording.py
         language: python
         additional_dependencies: [*tomli]
         pass_filenames: false
@@ -727,6 +732,7 @@ repos:
             compare-without-comments\.py|
             pick-checks\.py|
             run-checks\.sh|
+            run-unless-mvp\.sh|
             tests/run-shell-tests\.sh|
             tests/slow/.*
           )$
@@ -778,7 +784,7 @@ repos:
       # an LLM agent's push.
       - id: every-check-ran
         name: the last run on the pushed files did not skip the slowest tests
-        entry: sh scripts/run-for-agents.sh sh scripts/run-checks.sh --check-push
+        entry: sh scripts/run-for-agents.sh sh scripts/run-unless-mvp.sh sh scripts/run-checks.sh --check-push
         language: unsupported
         pass_filenames: false
         always_run: true
@@ -789,7 +795,7 @@ repos:
       # hook refuses an LLM agent's push.
       - id: check-with-main-push
         name: the pushed commit works with the newest main branch
-        entry: sh scripts/run-for-agents.sh python3 scripts/check-with-main.py push
+        entry: sh scripts/run-for-agents.sh sh scripts/run-unless-mvp.sh python3 scripts/check-with-main.py push
         language: unsupported
         pass_filenames: false
         always_run: true

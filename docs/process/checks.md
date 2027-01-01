@@ -520,6 +520,17 @@ on its own from the repository root:
   approval, even if it builds on the approved branch. If you use the name again for
   a new branch that starts from main, you also need a new approval. The pull request
   still needs the "large change" label.
+- MVP branches: `sh scripts/check-mvp.sh` runs the smallest set of tests, which
+  has to pass on every branch whose name starts with `mvp/`. After each push to
+  such a branch, the workflow `.github/workflows/mvp.yml` runs this script, the
+  search for secrets, and the commit hooks. If someone pushed without the hooks,
+  this run finds most of what the hooks would have refused. This run does not
+  check commit messages or changes to protected files. It also cannot look for
+  the words on a private word list, because GitHub does not have the list. On an
+  MVP branch, `scripts/run-unless-mvp.sh` skips the checks of wording, comments,
+  and size. A push to an MVP branch also skips the mutation tests and the check
+  against the newest main branch. `scripts/run-checks.sh` runs every check even
+  on an MVP branch.
 - Risk of a change: `python3 scripts/describe-risk.py origin/main` prints a risk
   level and lists what your branch edits, such as protected files, checks, and
   requirements. When you open or update a pull request, the workflow
@@ -720,9 +731,14 @@ on its own from the repository root:
 - Review gate, for LLM agents: after you run `pre-commit install`, Claude Code
   cannot commit a change until a reviewer has passed it. The review covers every
   change made since the last commit. The steps of a review are in
-  `docs/process/review.md`. The gate also refuses to push a new
-  commit until a reviewer has passed it. Commits made by merge, cherry-pick, or
-  rebase skip the commit check, so the push check catches them. The commit check
+  `docs/process/review.md`. The gate also refuses to push a new commit until a
+  reviewer has passed it. You can make a commit without a review on a branch whose
+  name starts with `mvp/`. Before you push that commit to any other branch, it
+  needs a review. The gate does not check a push to a new branch if GitHub already
+  has every commit in the push. For this reason, `scripts/open-pull-request.py`
+  opens no pull request for a branch that has a commit from an MVP branch. Commits
+  made by merge, cherry-pick, or rebase skip the commit check, so the push check
+  catches them. The commit check
   measures from HEAD, so to change the last commit use
   `git reset --soft HEAD~1` and commit again, not `git commit --amend`.
   The hooks go through `scripts/run-review-gate.sh`, which runs the gate as
