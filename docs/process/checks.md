@@ -71,7 +71,7 @@ because a needed check was skipped. The following checks do not run after a merg
 - the mutation tests of all the code
 
 The nightly run has the checks that can fail although nobody changed our files, and
-the mutation tests of all the code.
+the mutation tests of all the code. It also lists the checks that failed at random.
 
 The last known good commit is the newest commit on the main branch that passed the
 checks in `.github/workflows/ci.yml`. If the newest run on the main branch failed,
@@ -592,6 +592,12 @@ on its own from the repository root:
   holds the variable `BACK_OUT_APP_ID` with the client ID of the app, and the secret
   `BACK_OUT_APP_KEY` with its private key. Only the main branch may use that
   environment. Otherwise, everyone who can push a branch could read the key.
+- Checks that fail at random, nightly only: the job `random-failures` in
+  `.github/workflows/ci.yml` looks for checks that failed and later passed although no
+  file changed. It reads every run of the last week, such as a run on a pull request, in
+  the merge queue, or on the main branch. It adds each check that it finds to the issue
+  "Checks that failed at random". To see what it would add, run
+  `python3 scripts/list-random-failures.py --dry-run`.
 - Workflow files: `zizmor --offline .github/workflows` ([zizmor](https://docs.zizmor.sh/)) and
   `actionlint` ([actionlint](https://github.com/rhysd/actionlint)) check them for
   mistakes and security weaknesses. Every action is pinned by commit.
@@ -654,6 +660,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-tools.py`,
   `python3 scripts/tests/test-draft-failing-pull-requests.py`,
   `python3 scripts/tests/test-find-related-passages.py`,
+  `python3 scripts/tests/test-list-random-failures.py`,
   `python3 scripts/tests/test-open-pull-request.py`,
   `python3 scripts/tests/test-update-names.py`,
   `python3 scripts/tests/test-vale-in-tests.py` (needs Vale),

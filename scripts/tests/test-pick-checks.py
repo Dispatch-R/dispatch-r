@@ -576,6 +576,7 @@ class Runs(unittest.TestCase):
 
     def test_the_nightly_run_has_the_jobs_that_can_fail_without_a_change_of_ours(self):
         nightly = {"advisories", "links", "mirror", "mutants", "new-random-input", "newest-jmri", "other-layouts"}
+        nightly.add("random-failures")
         self.assertEqual(set(jobs_after("schedule", JOBS)), nightly | {"copied-text"})
         self.assertEqual(set(jobs_after("schedule", JOBS)) - set(jobs_after("push", JOBS)), nightly)
 
