@@ -22,6 +22,7 @@ PREFIXES = ("GIT_", "PRE_COMMIT_", "CHANGE_BASE")
 ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith(PREFIXES)}
 SCRIPT = Path(__file__).resolve().parent.parent / "check-change-size.py"
 CODE = "crates/a/src/lib.rs"
+CARS = "refs/heads/fix/cars"
 
 
 def lines(count, start=0):
@@ -120,7 +121,12 @@ class ChangeSize(unittest.TestCase):
         self.assertEqual(pushed.returncode, 1)
         self.assertIn("edits 440 lines", pushed.stderr)
         self.assertIn("CHANGE_BASE=origin/BRANCH git push", pushed.stderr)
+        self.assertNotIn("large-changes", pushed.stderr)
         self.assertEqual(self.status("--before-push", CHANGE_BASE=""), 1)
+
+    def test_a_push_without_new_commits_is_allowed(self):
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertEqual(self.status("--before-push"), 0)
 
     def test_the_pushed_commit_is_measured_and_not_the_branch_you_are_on(self):
         self.commit_two_changes()
@@ -140,6 +146,45 @@ class ChangeSize(unittest.TestCase):
         self.commit_two_changes()
         self.git("update-ref", "refs/remotes/origin/lower", "HEAD~1")
         self.assertEqual(self.status("--before-push", CHANGE_BASE="origin/lower"), 0)
+
+    def approve(self, words):
+        """Saves the owner's words for the branch in `CARS` and returns the path of the file."""
+        approved = self.folder / ".git/large-changes" / self.git("rev-parse", "work~1") / "fix/cars"
+        approved.parent.mkdir(parents=True, exist_ok=True)
+        approved.write_text(words, encoding="utf-8")
+        return approved
+
+    def test_a_change_that_the_owner_approved_is_pushed(self):
+        self.commit_two_changes()
+        approved = self.approve("\n")
+        refused = self.run_script("--before-push", PRE_COMMIT_REMOTE_BRANCH=CARS)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn(str(approved.resolve()), refused.stderr)
+
+        self.approve("Yes, push the cars in one piece.\n")
+        allowed = self.run_script("--before-push", PRE_COMMIT_REMOTE_BRANCH=CARS)
+        self.assertEqual(allowed.returncode, 0)
+        self.assertIn("440 lines", allowed.stdout)
+        self.assertIn("Yes, push the cars in one piece.", allowed.stdout)
+        self.assertEqual(self.status("origin/main", PRE_COMMIT_REMOTE_BRANCH=CARS), 1)
+
+    def test_an_approval_does_not_count_for_a_branch_on_top_of_the_approved_one(self):
+        self.commit_two_changes()
+        self.approve("Yes, push the cars in one piece.\n")
+        self.git("switch", "-qc", "trains")
+        self.write("crates/a/src/c.css", lines(401))
+        self.commit()
+        self.assertEqual(self.status("--before-push", PRE_COMMIT_REMOTE_BRANCH="refs/heads/fix/trains"), 1)
+
+    def test_an_approval_ends_when_the_branch_has_merged(self):
+        self.commit_two_changes()
+        self.approve("Yes, push the cars in one piece.\n")
+        self.assertEqual(self.status("--before-push", PRE_COMMIT_REMOTE_BRANCH=CARS), 0)
+
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.write("crates/a/src/c.css", lines(401))
+        self.commit()
+        self.assertEqual(self.status("--before-push", PRE_COMMIT_REMOTE_BRANCH=CARS), 1)
 
     def test_only_a_branch_in_the_folder_mvp_has_no_limit(self):
         self.commit_two_changes()
@@ -177,7 +222,10 @@ class ChangeSize(unittest.TestCase):
 
     def test_code_above_a_test_module_counts(self):
         self.write(CODE, lines(401) + "#[cfg(test)]\nmod tests {}\n")
-        self.assertEqual(self.status(), 1)
+        refused = self.run_script()
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("The limit is 400.", refused.stderr)
+        self.assertNotIn("large-changes", refused.stderr)
 
     def test_lines_removed_from_a_test_module_do_not_count(self):
         self.write(CODE, "#[cfg(test)]\n#[allow(unused)]\nmod tests {\n" + lines(500) + "}\n")
