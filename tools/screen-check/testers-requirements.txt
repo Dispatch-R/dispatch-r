@@ -1,4 +1,4 @@
 # try_jobs.py needs these packages. The other tools in this folder do not need mcp or pydantic.
 -r requirements.txt
-mcp==2.3.0
+mcp==2.4.1
 pydantic==2.14.4
