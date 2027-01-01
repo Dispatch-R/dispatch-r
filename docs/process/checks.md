@@ -436,7 +436,7 @@ on its own from the repository root:
   the English `.ftl` files, which hold the texts of the screens, it reads the
   comments and the texts. In style sheets, YAML files, TOML files, Dockerfiles,
   and `.dockerignore` files, it reads the comments. In our Rust, Python, and shell
-  tests, it skips the strings that are test data. Every rule reads every type of
+  tests, it skips the strings that are test data. Most rules read every type of
   file. For a few files, `.vale.ini` switches some rules off. The commit hooks
   install Vale. In an LLM agent's clone, the hooks also check the commit message
   against the same rules as our Markdown files. If the description of a pull
@@ -463,9 +463,15 @@ on its own from the repository root:
   commit that has an `Assisted-by:` line. It checks the description only if the
   description ends with that line or Claude Code wrote the description. To run
   the check yourself, use `python3 scripts/check-agent-wording.py FILE`.
+- Reasons for a change: a reader cannot look up what the project's owner said, so
+  an agent's text has to give the reason for the change instead.
+  `.vale/DispatchR/ProjectOwner.yml` refuses "the owner" in the title and the
+  description of a pull request. `.vale/DispatchR/OwnerDecided.yml` refuses "the
+  owner decided", "the owner said", and "the owner asked" in a commit message.
+  Both rules allow the owner of something else, such as "the car's owner".
 - Pull requests: `python3 scripts/open-pull-request.py` opens a pull request or
-  replaces its description. If an agent's description fails the wording check,
-  the script changes nothing on GitHub. If the base branch has newer wording
+  replaces its description. If an agent's title or description fails the wording
+  check, the script changes nothing on GitHub. If the base branch has newer wording
   rules or a newer version of Vale than your branch, the script does not open a
   pull request. In that case, it also does not replace a description for an
   agent. The script refuses to open a pull request for a branch that has a

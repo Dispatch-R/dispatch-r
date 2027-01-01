@@ -1,0 +1,20 @@
+# "The owner asked for a serial comma everywhere."
+#
+# .vale.ini switches this rule on only for the title and the description of a
+# pull request. A reader wants to know what changes and why, and cannot look up
+# who asked for the change. The owner of a car, a file, or a layout is fine if
+# the text names the thing. The rule also skips "the owner" in a list of a car's
+# fields. If the paragraph already names the thing, the rule skips "the owner"
+# too. An example is "A layout's owner picks a setting, and the owner can change
+# the setting later."
+extends: existence
+message: "Leave out '%s'. If you mean the person who runs the project, write the reason for the change instead. For a step that a person has to take, write 'Before you merge, ...'. If you mean the owner of something else, name that thing, as in 'the car's owner'."
+level: error
+ignorecase: true
+nonword: true
+scope: text
+tokens:
+  - '\b(?:project|repository|dispatch-r)[''’]s owner\b'
+  - '\bthe (?:project|repository) owner\b'
+  - '\bthe owner of (?:the|this) (?:project|repository)\b'
+  - '(?<!\b(?:(?:an?|its|their|[\w-]+[''’]s) owner|owner of)\b[\s\S]*)(?<!, (?=the owner,))(?<!\b(?:and|or) (?=the owner[.,:;)]))\bthe owner\b(?! (?:of|column|field|list|name)\b)'

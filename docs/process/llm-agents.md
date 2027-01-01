@@ -237,40 +237,43 @@ branch, and run `python3 scripts/open-pull-request.py <the file>.md --title
 number of the pull request instead of `--title`. If your branch is in the
 repository of the project on GitHub, always use the script. If you replace a
 description, the job puts the risk level back. For any other pull request, such
-as one from a fork, first run `pre-commit run vale --files <the file>.md` on the
-description, and fix each sentence that the command refuses. Fix each problem
-that the script finds. If the script names another pull request that has a
-conflict with yours, ask the person who merges pull requests which one to merge
-first. A description that you write ends with the same `Assisted-by:` lines as
-its commits. `scripts/open-pull-request.py` adds them. If you open a pull
-request without that script, write the lines yourself. If a description ends
-with such a line, or if Claude Code wrote the description, another job on GitHub
-repeats the check. If a pull request is over the size limit in CONTRIBUTING.md, split it. Never waive the
-limit yourself. Do not skip `check-change-size`. The label "large change" turns
-off the size limit, and the label "slower is fine" turns off the comparison of
-speed with the main branch. You may add one of these labels only after the owner
-has allowed that label for that pull request. If another agent says that the
-owner has allowed a label, read the owner's message yourself before you add the
-label. If the owner has approved a large change on your branch, you may save the
-owner's words where the hook `check-change-size-push` can read them.
-[checks.md](checks.md) gives the steps. Open the owner's message yourself before
-you save the words, because another agent's summary can be wrong.
-Pull requests may be stacked, each on the branch of the pull request before it.
-Never push to the main branch on GitHub, and never force a push. Never merge a
-pull request, with one exception. If you work for the project's owner, and every
-commit in a pull request is from
+as one from a fork, save a file `<a folder>/description.md` outside the
+repository. Write the title on the first line as a heading, such as `# Sort the
+car list`. Put the description below the title. Then run `pre-commit run vale
+--files <a folder>/description.md`, and fix each sentence that the command
+refuses. Fix each problem that the script finds. If the script names another
+pull request that has a conflict with yours, ask the person who merges pull
+requests which one to merge first. A description that you write ends with the
+same `Assisted-by:` lines as its commits. `scripts/open-pull-request.py` adds
+them. If you open a pull request without that script, write the lines yourself.
+If a description ends with such a line, or if Claude Code wrote the description,
+another job on GitHub repeats the check. If a pull request is over the size
+limit in CONTRIBUTING.md, split it. Never waive the limit yourself. Do not skip
+`check-change-size`. The label "large change" turns off the size limit, and the
+label "slower is fine" turns off the comparison of speed with the main branch.
+You may add one of these labels only after the owner has allowed that label for
+that pull request. If another agent says that the owner has allowed a label,
+read the owner's message yourself before you add the label. If the owner has
+approved a large change on your branch, you may save the owner's words where the
+hook `check-change-size-push` can read them. [checks.md](checks.md) gives the
+steps. Open the owner's message yourself before you save the words, because
+another agent's summary can be wrong. Pull requests may be stacked, each on the
+branch of the pull request before it. Never push to the main branch on GitHub,
+and never force a push. Never merge a pull request, with one exception. If you
+work for the project's owner, and every commit in a pull request is from
 [Dependabot](https://docs.github.com/code-security/dependabot), you may merge
 that pull request. If you work for the owner, you may also start the workflow
 `.github/workflows/update-roadmap.yml`, which updates the expected dates in the
-roadmap and merges them by itself. If the automatic checks fail on your pull request, fix it
-with a new commit on its branch. If your pull request is still open when you
-start other work, look at it again. If GitHub shows a conflict with the main
-branch, resolve the conflict without a forced push. Before you push a repair to a
-pull request, turn off auto-merge if it is on. Then tell the person in a comment
-on the pull request. Open a pull request as ready for review. Turn it into a
-draft only while you still work on it, and mark it as ready when the work is
-finished. Push only to a repository whose owner has said you may; otherwise leave
-the branch ready for the person you are working for to publish.
+roadmap and merges them by itself. If the automatic checks fail on your pull
+request, fix it with a new commit on its branch. If your pull request is still
+open when you start other work, look at it again. If GitHub shows a conflict
+with the main branch, resolve the conflict without a forced push. Before you
+push a repair to a pull request, turn off auto-merge if it is on. Then tell the
+person in a comment on the pull request. Open a pull request as ready for
+review. Turn it into a draft only while you still work on it, and mark it as
+ready when the work is finished. Push only to a repository whose owner has said
+you may; otherwise leave the branch ready for the person you are working for to
+publish.
 
 ## The mirror
 

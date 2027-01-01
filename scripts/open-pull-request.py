@@ -14,7 +14,8 @@ changes nothing on GitHub and exits with status 1. If it cannot finish a check,
 it changes nothing and exits with status 2.
 
 If an LLM agent wrote the description or works in your clone, the script runs
-the same wording check that .github/workflows/description.yml runs.
+the same wording check that .github/workflows/description.yml runs. The check
+reads the title too.
 
 In such a description, the script also writes one `Assisted-by:` line for each
 model that the commits name. Your file stays as it is.
@@ -120,11 +121,11 @@ def commits_since(base):
     return f"{newest}..HEAD"
 
 
-def wording_problems(text):
-    """Checks the wording of the description. If the check fails, returns a list that holds the report. Otherwise returns an empty list."""
+def wording_problems(text, title):
+    """Checks the wording of the title and the description. If the check fails, returns a list that holds the report. Otherwise returns an empty list."""
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder, "description.md")
-        path.write_text(text, encoding="utf-8")
+        path.write_text(f"# {title}\n\n{text}", encoding="utf-8")
         if not agent_wrote(path):
             return []
 
@@ -149,7 +150,7 @@ def wording_problems(text):
     if set(EXIT_CODE.findall(done.stdout)) != {REFUSED}:
         raise CheckError(f"The wording check could not run:\n{report}")
 
-    return [f"The wording check refuses the description:\n{report}"]
+    return [f"The wording check refuses this text:\n{report}"]
 
 
 def vale_version(commit):
@@ -306,7 +307,8 @@ def main():
     if agent_wrote(options.description):
         text = name_models(text, commits_of(options.edit) if options.edit else commits_since(options.base or "main"))
 
-    problems, messages = wording_problems(text), []
+    title = options.title or output("gh", "api", "--jq", ".title", f"{PULL_REQUESTS}/{options.edit}")
+    problems, messages = wording_problems(text, title), []
     if options.edit:
         problems += check_edit(options.edit, options.description)
         method, path, fields = "PATCH", f"{PULL_REQUESTS}/{options.edit}", {"body": text}

@@ -171,6 +171,16 @@ class AgentWording(unittest.TestCase):
         self.assertEqual(status, 1, report)
         self.assertIn("DispatchR.CutShort", report)
 
+    def test_the_owner_in_a_pull_request_and_in_a_document(self):
+        text = "# Sort the roster\n\nThe owner decided to sort the roster.\n"
+        for path, rule in (("description.md", "ProjectOwner"), ("commit-message.md", "OwnerDecided")):
+            with self.subTest(path):
+                status, report = self.check("--path", path, text=text)
+                self.assertEqual((status, report.count("DispatchR.")), (1, 1), report)
+                self.assertIn(f"DispatchR.{rule}", report)
+
+        self.assertEqual(self.check("--path", "notes.md", text=text), (0, ""))
+
     def test_each_rule_set_to_warning_has_a_file(self):
         settings = (ROOT / ".vale.ini").read_text(encoding="utf-8")
         names = re.findall(r"^([\w-]+)\.(\w+) *= *warning", settings, re.MULTILINE)

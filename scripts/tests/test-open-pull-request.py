@@ -24,13 +24,14 @@ LEFT_OUT = ("GIT_", "PRE_COMMIT_", "CLAUDE_CODE_CHILD_SESSION")
 ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith(LEFT_OUT)}
 IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
 # The pretend `gh` answers with the open pull requests, one on each line. It also
-# reports whether the repository is a fork, and gives the base branch and the newest
-# commit of pull request 5. If it is asked to change something, it saves the request.
+# reports whether the repository is a fork, and gives the base branch, the newest
+# commit, and the title of pull request 5. If it is asked to change something, it saves the request.
 GH = """#!/bin/sh
 case "$*" in
     *"-X "*) echo "$*" >>"$TOOLS/sent"; cat >"$TOOLS/fields"; echo '{"html_url": "https://example.invalid/7"}' ;;
     "api --jq .fork repos/{owner}/{repo}") cat "$TOOLS/fork" ;;
     "api --jq .base.ref repos/{owner}/{repo}/pulls/5") echo main ;;
+    "api --jq .title repos/{owner}/{repo}/pulls/5") cat "$TOOLS/title" ;;
     "api --jq .head.sha repos/{owner}/{repo}/pulls/5") git ls-remote origin mine | cut -f1 ;;
     "api --paginate --jq .[] "*"/pulls?state=open"*) cat "$TOOLS/open" ;;
     *) exit 1 ;;
@@ -80,6 +81,7 @@ class OpenPullRequest(unittest.TestCase):
         self.git("init", "-q", "--bare", "../origin")
         self.git("remote", "add", "origin", "../origin")
         (self.tools / "fork").write_text("false\n", encoding="utf-8")
+        (self.tools / "title").write_text("My change\n", encoding="utf-8")
         files = {"car.txt": "old\n", "engine.txt": "old\n", ".vale.ini": "old\n"}
         self.commit("main", files | {".pre-commit-config.yaml": VALE.format("v1", "v1")})
         self.others()
@@ -143,6 +145,17 @@ class OpenPullRequest(unittest.TestCase):
 
     def test_refuses_the_wording_of_an_agent(self):
         self.assertIn("slop", self.run_script("--title", "My change", text="This is slop." + MARK, status=1))
+
+    def test_refuses_the_wording_of_a_title(self):
+        self.assertIn("slop", self.run_script("--title", "Add slop", status=1))
+
+    def test_an_edit_checks_the_title_on_github(self):
+        (self.tools / "title").write_text("Add slop\n", encoding="utf-8")
+        self.assertIn("slop", self.run_script("--edit", "5", status=1))
+
+    def test_a_person_may_choose_any_title(self):
+        self.run_script("--title", "Add slop", text="Good words.")
+        self.assertEqual((self.fields()["title"], self.fields()["body"]), ("Add slop", "Good words."))
 
     def test_refuses_the_wording_of_an_edit(self):
         self.assertIn("slop", self.run_script("--edit", "5", text="This is slop." + MARK, status=1))

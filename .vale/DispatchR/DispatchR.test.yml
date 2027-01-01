@@ -2763,3 +2763,69 @@
     takes.
   want: ""
   absent: DispatchR.AndNotA
+- name: the owner of the project in a pull request
+  rule: ProjectOwner.yml
+  input: |
+    # Use the owner's plainer sentences
+
+    The owner asked for a serial comma.
+
+    Only the owner of the project may add the label.
+
+    The project's owner approved the text.
+
+    A layout's owner picks a road.
+
+    Before the merge, the owner has to create the app.
+
+    Ask the repository owner for the label.
+  want: |
+    1:7:DispatchR.ProjectOwner:Leave out 'the owner'. If you mean the person who runs the project, write the reason for the change instead. For a step that a person has to take, write 'Before you merge, ...'. If you mean the owner of something else, name that thing, as in 'the car's owner'.
+    3:1:DispatchR.ProjectOwner:Leave out 'The owner'. If you mean the person who runs the project, write the reason for the change instead. For a step that a person has to take, write 'Before you merge, ...'. If you mean the owner of something else, name that thing, as in 'the car's owner'.
+    5:6:DispatchR.ProjectOwner:Leave out 'the owner of the project'. If you mean the person who runs the project, write the reason for the change instead. For a step that a person has to take, write 'Before you merge, ...'. If you mean the owner of something else, name that thing, as in 'the car's owner'.
+    7:5:DispatchR.ProjectOwner:Leave out 'project's owner'. If you mean the person who runs the project, write the reason for the change instead. For a step that a person has to take, write 'Before you merge, ...'. If you mean the owner of something else, name that thing, as in 'the car's owner'.
+    11:19:DispatchR.ProjectOwner:Leave out 'the owner'. If you mean the person who runs the project, write the reason for the change instead. For a step that a person has to take, write 'Before you merge, ...'. If you mean the owner of something else, name that thing, as in 'the car's owner'.
+    13:5:DispatchR.ProjectOwner:Leave out 'the repository owner'. If you mean the person who runs the project, write the reason for the change instead. For a step that a person has to take, write 'Before you merge, ...'. If you mean the owner of something else, name that thing, as in 'the car's owner'.
+- name: the owner of a car, a file, or a layout in a pull request
+  rule: ProjectOwner.yml
+  input: |
+    The owner of a car can find the car. The car's owner gets a message.
+
+    A layout's owner picks a setting, and the owner can change the setting later.
+
+    The list shows the road name, the owner, and the comment. It can also show
+    the model and the owner.
+
+    The owner column is new. An install has no owner. Its owner said yes.
+
+    The file `the owner` is new.
+
+    Before you merge, create the app.
+  absent: DispatchR.ProjectOwner
+- name: what the project's owner decided, said, or asked, in a commit message
+  rule: OwnerDecided.yml
+  input: |
+    The owner decided that a train stops at a closed switch.
+
+    The project's owner was asked and chose a new ID.
+
+    The owner also said that a stop is enough.
+
+    The owner of the project asked for a serial comma.
+  want: |
+    1:1:DispatchR.OwnerDecided:A reader cannot look up 'The owner decided'. Write the reason for the change instead. If you mean the owner of something else, name that thing, as in 'the car's owner asked'.
+    3:1:DispatchR.OwnerDecided:A reader cannot look up 'The project's owner was asked'. Write the reason for the change instead. If you mean the owner of something else, name that thing, as in 'the car's owner asked'.
+    5:1:DispatchR.OwnerDecided:A reader cannot look up 'The owner also said'. Write the reason for the change instead. If you mean the owner of something else, name that thing, as in 'the car's owner asked'.
+    7:1:DispatchR.OwnerDecided:A reader cannot look up 'The owner of the project asked'. Write the reason for the change instead. If you mean the owner of something else, name that thing, as in 'the car's owner asked'.
+- name: other sentences about an owner in a commit message
+  rule: OwnerDecided.yml
+  input: |
+    Let an agent push a large change that the owner approved.
+
+    The car's owner asked for a repair. The owner of a car decided to sell it.
+
+    The brief lists what the owner decided. If the owner asked for a label, an
+    agent adds the label.
+
+    Only the owner decides that a wording rule is wrong.
+  absent: DispatchR.OwnerDecided

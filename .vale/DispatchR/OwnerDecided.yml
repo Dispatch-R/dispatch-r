@@ -1,0 +1,15 @@
+# "The owner decided that a train stops at a closed switch."
+#
+# .vale.ini switches this rule on only for commit messages. A reader of the
+# repository cannot look up what the owner decided, said, or asked. The reader
+# needs the reason for the change. The rule skips "what the owner decided" and
+# "if the owner asked". Such words can describe how we work, as in "The brief
+# lists what the owner decided."
+extends: existence
+message: "A reader cannot look up '%s'. Write the reason for the change instead. If you mean the owner of something else, name that thing, as in 'the car's owner asked'."
+level: error
+ignorecase: true
+nonword: true
+scope: text
+tokens:
+  - '(?<!\b(?:after|before|if|once|unless|until|what|when|whether) )\bthe (?:(?:project|repository)(?:[''’]s)? )?owner(?: of (?:the|this) (?:project|repository))?(?: (?:also|has|had|then|was))* (?:asked|decided|said)\b'
