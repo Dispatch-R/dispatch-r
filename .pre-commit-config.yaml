@@ -690,9 +690,31 @@ repos:
         pass_filenames: false
         files: ^(scripts/|\.cargo/mutants\.toml$)
 
+      # The test of scripts/run-checks.sh takes longer than all the other shell tests
+      # together. The test is in a folder of its own, so the hook above does not run it.
+      # The test also reads this file, but the `files` setting does not name this file.
+      # Otherwise you would have to wait for the test before each commit that changes a
+      # hook. After such a change, scripts/run-checks.sh and GitHub
+      # (https://github.com/) still run the test.
+      - id: run-checks-tests
+        alias: program-tests
+        name: the tests of run-checks.sh
+        entry: sh scripts/tests/run-shell-tests.sh scripts/tests/slow
+        language: unsupported
+        pass_filenames: false
+        files: >-
+          (?x)^scripts/(
+            check-change-size\.py|
+            compare-without-comments\.py|
+            pick-checks\.py|
+            run-checks\.sh|
+            tests/run-shell-tests\.sh|
+            tests/slow/.*
+          )$
+
       # The test of the comments-only hook reads this file and the files in
-      # .vale. If you change one of those files and no script, this is the only
-      # shell test that runs. The others take more than a minute.
+      # .vale. If you change one of those files but no script, this is the only
+      # shell test that runs before a commit, because the other shell tests are slow.
       - id: comments-only-script-test
         name: the comments-only hook reads each type of file
         entry: sh scripts/tests/test-comments-only.sh
