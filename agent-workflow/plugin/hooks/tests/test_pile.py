@@ -29,11 +29,12 @@ REFUSED_NOTES = [
     ),
     (
         [*GOOD[:3], 'Alex: "you may push" (Alex 2026-12-05 10:15).', *GOOD[4:]],
-        'did not find such words in "you may push"',
+        'The quotation "you may push" is not correct',
     ),
-    ([*GOOD[:3], 'Alex: "May you push now" (Alex 2026-12-05 10:15).', *GOOD[4:]], "did not find such words"),
-    ([*GOOD[:3], 'Alex: "cars before the" (Alex 2026-12-05 10:15).', *GOOD[4:]], "did not find such words"),
-    ([*GOOD[:3], 'Alex: "green boxcars" (Alex 2026-12-05 10:15).', *GOOD[4:]], "at least 3 words"),
+    ([*GOOD[:3], 'Alex: "May you push now" (Alex 2026-12-05 10:15).', *GOOD[4:]], "do not have it"),
+    ([*GOOD[:3], 'Alex: "You may sell the caboose" (Alex 2026-12-05 10:15).', *GOOD[4:]], "do not have it"),
+    ([*GOOD[:3], 'Alex: "cars before the" (Alex 2026-12-05 10:15).', *GOOD[4:]], "do not have it"),
+    ([*GOOD[:3], 'Alex: "green boxcars" (Alex 2026-12-05 10:15).', *GOOD[4:]], "does not have whole sentences"),
     ([*GOOD[:5], "Alex approved this", *GOOD[6:]], "do not name the owner"),
     ([*GOOD[:5], "x" * 121, *GOOD[6:]], "at most 120 characters"),
     ([*GOOD, "--command", "git push\nand merge"], "one line"),
@@ -155,7 +156,7 @@ class Adding(MadeUpProject):
     def test_add_takes_a_note_with_the_time_of_an_entry(self):
         arguments = [
             *GOOD[:3],
-            'Alex: "paint the red boxcars before the green boxcars" (Alex 2026-12-05 10:15).',
+            'Alex: "Please paint the red boxcars before the green boxcars." (Alex 2026-12-05 10:15).',
             *GOOD[4:],
         ]
         self.assertTrue(self.command(*arguments).startswith("Added"))
@@ -313,7 +314,11 @@ class Adding(MadeUpProject):
         self.assertIn("bad.toml is not shown to anyone. Each trigger needs", listed.stderr)
 
     def test_a_missing_file_with_the_messages_of_the_owner(self):
-        self.write("cited", 'step = ["push"]', text=r"Alex: \"paint the red boxcars\" (Alex 2026-12-05 10:15)")
+        self.write(
+            "cited",
+            'step = ["push"]',
+            text=r"Alex: \"Please paint the red boxcars before the green boxcars.\" (Alex 2026-12-05 10:15)",
+        )
         self.write("plain", 'step = ["push"]')
         (self.folder / "words.md").unlink()
         self.assertEqual(self.command("list").count("A fact."), 1)

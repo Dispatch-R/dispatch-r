@@ -317,7 +317,11 @@ class Limits(MadeUpProject):
         self.assertEqual(self.bash("git push"), [])
 
     def test_a_missing_file_with_the_messages_of_the_owner(self):
-        self.write("cited", 'step = ["push"]', text=r"Alex: \"paint the red boxcars\" (Alex 2026-12-05 10:15)")
+        self.write(
+            "cited",
+            'step = ["push"]',
+            text=r"Alex: \"Please paint the red boxcars before the green boxcars.\" (Alex 2026-12-05 10:15)",
+        )
         self.write("plain", 'step = ["push"]')
         self.write("bad", 'step = "push"')
         words = self.folder / "words.md"
