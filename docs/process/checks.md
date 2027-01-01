@@ -559,6 +559,17 @@ on its own from the repository root:
 - The merge queue: if a check fails in GitHub's merge queue, GitHub takes the pull
   request out of the queue. The workflow `.github/workflows/left-the-queue.yml` then
   writes the reason in a comment on the pull request.
+- A failed check: if a check fails on a pull request, the workflow
+  `.github/workflows/draft-failing-pull-requests.yml` turns the pull request into a
+  draft and writes a comment that names the check. A check that fails only because the
+  label "large change" or "slower is fine" is missing does not count as a failure.
+  After a repair, the workflow marks the pull request as ready again. If a person made
+  the draft, the workflow never marks it as ready. If you want to keep a draft that the
+  workflow made, write a comment with the words "keep draft" on the pull request.
+  GitHub turns off auto-merge on a draft, so turn it on again yourself. To see what the
+  workflow would do, run
+  `python3 scripts/draft-failing-pull-requests.py COMMIT --dry-run` with the full hash
+  of the newest commit of the pull request.
 - A change that breaks main: if `.github/workflows/ci.yml` fails on the main branch,
   the workflow `.github/workflows/back-out-red-change.yml` looks for the pull request
   that broke it. It first runs the failed jobs again. If they pass, it adds them to
@@ -635,6 +646,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-page-in-firefox.py`,
   `python3 scripts/tests/test-check-roadmap.py`,
   `python3 scripts/tests/test-check-tools.py`,
+  `python3 scripts/tests/test-draft-failing-pull-requests.py`,
   `python3 scripts/tests/test-find-related-passages.py`,
   `python3 scripts/tests/test-open-pull-request.py`,
   `python3 scripts/tests/test-update-names.py`,

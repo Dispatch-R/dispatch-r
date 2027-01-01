@@ -22,7 +22,8 @@ Bencher (https://bencher.dev/) and CodSpeed (https://codspeed.io/) also compare
 the results of benchmarks. Both keep the results on a server. This script needs
 no server and no account.
 
-If a benchmark fails, the script exits with status 1.
+If a benchmark fails, the script exits with status 1. If each benchmark keeps its fixed
+limit, but one needs over 3% more instructions than on the commit, the status is 3.
 
 TODO: also compare with a fixed starting point. Several changes that each add
 less than 3% can add up to a large slowdown, and this script passes them all.
@@ -42,6 +43,7 @@ BENCHMARKS = (
     ("dispatchrr-inventory", "item_search"),
     ("dispatchrr-equipment", "locomotive_link"),
 )
+SLOWER = 3
 BUILD_FOLDER = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve()
 
 
@@ -116,19 +118,29 @@ def main():
     BUILD_FOLDER.mkdir(parents=True, exist_ok=True)
     counts_folder = tempfile.mkdtemp(prefix="speed-counts-", dir=BUILD_FOLDER)
     counted = count_on(sys.argv[1], counts_folder) if len(sys.argv) > 1 else []
-    failed = []
+    failed, slower = [], []
 
     for package, name in BENCHMARKS:
-        options = ["--baseline=main"] if (package, name) in counted else []
+        compare = (package, name) in counted
 
-        if not bench(".", BUILD_FOLDER, counts_folder, package, name, *options):
+        if compare and bench(".", BUILD_FOLDER, counts_folder, package, name, "--baseline=main"):
+            continue
+
+        # After a failed comparison, a run without the comparison shows whether the benchmark
+        # keeps its fixed limit.
+        if not bench(".", BUILD_FOLDER, counts_folder, package, name):
             failed.append(f"{package} {name}")
+        elif compare:
+            slower.append(f"{package} {name}")
+
+    if slower:
+        print(f"These benchmarks need over 3% more instructions than before: {', '.join(slower)}", file=sys.stderr)
 
     if failed:
         print(f"These benchmarks ran too many instructions or did not run: {', '.join(failed)}", file=sys.stderr)
         return 1
 
-    return 0
+    return SLOWER if slower else 0
 
 
 if __name__ == "__main__":
