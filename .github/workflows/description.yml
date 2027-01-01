@@ -42,12 +42,13 @@ jobs:
         # Someone can push a commit and edit the description in the same second.
         # The push and the edit each start a run. The run that the push started
         # may still have the old description. This step reads the current
-        # description from GitHub.
+        # description from GitHub. The title goes into the file as a heading, so that
+        # the wording rules read it too.
         env:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --jq '.body // ""' > description.md
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --jq '"# \(.title)\n\n\(.body // "")"' > description.md
           by_agent=$(sh scripts/find-agent-description.sh description.md)
           if [ "$by_agent" = true ]; then
               echo agent=true

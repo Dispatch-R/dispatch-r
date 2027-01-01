@@ -54,6 +54,11 @@ class CommitWording(unittest.TestCase):
         result = self.check(HABIT, environment=PERSON)
         self.assertEqual((result.returncode, result.stdout + result.stderr), (0, ""))
 
+    def test_a_decision_of_the_owner_in_an_agents_message(self):
+        message = "Add the roster\n\nThe owner decided to sort the roster.\n"
+        self.assertIn("DispatchR.OwnerDecided", self.check(message).stdout)
+        self.assertEqual(self.check(message, environment=PERSON).returncode, 0)
+
     def test_a_refused_summary(self):
         self.assertEqual(self.check(f"Add cars, engines and track\n\n{GOOD}\n").returncode, 1)
 
