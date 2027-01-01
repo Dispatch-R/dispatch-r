@@ -203,8 +203,8 @@ fn originals<'a, 'input>(list: Node<'a, 'input>) -> impl Iterator<Item = Node<'a
 }
 
 /// Returns every entry of the cars in `cars`. The file can have two entries for
-/// one car. If another car has the same ID as a car in `cars`, the function
-/// skips the other car's entry.
+/// one car. Different cars can have the same ID, so this matches cars by road
+/// name and number instead.
 fn entries_of<'a, 'input>(
     list: Node<'a, 'input>,
     cars: &[Node<'a, 'input>],

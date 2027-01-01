@@ -306,8 +306,8 @@ on its own from the repository root:
   (`.vale/DispatchR/HistoryNote.yml`).
 - Links to other projects: Vale refuses the first mention of another project if
   the mention has no link. The rule reads documents. It also reads the comments
-  in Rust, Python, JavaScript, shell, YAML, and TOML files. It reads the comments
-  in Dockerfiles, `.dockerignore` files, and `.ftl` files too. The list of names
+  in Rust, Python, JavaScript, shell, CSS, YAML, and TOML files. It reads the
+  comments in Dockerfiles, `.dockerignore` files, and `.ftl` files too. The list of names
   is in `.vale/DispatchR/UnlinkedProject.yml`.
 - Agent-only instructions: Vale refuses the usual wording of instructions for LLM
   agents in code and in documents for people (`.vale/DispatchR/AgentOnly.yml`).
@@ -419,8 +419,8 @@ on its own from the repository root:
   the published rules that `.vale.ini` turns on. It reads Markdown files. In Rust,
   Python, JavaScript, and shell files, it reads the comments and the strings. In
   the English `.ftl` files, which hold the texts of the screens, it reads the
-  comments and the texts. In YAML files, TOML files, Dockerfiles, and
-  `.dockerignore` files, it reads the comments. In our Rust, Python, and shell
+  comments and the texts. In style sheets, YAML files, TOML files, Dockerfiles,
+  and `.dockerignore` files, it reads the comments. In our Rust, Python, and shell
   tests, it skips the strings that are test data. Every rule reads every type of
   file. For a few files, `.vale.ini` switches some rules off. The commit hooks
   install Vale. In an LLM agent's clone, the hooks also check the commit message

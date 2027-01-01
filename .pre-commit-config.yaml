@@ -97,12 +97,12 @@ repos:
         entry: sh scripts/vale-sync.sh
       - id: vale
         args: [--output=line]
-        types_or: [rust, markdown, python, shell, javascript, yaml, toml, dockerfile, dockerignore]
+        types_or: [rust, markdown, python, shell, javascript, css, yaml, toml, dockerfile, dockerignore]
       - id: vale
         alias: agent-wording
         name: the wording of the lines that an LLM agent wrote
         entry: sh scripts/run-for-agents.sh python3 scripts/check-agent-wording.py
-        types_or: [rust, markdown, python, shell, javascript, yaml, toml]
+        types_or: [rust, markdown, python, shell, javascript, css, yaml, toml]
       # pre-commit (https://pre-commit.com/) has no type for the files that hold
       # the texts of the screens (.ftl), so the next two hooks find them by name.
       # Our rules are for English, so the hooks skip other languages.
@@ -878,9 +878,9 @@ repos:
   # .github/workflows/ci.yml run the hook only after a change to those files. If a
   # change to a file starts every test of our scripts, you can leave that file out
   # of `files`. scripts/pick-checks.py finds out which files start every test. Name
-  # every other file that the hook reads. If you cannot name them all, leave out
-  # `files` and set `always_run`. Also do that if GitHub (https://github.com/) does
-  # not run the hook.
+  # every other file that the hook reads. If you aren't sure which files the hook
+  # reads, leave out `files` and set `always_run`. Also do that if GitHub
+  # (https://github.com/) does not run the hook.
   #
   # TODO: let .github/workflows/ci.yml run these hooks by their IDs. Each command
   # is written in both files today, so a check can pass on your computer and fail

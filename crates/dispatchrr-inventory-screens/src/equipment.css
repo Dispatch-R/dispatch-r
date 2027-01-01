@@ -125,9 +125,9 @@
   margin: 0;
 }
 
-/* If the list is at least 17em wide, the label is on the right, halfway between
-   the top and the bottom of the row. In a narrower list, long words have too
-   little room beside the label, and the label is on its own line below the type.
+/* If the list is at least 17em wide, the label is on the right and centered
+   in the height of the row. In a narrower list, long words have too little room
+   beside the label, and the label is on its own line below the type.
    Larger text makes an em larger, and then more phones are too narrow. */
 @container (min-width: 17em) {
   .equipment:has(.label-code) {
