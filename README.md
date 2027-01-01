@@ -125,8 +125,8 @@ respected. [JMRI](https://www.jmri.org/) is a fantastic, industry-standard
 program, and you can do the same things with it. JMRI 5.16 most likely has
 no LLM-generated code in it. The JMRI usergroup is discussing how they
 wish to handle future LLM contributions, with a lean towards accepting
-them. But JMRI 5.16 is modern, stable, and fully capable. If you want to
-avoid LLMs entirely, it is this project's recommendation.
+them. But JMRI 5.16 is modern, stable, and fully capable. If you wish to
+avoid LLMs entirely, we recommend a version of JMRI before 5.15.5.
 
 Dispatch-R must be maintainable without the use of LLMs. When something is
 committed, it must be done so in a way that LLMs can disappear tomorrow and the
