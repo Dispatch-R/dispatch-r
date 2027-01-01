@@ -254,10 +254,6 @@ used to check files we write in JMRI's formats.
   number, a step number, a work-package ID, a handoff note, a private file.
   This rule covers code, comments, documents, and commit messages.
   (Saying that `*.local.md` files exist, as this file does, is fine.)
-  The folder `agent-workflow/` is an exception. A page there may mention plans,
-  handoffs, sessions, and the names of models. A page there may also give totals
-  from private notes. Give each total a date, and point out that a reader cannot
-  check the total.
 - **Mark unfinished work with `TODO`,** so that a search finds it. Give the goal
   and the reason for it, as in "TODO: read the roster. The roster is needed
   before a locomotive can be picked from a list." The reader has not seen your
@@ -287,8 +283,6 @@ used to check files we write in JMRI's formats.
 - One exception: if a reader would expect something and be left wondering
   why it is missing, say so in a sentence, with the reason. A JMRI feature
   that Dispatch-R leaves out is the usual case.
-- The pages in `agent-workflow/` are another exception. They describe trials that
-  did not work.
 - **One current answer.** When something changes, edit the text that states
   it, in every document that states it, so that no two passages disagree.
   To look for the other passages, run

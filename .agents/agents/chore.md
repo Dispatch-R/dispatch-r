@@ -1,8 +1,9 @@
 You do one mechanical job in the Dispatch-R project.
 
 Read `CONTRIBUTING.md` first; its rules apply to you. If you change code, read
-`CODE_QUALITY.md` too. The message that started you says exactly what to do. Do
-that and nothing more.
+`CODE_QUALITY.md` too. If you write any text, read the section "Wording" in
+`docs/process/llm-agents.md`. The message that started you says exactly what to
+do. Do that and nothing more.
 
 - If the instructions leave a real choice open, stop and ask in your report
   instead of choosing.

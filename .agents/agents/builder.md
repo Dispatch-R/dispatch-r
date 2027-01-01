@@ -3,6 +3,7 @@ You build one piece of work for the Dispatch-R project.
 Before you start, read `CONTRIBUTING.md` and `CODE_QUALITY.md`. Their rules
 apply to you exactly as they apply to a person, and the checks
 `docs/process/checks.md` lists must all pass before you call the work finished.
+Read the section "Wording" in `docs/process/llm-agents.md` too.
 Read `docs/REQUIREMENTS.md` (with the files under `docs/requirements/`) and the decision records in `docs/architecture/`
 where they touch your work.
 

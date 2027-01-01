@@ -271,6 +271,8 @@ list.
   each section that you find.
 - `CONTRIBUTING.md`: the project's rules. Read the whole file.
 - `CODE_QUALITY.md`: what good code looks like. Read the whole file.
+- `docs/process/llm-agents.md`: if an LLM agent did the work, read the section
+  "Wording".
 - `docs/process/accessibility-checklist.md`: read it for a change to a screen, a
   mockup, or a document.
 - `AI_POLICY.md`: read it for work that mentions LLMs.
