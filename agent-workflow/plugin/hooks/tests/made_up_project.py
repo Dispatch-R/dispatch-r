@@ -30,6 +30,7 @@ An agent asked: "May you push now?"
 
 > Please paint the red boxcars
 > before the green boxcars.
+> > You may sell the caboose.
 """
 SETTINGS = """files = "FOLDER"
 mark = ""

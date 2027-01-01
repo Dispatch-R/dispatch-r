@@ -15,6 +15,8 @@ that you need is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 | Your question | Page |
 |---|---|
 | How do we learn from each pull request? | [Retros](retros.md) |
+| How does a new session take over work? | [Handoffs](handoffs.md) |
+| How do several agents work at once? | [Parallel work](parallel-work.md) |
 | How does an agent tell other agents what it learned? | [Notes for other agents](retros.md#leave-a-note-for-other-agents) |
 | How can a program show such notes, or notice that an agent skipped a step? | [The plugin for our agents](plugin/README.md) |
 | Which experiments helped? | [Trials](trials.md) |
@@ -25,9 +27,8 @@ that you need is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 | How is the work of an agent reviewed? | [Reviews](../docs/process/review.md) |
 | Which programs check the work? | [Checks](../docs/process/checks.md) |
 
-TODO: Add pages on how a task becomes a merged change, on notes for the next
-session, and on parallel agents. Without those pages, nobody can copy
-the whole process.
+TODO: Add a page on how a task becomes a merged change. Without that page, nobody
+can copy the whole process.
 
 ## What a page looks like
 

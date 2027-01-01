@@ -37,6 +37,11 @@ tool](https://cli.github.com/).
 
 Never publish the zip file, because it has your settings.
 
+The folder `hooks` also has two programs that you can use without the plugin:
+`handoff.py` checks and prints a [handoff note](../handoffs.md), and
+`find_words.py` searches the owner's messages. Both programs need only step 1
+above.
+
 ## When a thread gets notes
 
 After each action of a thread, the plugin looks for notes that fit the action.
@@ -64,10 +69,10 @@ Claude Code gives the notes to Claude together with the result of the action.
   damaged, or if the computer has an older Python than 3.11, the plugin cannot
   start. Claude then gets no report.
 
-If a note names the project's owner, the note has to quote the owner and give
-the time of the quoted message. `pile.py` looks for the quotation in the file of
-the owner's messages. `pile.py` cannot find out whether the note describes
-correctly what the owner meant.
+If a note names the project's owner, the note has to quote a whole sentence of
+the owner and give the time of the quoted message. `pile.py` looks for the
+quotation in the file of the owner's messages. `pile.py` cannot find out whether
+the note describes correctly what the owner meant.
 
 ## Checks before a thread or a reviewer starts
 
@@ -161,6 +166,9 @@ owner's words starts with `>`.
 
 > Please paint the red boxcars first.
 ```
+
+If a line quotes somebody else, start that line with `> >`. Our programs then do
+not mistake the line for words of the owner.
 
 ## Test it
 

@@ -30,7 +30,7 @@ check = true
 file = "can-start.json"
 command = "python3 /x/next.py"
 """
-NOTE = """text = 'Alex: "paint the red boxcars" (Alex 2026-12-05 10:15).'
+NOTE = """text = 'Alex: "Please paint the red boxcars." (Alex 2026-12-05 10:15).'
 from = "Other thread"
 time = 2026-12-28T09:31:00Z
 [when]
@@ -166,9 +166,8 @@ class Plugin(unittest.TestCase):
         self.assertEqual((self.folder / "plugin.zip").read_bytes(), first)
         with zipfile.ZipFile(self.folder / "plugin.zip") as made:
             names = set(made.namelist())
-        programs = {
-            f"hooks/{name}.py" for name in ("check_call", "owner_words", "pile", "remind", "settings", "show_notes")
-        }
+        hooks = ("check_call", "owner_words", "pile", "remind", "settings", "show_notes")
+        programs = {f"hooks/{name}.py" for name in (*hooks, "find_words", "handoff")}
         others = {".claude-plugin/plugin.json", "README.md", "hooks/hooks.json", "hooks/settings.toml"}
         self.assertEqual(names, programs | others)
 

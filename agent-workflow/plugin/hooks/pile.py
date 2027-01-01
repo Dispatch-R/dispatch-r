@@ -28,9 +28,9 @@ Each note needs an end: --until-merged NUMBER, --until-changed FILE, or --until-
 If a fact stays true for longer, write it in a document, add a check, or repair the problem.
 
 A note only gives information. A thread still needs its own instructions and permissions. If a note names the owner of
-the project, the note has to quote at least three words of the owner in a row. The note also has to give the time of the
-message that has those words. The words "owner", "the user", and "the maintainer" count as a name of the owner. If the
-settings call the owner Alex, this note is good: Alex: "paint the red boxcars first" (Alex 2026-12-05 10:15). The
+the project, the note has to quote a whole sentence of the owner. The note also has to give the time of the message
+that has those words. The words "owner", "the user", and "the maintainer" count as a name of the owner. If the settings
+call the owner Alex, this note is good: Alex: "Please paint the red boxcars first." (Alex 2026-12-05 10:15). The
 program looks for the quotation in the owner's messages of that time. The program cannot find out whether the note
 describes correctly what the owner meant.
 
@@ -64,7 +64,6 @@ SESSIONS = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "d
 LONGEST_TEXT = 400
 # The title of a thread or a trigger may have at most this many characters.
 LONGEST_LABEL = 120
-SHORTEST_QUOTATION = 3
 # git keeps the last known state of the main branch of `origin` here.
 MAIN = "refs/remotes/origin/main"
 LONGEST_LIFE = datetime.timedelta(days=30)
@@ -202,16 +201,10 @@ def problems_of_citations(said):
         raise NoOwnerWords(f"The program cannot read the file with the owner's messages: {error}") from error
     found = {f"{day} {time}": owner_words.words_at(entries, day, time) for day, time in cited}
     yield from (f"The owner's messages have no entry at {time}." for time, words in found.items() if not words)
-    # The lines with a > at the start are the owner's words. Other lines can be a question that an agent asked.
-    lines = [line for texts in found.values() for text in texts for line in text.splitlines()]
-    written = " ".join(line.lstrip("> ") for line in lines if line.startswith(">"))
-    for words in quoted:
-        wanted = r"\s+".join(map(re.escape, words.split()))
-        if len(words.split()) < SHORTEST_QUOTATION or not re.search(rf"(?<!\w){wanted}(?!\w)", written):
-            yield (
-                f"A quotation needs at least {SHORTEST_QUOTATION} words in a row from what the owner wrote at that time."
-                f' The program did not find such words in "{words}".'
-            )
+    written = "\n\n".join(owner_words.own_words(entry) for texts in found.values() for entry in texts)
+    for quotation in quoted:
+        if problem := owner_words.why_not_quoted(quotation, written):
+            yield f'The quotation "{quotation}" is not correct, because {problem}.'
 
 
 def parsed(name, written):
