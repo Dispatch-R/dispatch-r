@@ -358,7 +358,8 @@ def reason_for_every_script_test(file):
         return None
 
     # A test reads .github/pull_request_template.md, so a Markdown file in a hidden
-    # folder starts every test. No test reads a Markdown file from any other place.
+    # folder starts every test. No test reads a Markdown file in the main folder of
+    # the repository.
     if file.endswith(".md") and not file.startswith("."):
         return None
 
