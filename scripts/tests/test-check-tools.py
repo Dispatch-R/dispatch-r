@@ -182,6 +182,11 @@ class CheckTools(unittest.TestCase):
         settings = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
         self.assertEqual(re.search(r"\n +- id: (\S+)", settings)[1], "check-tools")
 
+    def test_the_hook_has_the_setting_that_stops_the_run(self):
+        settings = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+        hook = re.search(r"- id: check-tools\n(?: +\S.*\n)+", settings)[0]
+        self.assertIn("  fail_fast: true\n", hook)
+
 
 if __name__ == "__main__":
     unittest.main()

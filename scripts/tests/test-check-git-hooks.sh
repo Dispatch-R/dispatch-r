@@ -60,8 +60,9 @@ if [ "$first" != "check-tools check-git-hooks " ]; then
     failures=$((failures + 1))
 fi
 
-# The check runs only in an agent's clone, and only as part of run-checks.sh.
-for line in 'entry: sh scripts/run-for-agents.sh sh scripts/check-git-hooks.sh' 'stages: \[manual\]'; do
+# The check runs only in an agent's clone, and only as part of run-checks.sh. If
+# the check fails, run-checks.sh stops at once.
+for line in 'entry: sh scripts/run-for-agents.sh sh scripts/check-git-hooks.sh' 'fail_fast: true' 'stages: \[manual\]'; do
     if ! sed -n '/- id: check-git-hooks$/,/^$/p' "$root/.pre-commit-config.yaml" | grep -q "^ *$line\$"; then
         echo "FAIL: In .pre-commit-config.yaml, check-git-hooks does not have the line: $line"
         failures=$((failures + 1))

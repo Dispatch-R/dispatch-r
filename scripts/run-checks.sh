@@ -15,13 +15,14 @@
 # pre-commit (https://pre-commit.com) runs the checks that
 # .pre-commit-config.yaml lists. The quick checks run first. They look at
 # wording, comments, and paths, among other things. If a quick check fails, the
-# script stops at once. The slow checks run after every quick check has passed.
-# If a slow check fails, the other slow checks still run. Before the quick
-# checks start, scripts/check-tools.py looks for the tools that the checks need.
-# If a tool is missing, scripts/run-checks.sh stops at once. In an LLM agent's
-# clone, it also stops at once if a git hook is missing. Do not edit files during
-# the run. If a file changes while a check runs, pre-commit reports that the
-# check failed.
+# other quick checks still run. The script then names every quick check that
+# failed, and stops. The slow checks run after every quick check has passed. If
+# a slow check fails, the other slow checks still run. Before the quick checks
+# of your files start, scripts/check-tools.py looks for the tools that the
+# checks need. If a tool is missing, scripts/run-checks.sh stops at once. In an
+# LLM agent's clone, it also stops at once if a git hook is missing. Do not edit
+# files during the run. If a file changes while a check runs, pre-commit reports
+# that the check failed.
 #
 # This script starts pre-commit several times. A Makefile or just
 # (https://just.systems/) could do that too. But then you would have to install
@@ -315,16 +316,15 @@ echo "The quick checks run first."
 if [ $# -gt 0 ]; then
     # Without --all-files, pre-commit moves your unstaged changes out of the way
     # until the run ends.
-    run --all-files --fail-fast --hook-stage commit-msg --commit-msg-filename "$1"
-    stop_after_a_failure "The other checks did not run."
+    run --all-files --hook-stage commit-msg --commit-msg-filename "$1"
 fi
 
 # The script skips the comments-only hook, because that hook only prints comments
 # for a reviewer to read.
 export SKIP="comments-only,slow,rust-steps,program-tests,mutation-tests,$skipped"
-run --all-files --fail-fast --hook-stage manual
+run --all-files --hook-stage manual
 export SKIP="$skipped"
-stop_after_a_failure "The other checks did not run."
+stop_after_a_failure "The slow checks did not run."
 
 if ! grep -q 'Passed$' "$folder/output.txt"; then
     echo "No check ran. This script runs the hooks with the stage \"manual\" in .pre-commit-config.yaml."

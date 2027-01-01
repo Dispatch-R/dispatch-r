@@ -23,8 +23,9 @@ default_install_hook_types: [pre-commit, commit-msg, pre-push, post-commit]
 default_stages: [pre-commit, pre-push, manual]
 
 repos:
-  # pre-commit runs the hooks in the order of this file. This hook comes first, so
-  # that a missing tool or a full disk stops scripts/run-checks.sh at once.
+  # pre-commit runs the hooks in the order of this file. The next two hooks come
+  # first and have the setting `fail_fast`. A missing tool, a full disk, or a
+  # missing git hook then stops scripts/run-checks.sh at once.
   - repo: local
     hooks:
       - id: check-tools
@@ -33,6 +34,7 @@ repos:
         language: unsupported
         pass_filenames: false
         always_run: true
+        fail_fast: true
         stages: [manual]
 
       # This check runs only in an LLM agent's clone, because a person can decide
@@ -43,6 +45,7 @@ repos:
         language: unsupported
         pass_filenames: false
         always_run: true
+        fail_fast: true
         stages: [manual]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks

@@ -23,6 +23,7 @@ cat >.pre-commit-config.yaml <<'END'
 repos:
   - repo: local
     hooks:
+      - {id: coupler, name: coupler, language: unsupported, entry: test ! -e uncoupled.txt, pass_filenames: false, always_run: true, fail_fast: true, stages: [manual]}
       - {id: roster, name: roster, language: unsupported, entry: test -e roster.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: horn, name: horn, language: unsupported, entry: missing-horn-tool, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: bell, name: bell, language: unsupported, entry: echo ding, pass_filenames: false, always_run: true, verbose: true, stages: [manual]}
@@ -61,14 +62,39 @@ expect() {
 # `did_run CHECK` looks for the result of CHECK in the output of the last run.
 did_run() { printf '%s\n' "$said" | grep -Eq "^$1\.+(Passed|Failed)$"; }
 
-expect 1 'The other checks did not run' "a quick check failed" good.txt
-! did_run bell || fail "a quick check ran after another quick check had failed"
-expect 1 'message.*Failed' "a bad message" bad.txt
-! did_run caboose || fail "a message check ran after another message check had failed"
-! did_run roster || fail "another check ran after the check of the message had failed"
-! did_run compiler || fail "a slow check ran after a quick check had failed"
-! did_run boiler || fail "a check of the Rust code ran after a quick check had failed"
-! did_run engine || fail "a slow test ran after a quick check had failed"
+# The checks `roster` and `horn` fail here. If the last run left out a quick
+# check or started a slow check, the function `all_quick_checks_ran` reports a
+# failure.
+all_quick_checks_ran() {
+    for check in roster horn bell; do
+        did_run "$check" || fail "$1: the quick check $check did not run"
+    done
+
+    ! did_run compiler || fail "$1: a slow check ran"
+    ! did_run boiler || fail "$1: a check of the Rust code ran"
+    ! did_run engine || fail "$1: a slow test ran"
+}
+
+# `is_on_the_list CHECK` looks for CHECK in the list of failed checks that the
+# last run printed.
+is_on_the_list() { printf '%s\n' "$said" | grep -qx "  $1" || fail "the list of failed checks leaves out $1"; }
+
+expect 1 'The slow checks did not run' "two quick checks fail" good.txt
+all_quick_checks_ran "two quick checks fail"
+is_on_the_list roster
+is_on_the_list horn
+expect 1 'message.*Failed' "a bad message and two quick checks fail" bad.txt
+all_quick_checks_ran "a bad message and two quick checks fail"
+did_run caboose || fail "a message check did not run after another message check had failed"
+is_on_the_list message
+is_on_the_list roster
+is_on_the_list horn
+
+# The check `coupler` has the setting `fail_fast`.
+touch uncoupled.txt
+expect 1 '^  coupler$' "a check with the setting fail_fast fails"
+! did_run roster || fail "a check with the setting fail_fast failed, and another check still ran"
+rm uncoupled.txt
 
 touch roster.txt
 expect 1 'missing-horn-tool' "a tool that is not installed"
