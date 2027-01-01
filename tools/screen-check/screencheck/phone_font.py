@@ -8,14 +8,18 @@ against a known hash. If the download fails or the hash does not match, the run 
 """
 
 import base64
+import functools
 import hashlib
+import http.client
 import os
 import re
+import time
 import urllib.request
 from itertools import product
 from pathlib import Path
 
 from .checklist import LAYOUT_CHECKS
+from .output import complain
 from .report import Place
 from .session import bool_js, each_view, js, js_with
 from .sizes import is_phone
@@ -26,6 +30,10 @@ ROBOTO_URL = (
     "Roboto%5Bwdth%2Cwght%5D.ttf"
 )
 ROBOTO_SHA256 = "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134"
+# GitHub (https://github.com/) is sometimes too busy to send the font.
+# The screen checker waits this many seconds before the second, third, and fourth try.
+WAITS = (10, 30, 60)
+FAILED_DOWNLOAD = (OSError, http.client.HTTPException)
 PHONE_SIZES = ("360", "412")
 TEXT_SCALES = (1.0, 1.3, 2.0)  # normal text, a larger text setting, and the largest an Android phone offers
 THEMES = ("light", "contrast")
@@ -36,12 +44,23 @@ STYLE = (
 )
 
 
+def download():
+    """Downloads the font. If the download fails, the screen checker tries up to three more times."""
+    for wait in WAITS:
+        try:
+            return urllib.request.urlopen(ROBOTO_URL, timeout=60).read()
+        except FAILED_DOWNLOAD as error:
+            complain(f"The Roboto font did not download: {error}\nSeconds until the next try: {wait}")
+            time.sleep(wait)
+    return urllib.request.urlopen(ROBOTO_URL, timeout=60).read()
+
+
 def roboto_file():
     """The Roboto font file in the user's cache, downloaded first if it is not there."""
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "screencheck"
     path = cache / "Roboto.ttf"
     if not path.exists():
-        data = urllib.request.urlopen(ROBOTO_URL, timeout=60).read()
+        data = download()
         if hashlib.sha256(data).hexdigest() != ROBOTO_SHA256:
             raise OSError("the Roboto font file does not match its known hash")
         cache.mkdir(parents=True, exist_ok=True)
@@ -49,6 +68,19 @@ def roboto_file():
         partial.write_bytes(data)
         os.replace(partial, path)
     return path
+
+
+@functools.cache
+def font_or_error():
+    """The font as (bytes, None), or (None, the error).
+
+    The screen checker asks for the font on every page. The cache keeps an error
+    too, so only the first page waits for the download.
+    """
+    try:
+        return roboto_file().read_bytes(), None
+    except FAILED_DOWNLOAD as error:  # no network, or a file that does not match its hash
+        return None, error
 
 
 def layout_problems(page, phone):
@@ -96,9 +128,8 @@ def collect_causes(run, ctx, target, setup, views):
 
 def check_phone_font(run, target, views, look):
     """[phone-font]: cut off, overlapping, past the edge, or broken words that appear with Roboto."""
-    try:
-        font = roboto_file().read_bytes()
-    except OSError as error:  # no network, or a file that does not match its hash
+    font, error = font_or_error()
+    if error:
         run.report.add(Place(target.name, "all", "any", look, "#all"), "tool-error", f"no Roboto font: {error}")
         return
     font_css = STYLE.format(name=FONT_NAME, data=base64.b64encode(font).decode())
