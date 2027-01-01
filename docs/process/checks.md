@@ -182,8 +182,7 @@ version of a tool such as Python. If the staged files have already passed,
 `--full` runs every test again. If a `files` setting leaves out a file that a
 test reads, GitHub can also skip the test by mistake on a pull request and in
 the merge queue. GitHub runs every test of our scripts on the main branch, so a
-failure would still show there. If that happens, add the file to the `files`
-setting of the test.
+failure would still show there.
 
 If an LLM agent pushes, and the last run on the pushed files skipped the slowest
 tests, the hook `every-check-ran` refuses the push.
