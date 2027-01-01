@@ -199,12 +199,14 @@ pull request, with one exception. If you work for the project's owner, and every
 commit in a pull request is from
 [Dependabot](https://docs.github.com/code-security/dependabot), you may merge
 that pull request. If the automatic checks fail on your pull request, fix it
-with a new commit on its branch. If auto-merge is on for the pull request, turn
-it off before you push. Then tell the person in a comment on the pull request.
-Open a pull request as ready for review. Turn it into a draft only while you
-still work on it, and mark it as ready when the work is finished. Push only to a
-repository whose owner has said you may; otherwise leave the branch ready for
-the person you are working for to publish.
+with a new commit on its branch. If your pull request is still open when you
+start other work, look at it again. If GitHub shows a conflict with the main
+branch, resolve the conflict without a forced push. Before you push a repair to a
+pull request, turn off auto-merge if it is on. Then tell the person in a comment
+on the pull request. Open a pull request as ready for review. Turn it into a
+draft only while you still work on it, and mark it as ready when the work is
+finished. Push only to a repository whose owner has said you may; otherwise leave
+the branch ready for the person you are working for to publish.
 
 ## The mirror
 
