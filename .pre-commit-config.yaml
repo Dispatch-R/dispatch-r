@@ -97,7 +97,7 @@ repos:
   # On a branch whose name starts with `mvp/`, scripts/run-unless-mvp.sh skips
   # the checks of wording, comments, and size.
   - repo: https://github.com/vale-cli/vale
-    rev: 25540b75b3156918ac8b83da064c1db8ce318141 # frozen: v3.32.0
+    rev: 8839e68b2783265791c9387c7e9953eb9226ae98 # frozen: v3.33.1
     hooks:
       - id: vale-sync
         entry: sh scripts/vale-sync.sh
