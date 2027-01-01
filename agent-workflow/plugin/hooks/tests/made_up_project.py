@@ -47,6 +47,10 @@ check = true
 [reminder]
 file = "can-start.json"
 command = "python3 /x/next.py"
+[usage]
+folder = "usage"
+five_hours = 80
+week = 95
 """
 REFUSED = "review-gate: 1a2b3c4 Some commit has not passed review; not pushing it to origin."
 FIRST_MESSAGE = """The rules name PROJ-10.
@@ -159,9 +163,9 @@ class MadeUpProject(unittest.TestCase):
         (copy / "settings.toml").write_text(settings_text)
         return copy
 
-    def hook_command(self, copy, name):
-        """Returns the command that hooks.json has for an event."""
-        hook = json.loads((copy / "hooks.json").read_text())["hooks"][name][0]["hooks"][0]
+    def hook_command(self, copy, name, place=0):
+        """Returns a command that hooks.json has for an event. An event can have several commands."""
+        hook = json.loads((copy / "hooks.json").read_text())["hooks"][name][place]["hooks"][0]
         return [hook["command"], *(one.replace("${CLAUDE_PLUGIN_ROOT}", str(copy.parent)) for one in hook["args"])]
 
     def run_program(self, *command, given=""):

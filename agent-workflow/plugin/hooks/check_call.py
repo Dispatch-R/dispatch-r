@@ -1,8 +1,9 @@
 """If nobody has chosen a model for a new thread, this program refuses to start the thread. If a change has not passed
-our checks, the program refuses to start a reviewer.
+our checks, the program refuses to start a reviewer. If a usage limit is nearly reached, the program refuses each
+agent that a thread wants to start. It does not check the limits before a new thread. See usage_limit.py.
 
-Claude Code (https://claude.com/product/claude-code) runs this program before each tool call that starts a thread or a
-reviewer. The program gets the call as JSON. If the call breaks a rule, the program prints a refusal. The refusal names
+Claude Code (https://claude.com/product/claude-code) runs this program before each tool call that starts a thread or an
+agent. The program gets the call as JSON. If the call breaks a rule, the program prints a refusal. The refusal names
 the missing step and the command for it. If the program itself breaks, it allows the call and asks Claude to report the
 problem.
 
@@ -23,6 +24,7 @@ from pathlib import Path
 # folders that this line adds.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import settings
+import usage_limit
 
 # In a project on claude.ai, the coordinator starts a thread with this tool. hooks.json has the same name.
 START_THREAD = "mcp__hearthbot__start_thread"
@@ -254,8 +256,12 @@ def answer(**fields):
 def main():
     try:
         if settings.in_project():
-            check(json.load(sys.stdin))
-    except Refused as refusal:
+            event = json.load(sys.stdin)
+            check(event)
+            # This check comes last. If another rule already refuses the call, the thread does not have to set timers.
+            if event["tool_name"] != START_THREAD and (message := usage_limit.check(event)):
+                answer(additionalContext=message)
+    except (Refused, usage_limit.MustWait) as refusal:
         answer(permissionDecision="deny", permissionDecisionReason=f"Refused by dispatch-r-rules. {refusal}")
     # The program catches every error, because a mistake in this program must never stop a call.
     except Exception:  # noqa: BLE001

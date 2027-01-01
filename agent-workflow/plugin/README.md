@@ -6,8 +6,9 @@ An agent that learns something useful can [leave a note for other
 agents](../retros.md#leave-a-note-for-other-agents). This plugin shows the note
 to another agent when that agent does similar work. Before a new agent starts,
 the plugin can check that somebody has done the steps that come first, such as
-choosing a model. The plugin can also remind an agent of work that is ready to
-start. The plugin works in [Claude
+choosing a model. If a usage limit of Claude is nearly reached, the plugin can
+make new agents wait. The plugin can also remind an agent of work that is ready
+to start. The plugin works in [Claude
 Code](https://claude.com/product/claude-code). In every other tool, you can read
 and write notes with `hooks/pile.py`.
 
@@ -129,6 +130,49 @@ tell Claude to run that program with these arguments:
 | `decide TITLE --note NOTE --newer-than TIME` | Save the first decision about a thread that takes over work. `TIME` is the time of the last change to that work. |
 | `change TITLE --reason REASON` | Save a new decision. The other options are `--thread`, `--model`, `--effort`, `--nothing-before`, `--note`, and `--newer-than`. |
 | `decide --help` | Explain how to choose the model and the effort. |
+
+## Waiting near a usage limit
+
+Claude has a usage limit for five hours and another one for a week. If a limit
+is nearly reached, the plugin refuses to start a new agent. Agents that already
+run can finish. The plugin checks only the agents that a thread starts, such as
+a reviewer. The coordinator can still start a new thread near a limit. The check
+is off until you name a folder in the table `[usage]` of the settings. Leave the
+folder empty if you do not work in a project on claude.ai, because the plugin
+can find out the usage only there.
+
+- **When an agent has to wait:** the example settings refuse a new agent if more
+  than 80% of the limit for five hours is used, or more than 95% of the limit for
+  the week. You can change both numbers.
+- **How the plugin learns the usage:** a thread calls the tool `list_events`, and
+  the plugin saves the usage for all threads. If nobody has looked up the usage
+  in the last hour, the plugin asks the thread to do that first. If the thread cannot
+  look up the usage, the agent can start a minute later, and Claude gets a message that
+  nobody checked the limits.
+- **How a thread waits:** the refusal names two times. The thread sets a timer
+  for each time and ends its turn. If a timer is missing at the end of the turn,
+  the plugin reminds Claude.
+- **When a thread wakes up:** the first thread wakes up a few minutes after the
+  limit ends. Each later thread wakes up in the middle of the widest gap between
+  the times of the other threads. In this way, every waiting thread wakes up
+  within five hours after the limit ends. If ten threads
+  wait, they wake up about 18 to 38 minutes apart. The plugin adds one to five random minutes to each
+  time.
+- **If there is still no room:** when a thread wakes up and starts its agent, the
+  plugin checks the limit again. If the limit is nearly reached again, the thread
+  sleeps until its second time. The second time is five to ten hours after the
+  limit ended.
+- **If the owner wants an agent to start at once:** the refusal names a command
+  that lets the thread start agents for an hour. The thread has to quote
+  what the owner said, and the plugin saves the quotation.
+- **What the plugin writes down:** the folder that you named in the settings has
+  a folder `log` with one file for each thread. The file lists when the thread waited, when its agent
+  started, and each new reading of the usage.
+
+We do not know what claude.ai does with a timer at a moment when the limit is
+reached. If claude.ai holds timers back, many threads wake up together after the
+limit ends. If a timer came too late for this reason, the thread sleeps until its
+second time.
 
 ## The reminder to start the next work
 

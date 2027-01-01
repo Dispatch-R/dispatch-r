@@ -29,6 +29,10 @@ check = true
 [reminder]
 file = "can-start.json"
 command = "python3 /x/next.py"
+[usage]
+folder = "usage"
+five_hours = 80
+week = 95
 """
 NOTE = """text = 'Alex: "Please paint the red boxcars." (Alex 2026-12-05 10:15).'
 from = "Other thread"
@@ -66,12 +70,12 @@ class Plugin(unittest.TestCase):
             made.extractall(self.folder / "plugin")
         return self.folder / "plugin"
 
-    def run_hook(self, plugin, name, event):
-        """Runs the command that hooks.json has for an event."""
-        hook = json.loads((plugin / "hooks/hooks.json").read_text())["hooks"][name][0]["hooks"][0]
+    def run_hook(self, plugin, name, event, place=0):
+        """Runs a command that hooks.json has for an event. An event can have several commands."""
+        hook = json.loads((plugin / "hooks/hooks.json").read_text())["hooks"][name][place]["hooks"][0]
         command = [hook["command"], *(one.replace("${CLAUDE_PLUGIN_ROOT}", str(plugin)) for one in hook["args"])]
         event = event | {"hook_event_name": name, "cwd": str(self.folder)}
-        environment = os.environ | {"HOME": str(self.folder / "home")}
+        environment = os.environ | {"HOME": str(self.folder / "home"), "XDG_CACHE_HOME": ""}
         done = subprocess.run(
             command, input=json.dumps(event), env=environment, capture_output=True, text=True, check=False
         )
@@ -88,6 +92,28 @@ class Plugin(unittest.TestCase):
         self.assertEqual(self.run_hook(plugin, "UserPromptSubmit", PUSH), "")
         self.assertIn("red boxcars", self.run_hook(plugin, "PostToolUse", PUSH))
         self.assertIn("red boxcars", self.run_hook(plugin, "PostToolUseFailure", PUSH | {"session_id": "s-2"}))
+
+    def test_the_hooks_for_the_usage_run(self):
+        plugin = self.installed()
+        hooks = json.loads((plugin / "hooks/hooks.json").read_text())["hooks"]
+        matcher = hooks["PostToolUse"][1]["matcher"]
+        for name in ("list_events", "send_later"):
+            self.assertRegex(f"mcp__claude-code-remote__{name}", matcher)
+        self.assertNotRegex("mcp__Google_Calendar__list_events", matcher)
+        call = {"session_id": "s-1", "tool_name": "mcp__x__list_events", "tool_input": {}, "tool_response": []}
+        self.assertEqual(self.run_hook(plugin, "PostToolUse", call, place=1), "")
+        self.assertTrue((self.folder / "home/.cache/dispatchr-pile/s-1-looked.json").is_file())
+        time = {"place": "2099-01-01T00:00:00Z", "at": "2099-01-01T00:00:00Z", "timer": ""}
+        waiting = self.folder / "usage" / "waiting"
+        waiting.mkdir(parents=True)
+        (waiting / "s-1.json").write_text(json.dumps({"first": time, "backup": time}))
+        self.assertIn("2099-01-01T00:00:00Z", self.run_hook(plugin, "Stop", {"session_id": "s-1"}, place=1))
+
+    def test_each_pattern_for_a_tool_fits_only_the_whole_name(self):
+        # Claude Code looks for a pattern anywhere in the name of a tool. It compares a plain name as a whole.
+        hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]
+        for matcher in (one["matcher"] for commands in hooks.values() for one in commands if "matcher" in one):
+            self.assertRegex(matcher, r"^([\w|]+|\^.*\$)$")
 
     def test_a_program_with_the_same_name_in_the_shared_folder_never_runs(self):
         for name in ("pile.py", "owner_words.py", "settings.py", "tomllib.py"):
@@ -114,8 +140,8 @@ class Plugin(unittest.TestCase):
         without_fcntl = (
             "import runpy, sys; sys.modules['fcntl'] = None; runpy.run_path(sys.argv[1], run_name='__main__')"
         )
-        for name in ("check_call", "remind", "show_notes"):
-            command = [sys.executable, "-I", "-B", "-c", without_fcntl, str(plugin / f"hooks/{name}.py")]
+        for name in ("check_call", "remind", "show_notes", "usage_limit"):
+            command = [sys.executable, "-I", "-B", "-c", without_fcntl, str(plugin / f"hooks/{name}.py"), "hook"]
             done = subprocess.run(command, input=json.dumps(PUSH), capture_output=True, text=True, check=False)
             self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
 
@@ -166,7 +192,7 @@ class Plugin(unittest.TestCase):
         self.assertEqual((self.folder / "plugin.zip").read_bytes(), first)
         with zipfile.ZipFile(self.folder / "plugin.zip") as made:
             names = set(made.namelist())
-        hooks = ("check_call", "owner_words", "pile", "remind", "settings", "show_notes")
+        hooks = ("check_call", "owner_words", "pile", "remind", "settings", "show_notes", "usage_limit")
         programs = {f"hooks/{name}.py" for name in (*hooks, "find_words", "handoff")}
         others = {".claude-plugin/plugin.json", "README.md", "hooks/hooks.json", "hooks/settings.toml"}
         self.assertEqual(names, programs | others)

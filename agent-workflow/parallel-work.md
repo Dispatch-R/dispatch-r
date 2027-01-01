@@ -85,6 +85,11 @@ subscription allow. If the threads run into a limit three times within 24 hours,
 the coordinator pauses the least important work. If no thread runs into a limit
 for the next 24 hours, the coordinator starts one paused piece again.
 
+Near a limit, our plugin also holds back each new agent that a thread wants to
+start. See [Waiting near a usage
+limit](plugin/README.md#waiting-near-a-usage-limit) for the time when the thread
+wakes up again.
+
 ## What we learned
 
 These numbers come from our private notes. A reader cannot check them.

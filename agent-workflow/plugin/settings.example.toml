@@ -50,3 +50,17 @@ check = false
 file = "work/can-start.json"
 # Write the command that Claude can run to see this work.
 command = "python3 /srv/shared/what-can-start.py"
+
+# If a usage limit of Claude is nearly reached, the plugin refuses to start a new
+# agent, and the thread waits. If you leave the folder empty, this check is off.
+# The check works only in a project on claude.ai.
+[usage]
+# Name the folder that has the newest usage and the waiting threads. The path
+# starts in the folder that `files` names.
+folder = ""
+# The plugin refuses a new agent if more than this percentage of the limit for
+# five hours is used.
+five_hours = 80
+# The plugin refuses a new agent if more than this percentage of the limit for
+# the week is used.
+week = 95

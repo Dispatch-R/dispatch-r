@@ -18,7 +18,7 @@ that you need is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 | How does a new session take over work? | [Handoffs](handoffs.md) |
 | How do several agents work at once? | [Parallel work](parallel-work.md) |
 | How does an agent tell other agents what it learned? | [Notes for other agents](retros.md#leave-a-note-for-other-agents) |
-| How can a program show such notes, or notice that an agent skipped a step? | [The plugin for our agents](plugin/README.md) |
+| How can a program show such notes, notice that an agent skipped a step, or make agents wait near a usage limit? | [The plugin for our agents](plugin/README.md) |
 | Which experiments helped? | [Trials](trials.md) |
 | Which model and which effort level fit a task? | [Choose a model](choose-a-model.md) |
 | Which ideas come from other projects? | [Borrowed ideas](borrowed-ideas.md) |
