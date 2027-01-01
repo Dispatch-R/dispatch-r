@@ -542,6 +542,18 @@ class LongLanguage(unittest.TestCase):
         found = problems("long-language", css, "<button>Save</button>")
         self.assertTrue(any("text-outside-box" in line and "long text, pseudo-localized" in line for line in found))
 
+    def test_long_column_headings_that_fit_only_on_a_phone_are_flagged(self):
+        # On a phone, each heading has a line of its own. On a tablet, the headings share one line.
+        css = (
+            "span {display: block; margin: 4px 20px; font: 16px Arial; overflow-wrap: anywhere}"
+            "@media (min-width: 700px) {p {display: flex} span {flex: none; white-space: nowrap}}"
+        )
+        body = "<p><span>Road name</span><span>Car type</span><span>Place</span><span>Remarks</span></p>"
+        found = [line for line in problems("long-language", css, body) if "[sideways]" in line]
+        self.assertTrue(found)
+        for line in found:
+            self.assertIn("\t900px\t", line)
+
     def test_short_cjk_text_that_leaves_a_control_too_small_is_flagged_for_that_shape(self):
         css = "button {padding: 0; border: 1px solid #000; height: 48px; font: 16px Arial}"
         found = problems("long-language", css, "<button>Dispatcher</button>")

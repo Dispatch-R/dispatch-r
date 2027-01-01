@@ -1,12 +1,12 @@
-"""Layout checks again with other shapes of text, before translation files exist (pseudo-localization).
+"""Runs the layout checks with other shapes of text, before translation files exist (pseudo-localization).
 
-Four shapes. Long text and right-to-left come from the pseudo-localization library (pinned in
+The checks use four shapes. Long text and right-to-left come from the pseudo-localization library (pinned in
 lint/package.json). Its "accented" strategy swaps every letter for an accented one. Each text is then
 lengthened as translation lengthens it (short labels to three times, running text by a third; see
 TRANSLATION_GROWTH in js/rules.js). The library's "bidi" strategy writes each text right to left, with the
 page's `dir` set to `rtl` so the layout mirrors. The library has no short or tall shape, so those two are
 ours: short (each text is one to three CJK characters) and tall (stacked marks above and below the letters,
-as Thai has). The layout checks run again at phone widths for each shape, and a finding names the shape
+as Thai has). The layout checks run again at the widths in SIZES for each shape, and a finding names the shape
 that caused it.
 """
 
@@ -21,7 +21,9 @@ from .session import bool_js, each_view, js
 from .sizes import is_phone
 from .sourcelint import LINT
 
-SIZES = ("360", "412")
+# A window that is 900 px wide stands for a tablet. A table can show all its
+# columns there.
+SIZES = ("360", "412", "900")
 # (name shown in problem lines, the page call that reshapes the text, the checks judged on the result)
 PASSES = (
     ("long text, pseudo-localized", "pseudoLocalize('accented')", LAYOUT_CHECKS),
