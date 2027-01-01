@@ -58,9 +58,19 @@
     const name = (choice ? 'the active choice ' : 'the focused control ') + this.label(e);
     if (!this.visiblePart(e)) return name + ' is out of sight';
     const over = this.coveredBy(e);
-    if (over) return over + ' covers ' + name;
+    if (over) return this.coveredFocus(e, over + ' covers ' + name);
     const overList = choice && this.coverOfList(choice.closest('[role=dialog]') || choice.closest('[role=listbox]'));
     return overList ? overList + ' covers part of the open list' : '';
+  },
+
+  // Call this function if something covers the middle of a choice or a control,
+  // and describe what covers it in `problem`. If a bar covers the middle of a
+  // control, focusUnderBar() decides if a person can see enough of the control.
+  // For example, a tall control can still fill most of the space between the
+  // bars. In all other cases, the function returns `problem`.
+  coveredFocus(e, problem) {
+    const isUnderBar = this.barOf(this.hitInMiddle(this.visiblePart(e)));
+    return isUnderBar && !this.activeChoice() && !this.barOf(e) ? this.focusUnderBar() : problem;
   },
 
   // Moves the focus to each control outside the bars. Then scrolls that control

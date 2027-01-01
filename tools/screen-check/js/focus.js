@@ -254,9 +254,14 @@
   coveredBy(e) {
     const part = this.visiblePart(e);
     if (!part) return '';
-    const hit = document.elementFromPoint((part.left + part.right) / 2, (part.top + part.bottom) / 2);
+    const hit = this.hitInMiddle(part);
     if (!hit) return 'nothing';
     return hit === e || e.contains(hit) || hit.contains(e) ? '' : this.name(hit);
+  },
+
+  // Returns what a person would press in the middle of a rectangle.
+  hitInMiddle(r) {
+    return document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
   },
 
   // Measures how much of the window's height is free of bars. Also measures how much of that free height lies between
@@ -305,7 +310,10 @@
     const atTop = document.elementFromPoint((part.left + part.right) / 2, whole.top + tolerance);
     if (e.matches('a, button') && (!atTop || this.barOf(atTop)))
       return `the top of ${name} is not in sight between the bars${when}`;
-    if (inside >= Math.min(height - tolerance, 0.8 * space)) return '';
+    // If a control is only a few pixels tall, or if a bar at the side covers
+    // it, the control could pass with no part in sight. `inside > 0` prevents
+    // that.
+    if (inside > 0 && inside >= Math.min(height - tolerance, 0.8 * space)) return '';
     return `${name} is ${height} px tall, but only ${inside} px are in sight between the bars${when}`;
   },
 
