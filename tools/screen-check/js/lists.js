@@ -9,7 +9,8 @@
 
   // Lists the controls that open a list, a menu, or a dialog without leaving the page.
   popupOpeners() {
-    return [...document.querySelectorAll('[data-control][aria-haspopup]:not([aria-haspopup=false])')]
+    const opens = ':is([aria-haspopup]:not([aria-haspopup=false]), [aria-expanded=false])';
+    return [...document.querySelectorAll('[data-control]' + opens)]
       .filter((e) => this.visible(e) && !e.disabled && this.mayPressEnter(e))
       .map((e) => e.getAttribute('data-control'));
   },
@@ -35,6 +36,13 @@
   activeChoice() {
     const id = document.activeElement && document.activeElement.getAttribute('aria-activedescendant');
     return id ? document.getElementById(id) : null;
+  },
+
+  // Returns how far the page is scrolled if the focus is in a bar. Otherwise
+  // returns null.
+  scrollIfFocusInBar() {
+    const e = document.activeElement;
+    return e && this.barOf(e) ? window.scrollY : null;
   },
 
   hasActiveChoice() {
