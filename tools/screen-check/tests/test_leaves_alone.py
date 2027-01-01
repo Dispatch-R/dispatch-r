@@ -14,8 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from run_tool import run_tool
-from screencheck.checklist import CHECKS
+from run_tool import BROWSER, needs, run_tool
+from screencheck.checklist import CANNOT_RUN, CHECKS
 
 # The page has each control three times: with `data-check-skip`, with `data-estop`, and with no mark. In the
 # HTML below, {mark} stands for the mark, and {id} stands for the start of the control's name.
@@ -141,7 +141,11 @@ MARKS = (("skip-", "data-check-skip"), ("estop-", "data-estop"), ("", ""))
 
 
 def pressed(checks):
-    """Runs the checks on the page. Returns the page's messages, one for each type of event on each control."""
+    """Runs on the page each check in `checks` that the browser can run.
+
+    Returns one message from the page for each type of event on each control.
+    """
+    checks = checks - CANNOT_RUN[BROWSER]
     controls = "".join(control.format(id=name, mark=mark) for control in CONTROLS for name, mark in MARKS)
     with Listener() as listener:
         threading.Thread(target=listener.serve_forever, daemon=True).start()
@@ -192,6 +196,7 @@ class LeavesMarkedControlsAlone(unittest.TestCase):
         ]
         self.assertEqual(found, ["session.py"])
 
+    @needs("slow")
     def test_the_speed_check_presses_no_control_with_data_check_skip(self):
         # This check presses the emergency stop on purpose, to measure how fast the page answers.
         found = pressed({"slow"})
