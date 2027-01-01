@@ -451,6 +451,14 @@ repos:
         pass_filenames: false
         files: ^(scripts/(draft-failing-pull-requests\.py|tests/test-draft-failing-pull-requests\.py)|\.github/workflows/.*\.yml)$
 
+      - id: list-random-failures-tests
+        alias: program-tests
+        name: the tests of list-random-failures.py
+        entry: python3 scripts/tests/test-list-random-failures.py
+        language: unsupported
+        pass_filenames: false
+        files: ^(scripts/((list-random-failures|back-out-red-change)\.py|tests/test-list-random-failures\.py)|\.github/workflows/.*\.yml)$
+
       - id: check-blank-lines
         name: a blank line around each multi-line block
         entry: python scripts/check-blank-lines.py

@@ -61,11 +61,14 @@ import json
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 
 FAILED = {"failure", "timed_out", "startup_failure"}
 PASSED = {"success", "skipped", "neutral"}
 QUEUED = "This pull request is an exact revert and its checks passed, so a program put it in the merge queue."
+# If GitHub does not answer, the script waits this many seconds before each new try.
+WAITS = (2, 10, 30)
 UNRELIABLE = "Checks that failed at random"
 # git merge-tree exits with this status if it finds a merge conflict.
 CONFLICT = 1
@@ -286,7 +289,14 @@ class GitHub:
         self.app_login = f"{os.environ.get('APP_SLUG')}[bot]"
 
     def read(self, path, *options):
-        return run_command("gh", "api", f"repos/{{owner}}/{{repo}}/{path}", *options)
+        command = ("gh", "api", f"repos/{{owner}}/{{repo}}/{path}", *options)
+        for wait in WAITS:
+            try:
+                return run_command(*command)
+            except subprocess.CalledProcessError:
+                time.sleep(wait)
+
+        return run_command(*command)
 
     def read_list(self, path, items=".[]"):
         # With --paginate and --jq, gh reads every page and prints one item on each line.
@@ -511,17 +521,34 @@ def follow_up(github, red, pull, change):
         enqueue(github, pull)
 
 
+def list_random_failure(github, run, jobs):
+    """Adds the jobs to the issue "Checks that failed at random". Skips each job that is already listed for this run."""
+    # Anyone can open an issue with this title, so the script looks only at issues from a
+    # workflow. A closed issue also counts, or its old failures would go on a new list.
+    issues = github.read_list("issues?creator=github-actions%5Bbot%5D&state=all&per_page=100")
+    issues = [issue for issue in issues if issue["title"] == UNRELIABLE]
+    texts = [issue["body"] or "" for issue in issues]
+    for issue in issues:
+        comments = github.read_list(f"issues/{issue['number']}/comments?per_page=100")
+        texts += [comment["body"] for comment in comments if comment["user"]["login"] == AUTHOR[0]]
+    texts = [text for text in texts if text.endswith(f" {run['html_url']}")]
+    jobs = {job for job in jobs if not any(f"`{job}`" in text for text in texts)}
+    if not jobs:
+        return
+
+    text = f"{names(jobs)} failed and then passed, although no file changed: {run['html_url']}"
+    still_open = [issue["number"] for issue in issues if issue["state"] == "open"]
+    if still_open:
+        github.comment(still_open[0], text)
+    else:
+        github.send(f"Open the issue {UNRELIABLE}: {text}", "issues", f"title={UNRELIABLE}", f"body={text}")
+
+
 def after_success(github, run):
     """Writes down the jobs that passed only the second time. Deletes the branches of old trials."""
     # If someone canceled the first try, the list is empty.
     if run["run_attempt"] > 1 and (jobs := github.failed_jobs(run, 1)):
-        text = f"{names(jobs)} failed once and then passed on the same commit: {run['html_url']}"
-        found = github.read_list("issues?state=open&per_page=100")
-        found = [issue for issue in found if issue["title"] == UNRELIABLE]
-        if found:
-            github.comment(found[0]["number"], text)
-        else:
-            github.send(f"Open the issue {UNRELIABLE}: {text}", "issues", f"title={UNRELIABLE}", f"body={text}")
+        list_random_failure(github, run, jobs)
 
     branches = [branch["ref"] for branch in github.read_list(f"git/matching-refs/heads/{TRIAL}/")]
     branches = [branch for branch in branches if TRIAL_BRANCH.fullmatch(branch)]

@@ -211,18 +211,31 @@ class BackOutTest(unittest.TestCase):
         self.run_on("main", "cancelled")
         self.assertIn("Next step: repeat", self.step())
 
-    def test_a_failure_at_random_goes_on_the_list(self):
-        self.run_on("main", "success", self.good, attempt=2, check="success")
-        self.answers["issues?state=open&per_page=100"] = [{"title": "Another issue", "number": 4}]
-        text = f"`speed` failed once and then passed on the same commit: {RUN}/2"
-        self.step()
+    def test_a_failure_at_random_goes_on_the_list_once(self):
+        issues = "issues?creator=github-actions%5Bbot%5D&state=all&per_page=100"
         title = "Checks that failed at random"
-        self.assertEqual(self.calls(), [{"token": "workflow", "path": "issues", "title": title, "body": text}])
-        self.answers["issues?state=open&per_page=100"].append({"title": title, "number": 5})
+        text = f"`speed` failed and then passed, although no file changed: {RUN}/2"
+        opened = [{"token": "workflow", "path": "issues", "title": title, "body": text}]
+        self.run_on("main", "success", self.good, attempt=2, check="success")
+        self.answers[issues] = [{"title": "Another issue", "number": 4, "state": "open", "body": text}]
+        self.step()
+        self.assertEqual(self.calls(), opened)
+        self.answers[issues].append({"title": title, "number": 5, "state": "open", "body": text})
+        self.step()
+        self.assertEqual(self.calls(), [])
+        # The end of this address looks like the address of run 2.
+        self.answers[issues][1]["body"] = text.replace(f"{RUN}/2", f"{RUN}/22")
         self.step()
         self.assertEqual(self.calls(), [{"token": "workflow", "path": "issues/5/comments", "body": text}])
         self.step()
         self.assertEqual(self.calls(), [])
+        # If someone closes the issue, the script does not add the old failures to a new issue.
+        self.answers[issues][1]["state"] = "closed"
+        self.step()
+        self.assertEqual(self.calls(), [])
+        self.answers["issues/5/comments?per_page=100"] = [{"body": text, "user": {"login": "someone"}}]
+        self.step()
+        self.assertEqual(self.calls(), opened)
 
     def test_a_canceled_run_that_passed_later(self):
         self.run_on("main", "success", self.good, attempt=2, check="success")
@@ -726,8 +739,9 @@ class BackOutTest(unittest.TestCase):
 
     def test_an_outage_stops_the_script(self):
         self.answers["actions/workflows/ci.yml/runs?branch=main&event=push&per_page=100"] = "outage"
-        with self.assertRaises(subprocess.CalledProcessError):
+        with mock.patch.object(script.time, "sleep") as sleep, self.assertRaises(subprocess.CalledProcessError):
             self.step()
+        self.assertEqual(sleep.call_args_list, [mock.call(2), mock.call(10), mock.call(30)])
 
     def test_a_missing_commit_is_not_a_conflict(self):
         with self.assertRaises(subprocess.CalledProcessError):

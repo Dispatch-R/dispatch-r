@@ -22,10 +22,11 @@ on:
   # The nightly run has the jobs that can fail although nobody changed our files. They
   # look for new security problems, check links to other sites, and compare the
   # mirror with the main branch. They also use the newest JMRI (https://www.jmri.org/)
-  # and the railroads that modelers have shared online. Mutation testing of all the
-  # code is slow, so it runs at night too. The tests that use random input also get
-  # new input in the nightly run. The run after a merge has already done the other
-  # jobs on the same commit.
+  # and the railroads that modelers have shared online. One job lists the checks that
+  # failed at random. Mutation testing of all the code is slow, so it runs at night
+  # too. The tests that use random input also get new input in the nightly run. The
+  # nightly run skips the other jobs, because the run after a merge has already done
+  # them on the same commit.
   schedule:
     - cron: "17 3 * * *"
   # A manual run starts the nightly checks and most of the checks that run on a
@@ -631,6 +632,29 @@ jobs:
               exit 1
             }
           done
+
+  # If a check fails and later passes although no file changed, something else made the
+  # check fail. Someone has to find the cause and repair it. Every night, this job adds
+  # such checks to the issue "Checks that failed at random". See
+  # scripts/list-random-failures.py for the failures that it lists.
+  random-failures:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The script reads the results of the jobs, and the messages that GitHub
+      # (https://github.com/) adds to them.
+      actions: read
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/list-random-failures.py
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # Nobody may copy JMRI's words into this project (CONTRIBUTING.md, "JMRI: match it,
   # never copy it"). This job downloads JMRI and looks for its sentences in our files.
