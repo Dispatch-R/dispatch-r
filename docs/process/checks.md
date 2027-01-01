@@ -785,6 +785,14 @@ on its own from the repository root:
   `sh scripts/check-mirror.sh <mirror address>` fails when a commit has been
   on the main branch for more than a day and the project's mirror still does not
   have it.
+- New random input, nightly only: the job `new-random-input` gives new input to the
+  tests that make random input. Those tests get the same input in all other runs.
+  If the job fails, it prints a number. To repeat the failure on your computer, run
+  `PROPTEST_RNG_SEED=<the number> cargo test --workspace`. Before you repair the
+  fault, add a test with the input that failed. For the tests with damaged files,
+  you can commit the seed that proptest saved instead (see
+  `crates/dispatchrr-server/tests/damaged_files/main.rs`). The input is then
+  tested on every pull request.
 - Advisory only: if a commit in a pull request has an `Assisted-by:` line, the
   automatic checks also run the [aislop](https://github.com/scanaislop/aislop)
   detector. The detector reads only the files that the pull request changes. The

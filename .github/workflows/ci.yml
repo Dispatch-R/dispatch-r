@@ -22,9 +22,10 @@ on:
   # The nightly run has the jobs that can fail although nobody changed our files. They
   # look for new security problems, check links to other sites, and compare the
   # mirror with the main branch. They also use the newest JMRI (https://www.jmri.org/)
-  # and the railroads that modelers have shared online. The nightly run also has the
-  # mutation testing of all the code, because it is slow. The run after a merge has
-  # already done the other jobs on the same commit.
+  # and the railroads that modelers have shared online. Mutation testing of all the
+  # code is slow, so it runs at night too. The tests that use random input also get
+  # new input in the nightly run. The run after a merge has already done the other
+  # jobs on the same commit.
   schedule:
     - cron: "17 3 * * *"
   # A manual run starts the nightly checks and most of the checks that run on a
@@ -585,6 +586,41 @@ jobs:
         run: git submodule update --init --checkout
       - name: Read the railroads
         run: cargo test -p jmri-records --test other_layouts --locked -- --include-ignored
+
+  # Some tests make random input with proptest (https://crates.io/crates/proptest).
+  # Everywhere else, they make their input from the number in .cargo/config.toml. The
+  # input is then always the same, so a new, unlucky input cannot fail a pull
+  # request. Every night, this job runs the tests with 20 new numbers, and each
+  # number gives new input. If a test fails, the job prints the number and stops. It
+  # does not try the other numbers, because proptest saves the input that failed and
+  # would try it again with each of them.
+  new-random-input:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The first command finds each file in crates/*/tests/ that uses proptest. If
+      # the file is in a folder, such as damaged_files, the whole folder is one test
+      # program.
+      - name: Run the random tests with new input
+        run: |
+          git grep --name-only 'proptest!' -- 'crates/*.rs' |
+            sed --quiet 's|.*/tests/\([^/.]*\).*|--test=\1|p' | sort --unique > "$RUNNER_TEMP/tests"
+          mapfile -t tests < "$RUNNER_TEMP/tests"
+          test "${#tests[@]}" -gt 0
+          for _ in {1..20}; do
+            seed=$SRANDOM
+            echo "PROPTEST_RNG_SEED=$seed"
+            PROPTEST_RNG_SEED=$seed cargo test --workspace --locked --no-fail-fast "${tests[@]}" || {
+              echo "::error::The random tests failed with PROPTEST_RNG_SEED=$seed"
+              exit 1
+            }
+          done
 
   # Nobody may copy JMRI's words into this project (CONTRIBUTING.md, "JMRI: match it,
   # never copy it"). This job downloads JMRI and looks for its sentences in our files.
