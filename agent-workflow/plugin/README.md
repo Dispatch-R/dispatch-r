@@ -70,9 +70,9 @@ Claude Code gives the notes to Claude together with the result of the action.
   start. Claude then gets no report.
 
 If a note names the project's owner, the note has to quote a whole sentence of
-the owner and give the time of the quoted message. `pile.py` looks for the
-quotation in the file of the owner's messages. `pile.py` cannot find out whether
-the note describes correctly what the owner meant.
+the owner with at least three words, and give the time of the quoted message.
+`pile.py` looks for the quotation in the file of the owner's messages. `pile.py`
+cannot find out whether the note describes correctly what the owner meant.
 
 ## Checks before a thread or a reviewer starts
 
