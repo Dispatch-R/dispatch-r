@@ -140,7 +140,8 @@ def question(size):
     decide = (
         f" First save the decision about that thread:\n{settings.DECIDE} decide --help\n"
         " If an earlier decision names the old thread, change that decision:\n"
-        f'{settings.DECIDE} change TITLE --thread new --note NOTE --newer-than TIME --reason "..."'
+        f'{settings.DECIDE} change TITLE --thread new --note NOTE --newer-than TIME --reason "..."\n'
+        " If the new thread needs no handoff note, use --nothing-before in place of --note and --newer-than."
         if settings.DECIDE
         else ""
     )

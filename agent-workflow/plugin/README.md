@@ -8,10 +8,10 @@ to another agent when that agent does similar work. Before a new agent starts,
 the plugin can check that somebody has done the steps that come first, such as
 choosing a model. If an agent sends a message to a thread with a long
 conversation, the plugin can ask whether the message has new work. If a usage
-limit of Claude is nearly reached, the plugin can make new agents wait. The plugin can also remind an agent of work that is ready
-to start. The plugin works in [Claude
-Code](https://claude.com/product/claude-code). In every other tool, you can read
-and write notes with `hooks/pile.py`.
+limit of Claude is nearly reached, the plugin can make new agents wait. The
+plugin can also remind an agent of work that is ready to start. The plugin works
+in [Claude Code](https://claude.com/product/claude-code). In every other tool,
+you can read and write notes with `hooks/pile.py`.
 
 On this page, a thread is one session of an agent, and the coordinator is the
 agent that starts the threads.
@@ -136,9 +136,10 @@ tell Claude to run that program with these arguments:
 
 Each step of an agent reads the whole conversation again. For this reason, new
 work costs more in a long conversation than in a new thread. The page about
-[costs](../costs.md#new-work-in-a-long-session) has the numbers. The plugin can keep new work out of long
-threads. The check is off until you name a folder in the table `[long_threads]`
-of the settings. It works only in a project on claude.ai.
+[costs](../costs.md#new-work-in-a-long-session) has the numbers. The plugin can
+keep new work out of long threads. The check is off until you name a folder in
+the table `[long_threads]` of the settings. It works only in a project on
+claude.ai.
 
 - **How the plugin gets the length:** each time a thread ends a turn, the plugin
   saves the number of tokens in the conversation. If Claude Code shortens the
@@ -158,26 +159,25 @@ of the settings. It works only in a project on claude.ai.
   the plugin refused, and each one that an agent then sent again.
 
 The plugin can measure a conversation. It cannot find out whether a message has
-new work, so the agent decides. If an agent sends a message with new work again, the
-message goes through. The log shows how often an agent sent a
-message again. The plugin checks only the
-tool `message_thread`. An agent that sends a message in another way gets no
-question. A thread that has not ended a turn since you installed the plugin has
-no saved length, so messages to it go through.
+new work, so the agent decides. If an agent sends a message with new work again,
+the message goes through. The log shows how often an agent sent a message again.
+The plugin checks only the tool `message_thread`. An agent that sends a message
+in another way gets no question. A thread that has not ended a turn since you
+installed the plugin has no saved length, so messages to it go through.
 
 ## A new thread gets its handoff note
 
 If a new thread goes on with earlier work, its instructions can name a [handoff
 note](../handoffs.md). The plugin then shows the note to the thread when it
 starts. Below the note, the plugin shows the owner's messages that the note
-quotes. The thread does not have to run `handoff.py print`. To turn this on, name the folder with your notes in the table
-`[handoffs]` of the settings.
+quotes. The thread does not have to run `handoff.py print`. To turn this on, name
+the folder with your notes in the table `[handoffs]` of the settings.
 
 The instructions or a message from a person have to contain the name of the
-file, such as `paint-cars.md`. If the notes and the owner's
-messages have more than 7,000 characters together, the plugin shows only the
-notes that fit. If a note does not fit, the plugin shows its path and asks
-Claude to read the whole file.
+file, such as `paint-cars.md`. If the notes and the owner's messages have more
+than 7,000 characters together, the plugin shows only the notes that fit. If a
+note does not fit, the plugin shows its path and asks Claude to read the whole
+file.
 
 ## Waiting near a usage limit
 
@@ -194,28 +194,28 @@ can find out the usage only there.
   the week. You can change both numbers.
 - **How the plugin learns the usage:** a thread calls the tool `list_events`, and
   the plugin saves the usage for all threads. If nobody has looked up the usage
-  in the last hour, the plugin asks the thread to do that first. If the thread cannot
-  look up the usage, the agent can start a minute later, and Claude gets a message that
-  nobody checked the limits.
+  in the last hour, the plugin asks the thread to do that first. If the thread
+  cannot look up the usage, the agent can start a minute later, and Claude gets a
+  message that nobody checked the limits.
 - **How a thread waits:** the refusal names two times. The thread sets a timer
   for each time and ends its turn. If a timer is missing at the end of the turn,
   the plugin reminds Claude.
 - **When a thread wakes up:** the first thread wakes up a few minutes after the
   limit ends. Each later thread wakes up in the middle of the widest gap between
   the times of the other threads. In this way, every waiting thread wakes up
-  within five hours after the limit ends. If ten threads
-  wait, they wake up about 18 to 38 minutes apart. The plugin adds one to five random minutes to each
+  within five hours after the limit ends. If ten threads wait, they wake up about
+  18 to 38 minutes apart. The plugin adds one to five random minutes to each
   time.
 - **If there is still no room:** when a thread wakes up and starts its agent, the
   plugin checks the limit again. If the limit is nearly reached again, the thread
   sleeps until its second time. The second time is five to ten hours after the
   limit ended.
 - **If the owner wants an agent to start at once:** the refusal names a command
-  that lets the thread start agents for an hour. The thread has to quote
-  what the owner said, and the plugin saves the quotation.
+  that lets the thread start agents for an hour. The thread has to quote what the
+  owner said, and the plugin saves the quotation.
 - **What the plugin writes down:** the folder that you named in the settings has
-  a folder `log` with one file for each thread. The file lists when the thread waited, when its agent
-  started, and each new reading of the usage.
+  a folder `log` with one file for each thread. The file lists when the thread
+  waited, when its agent started, and each new reading of the usage.
 
 We do not know what claude.ai does with a timer at a moment when the limit is
 reached. If claude.ai holds timers back, many threads wake up together after the
