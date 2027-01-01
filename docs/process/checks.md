@@ -471,7 +471,16 @@ on its own from the repository root:
   that is not in the cited document.
 - Roadmap: if the roadmap has no link to one of the accepted decision records,
   `python3 scripts/check-roadmap.py` fails. The script also fails if the roadmap
-  leaves out any requirement in `docs/requirements/inventory.md`.
+  leaves out any requirement in `docs/requirements/inventory.md`, or if an
+  expected date is not a month, a range of months, or one of the other words
+  that the roadmap explains. The workflow `.github/workflows/update-roadmap.yml`
+  updates the dates. Whoever starts the workflow gives it the dates. It opens a
+  pull request that merges without an approval once the checks pass. On that
+  pull request, the script fails if anything changed except the dates and the
+  day of the update. It also fails if a goal changed. The workflow signs in with
+  the same [GitHub app](https://docs.github.com/apps) as
+  `.github/workflows/back-out-red-change.yml`. To set the dates by hand, or to
+  change a status, edit the page in a pull request of your own.
 - Temporary wording: `pre-commit run check-temporary-wording --all-files` finds
   phrases such as "until ... is built". They are often in sentences that stop
   being true once a missing part of Dispatch-R is built. If a sentence with such
@@ -656,6 +665,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-find-related-passages.py`,
   `python3 scripts/tests/test-open-pull-request.py`,
   `python3 scripts/tests/test-update-names.py`,
+  `python3 scripts/tests/test-update-roadmap.py`,
   `python3 scripts/tests/test-vale-in-tests.py` (needs Vale),
   `python3 scripts/tests/test-check-commit-wording.py` (needs Vale),
   `python3 scripts/tests/test-check-agent-wording.py` (needs Vale),

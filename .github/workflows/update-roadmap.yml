@@ -1,0 +1,70 @@
+name: Update the roadmap
+
+# This workflow writes new expected dates into docs/ROADMAP.md and opens a pull
+# request. If the checks pass, the pull request merges without an approval. The
+# person or the program that starts this workflow gives it the dates.
+# docs/process/checks.md has more about it.
+#
+# Nobody reads the dates before they are on the page. For that reason, the checks
+# on the pull request fail if anything else on the page changed. See
+# scripts/check-roadmap.py.
+on:
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: The dates as JSON. See scripts/update-roadmap.py.
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    # Everyone who can push a branch can read the ordinary secrets of a repository. Only
+    # jobs on main can read the secrets of this environment.
+    environment: back-out
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # GitHub (https://github.com/) does not start the checks for a pull request that
+      # a workflow opens with its own token. The checks start if an app opens it.
+      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        id: app
+        with:
+          client-id: ${{ vars.BACK_OUT_APP_ID }}
+          private-key: ${{ secrets.BACK_OUT_APP_KEY }}
+          permission-contents: write
+          permission-merge-queues: write
+          permission-pull-requests: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write the dates
+        env:
+          DATES: ${{ inputs.dates }}
+        run: |
+          printf '%s' "$DATES" | python3 scripts/update-roadmap.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "Update the expected dates in the roadmap" docs/ROADMAP.md
+          python3 scripts/check-roadmap.py --only-dates
+      # An older update that is still open has older dates, so this step closes it.
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: roadmap-dates/${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh pr list --state open --limit 100 --json number,headRefName,isCrossRepository \
+              --jq '.[] | select(.isCrossRepository == false and (.headRefName | startswith("roadmap-dates/"))) | .number' |
+              while read -r number; do gh pr close "$number" --delete-branch; done
+          gh auth setup-git
+          git push --quiet origin "HEAD:refs/heads/$BRANCH"
+          gh pr create --base main --head "$BRANCH" --title "Update the expected dates in the roadmap" \
+              --body "A program updated the expected dates in \`docs/ROADMAP.md\`. This pull request changes nothing else, so it merges without an approval once the checks pass."
+          gh pr merge "$BRANCH" --auto --match-head-commit "$(git rev-parse HEAD)"

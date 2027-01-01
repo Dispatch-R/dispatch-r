@@ -516,7 +516,9 @@ class ScriptTests(unittest.TestCase):
 
     def test_a_change_to_one_script_starts_only_the_tests_that_name_it(self):
         """The hook `script-tests` runs every shell test outside scripts/tests/slow after a change to any script."""
-        self.assertEqual(self.started_by("scripts/check-roadmap.py"), {"check-roadmap-tests", "script-tests"})
+        self.assertEqual(
+            self.started_by("scripts/check-roadmap.py"), {"check-roadmap-tests", "script-tests", "update-roadmap-tests"}
+        )
         for file in ("docs/VISION.md", "tools/screen-check/check.py", "LICENSE-MIT"):
             self.assertEqual(self.started_by(file), set())
 

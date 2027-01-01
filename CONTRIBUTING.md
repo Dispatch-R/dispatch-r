@@ -11,7 +11,7 @@ here. Nothing depends on a tool or a note you do not have.
 | [README.md](README.md) | What the project is |
 | [docs/VISION.md](docs/VISION.md) | The project's direction, in plain words |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | The requirements. Each requirement has an ID, and every change is measured against the requirements. |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | The build order and the status of each piece |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | The build order, the status of each piece, and about when it will be ready |
 | [docs/architecture/](docs/architecture/README.md) | Decision records on the design and the reasons for it |
 | [docs/process/review.md](docs/process/review.md) | How a change is reviewed before it is committed |
 | [AI_POLICY.md](AI_POLICY.md) | How LLMs may be used here |
@@ -352,12 +352,14 @@ used to check files we write in JMRI's formats.
    - Work done directly in the project's repository is reviewed before it
      is committed.
    - A change sent in from outside is reviewed as a pull request by the
-     owner. The owner reviews and merges every pull request, with two exceptions.
+     owner. The owner reviews and merges every pull request, with three exceptions.
      If every commit in a pull request is from
      [Dependabot](https://docs.github.com/code-security/dependabot), an agent
      that works for the owner may review and merge it. If a change makes the checks
      fail on the main branch, a program may take that change out again without a
-     review ([Checks](docs/process/checks.md)).
+     review. A program may also update the expected dates in the
+     [roadmap](docs/ROADMAP.md) without a review
+     ([Checks](docs/process/checks.md)).
    - If nobody else can review it, the decision belongs to whoever owns the
      repository you are committing to, which is either the project's repository
      or your fork of it. If that is not you, do not commit it, and say so
