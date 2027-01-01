@@ -23,7 +23,7 @@ cd "$repo" || exit 2
 git init -q .
 mkdir -p docs/process scripts
 cp "$root/.pre-commit-config.yaml" .
-cp "$root/scripts/run-for-agents.sh" "$root/scripts/check-commit-form.py" "$root/scripts/check-commit-wording.sh" "$root/scripts/clean-backups.sh" "$root/scripts/check-protected-files.sh" scripts
+cp "$root/scripts/run-for-agents.sh" "$root/scripts/run-unless-mvp.sh" "$root/scripts/check-commit-form.py" "$root/scripts/check-commit-wording.sh" "$root/scripts/clean-backups.sh" "$root/scripts/check-protected-files.sh" scripts
 echo docs/process/protected-files.txt >docs/process/protected-files.txt
 git add .
 

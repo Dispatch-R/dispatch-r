@@ -148,13 +148,40 @@ ask the person you are working for to add the paths.
 ## Review
 
 A plan or a design goes through review before the person you are working for
-sees it. Any change goes through review before it is committed. For an agent, "a
-reviewer who has not seen the work" means a brand-new subagent each time, given
-the brief in [docs/process/review.md](review.md) and nothing else.
+sees it. On every branch except an [MVP branch](#mvp-branches), a change goes
+through review before it is committed. For an agent, "a reviewer who has not
+seen the work" means a brand-new subagent each time, given the brief in
+[docs/process/review.md](review.md) and nothing else.
 `scripts/write-review-brief.py` writes that brief and prints the message to
 send. Do three rounds, as that file explains. Start again at round one whenever
 the person you are working for overrules a decision of yours or volunteers
 guidance that changes the work under review.
+
+## MVP branches
+
+An MVP is the first demo of a new workflow. Its branch has a name that starts
+with `mvp/`. First read [Try out a new
+workflow](../../CONTRIBUTING.md#try-out-a-new-workflow). If the owner asked for
+the MVP, commit and push to its branch as you go, and do not wait for a review.
+Push only one branch at a time. Give your local branch and the branch on
+[GitHub](https://github.com/) names that start with `mvp/`, because the review
+gate looks at both. A change to the files of the gate itself still needs a
+review, because a commit could turn the gate off.
+
+While the work goes on, have a new reviewer read the branch. Ask the reviewer to
+answer three questions first: Does the demo work? Can it lose data? Is it the
+right workflow? Fix whatever breaks the demo, and add every other finding to
+your list of shortcuts and missing features. Before the MVP runs on someone's
+computer or server, have a new reviewer check what it can reach there, such as
+files and the network.
+
+To bring a part of the MVP to the main branch, put that part on a new branch
+that starts from the main branch. Squash each of your commits together with the
+commits that fix it. Then the part needs all the review rounds and every check,
+as any other change does. If the part is over the size limit, split it into
+several pull requests. `scripts/open-pull-request.py` refuses a branch that
+shares a commit with an MVP branch, even if the MVP branch only merged your
+branch.
 
 ## Asking the owner to approve a text
 
@@ -170,10 +197,11 @@ out a fact, tell the owner which fact when you ask.
 Commit on a branch of your own, never on the main branch. Commit your work after
 it passes review. If findings are still open after the third review round, see
 docs/process/review.md for what to do. Until the work passes review, commit only
-when asked. In the commit message, explain the change and the reason for it.
-Then leave a blank line and write `Assisted-by: LLM`. If you also add a line
-such as `Co-Authored-By: Sam`, put that line directly above or below. Link only
-to things in the repository, and leave out the address of your agent session.
+when asked, or on an [MVP branch](#mvp-branches). In the commit message, explain
+the change and the reason for it. Then leave a blank line and write
+`Assisted-by: LLM`. If you also add a line such as `Co-Authored-By: Sam`, put
+that line directly above or below. Link only to things in the repository, and
+leave out the address of your agent session.
 
 ## Pull requests
 

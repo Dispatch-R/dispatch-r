@@ -821,6 +821,12 @@ The inventory and shop requirements, INV-1 onward, are in
     - A program may update the expected dates in the [roadmap](ROADMAP.md)
       without a review. The program may do this only if its pull request changes
       nothing else and passes the checks.
+  - The first demo of a new workflow is called an
+    [MVP](https://en.wikipedia.org/wiki/Minimum_viable_product).
+    It lives on a branch whose name starts with `mvp/`. Work on that branch may be
+    committed and pushed before its review. The branch is never released, and it
+    never merges into the main branch. Its code reaches the main branch only in
+    pull requests that follow every rule.
 - **PROJ-7. Nothing committed depends on something outside the repository.** A
   committed file never points at a plan, a phase number, a work-package ID, or
   the contents of any other private working note. When a committed file mentions

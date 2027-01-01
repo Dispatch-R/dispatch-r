@@ -141,6 +141,9 @@ if [ "${1:-}" = --check-push ]; then
     exit 0
 fi
 
+# On an MVP branch, scripts/run-unless-mvp.sh skips some checks unless
+# EVERY_CHECK is `yes`.
+export EVERY_CHECK=yes
 status=0
 dry_run=no
 full=no

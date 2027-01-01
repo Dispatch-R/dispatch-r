@@ -350,7 +350,8 @@ used to check files we write in JMRI's formats.
    [docs/process/review.md](docs/process/review.md). Documents
    are reviewed in the same way as code.
    - Work done directly in the project's repository is reviewed before it
-     is committed.
+     is committed. The one exception is an MVP branch. See [Try out a new
+     workflow](#try-out-a-new-workflow).
    - A change sent in from outside is reviewed as a pull request by the
      owner. The owner reviews and merges every pull request, with three exceptions.
      If every commit in a pull request is from
@@ -399,6 +400,41 @@ When the project's direction changes,
 [docs/VISION.md](docs/VISION.md) are updated in the same change. A design
 decision that affects how the pieces fit together gets a decision record.
 Reversing an accepted record is the owner's call: say so and ask.
+
+## Try out a new workflow
+
+An [MVP](https://en.wikipedia.org/wiki/Minimum_viable_product) is the first demo
+of a new workflow. People can try the workflow early, while it is still easy to
+change. An MVP lives on a branch of its own, and the name of the branch starts
+with `mvp/`, as in `mvp/label-cars`. The branch is never released, and it never
+merges into the main branch. Most of its code will probably be written again.
+
+On an MVP branch, some rules change:
+
+- You can commit and push before anyone has reviewed the work.
+- Features can be missing. Build only the parts that a person needs to try the
+  workflow from start to finish. Mark each missing part with `TODO`.
+- Tests can be broken. Only the smallest set of tests, which is described below,
+  always has to pass.
+- The size limit does not apply, and the commit hooks do not check the
+  wording or the comments.
+
+All the other [rules](#the-rules), such as the rules on safety, licenses,
+personal details, and accessibility, still apply on an MVP branch.
+
+The smallest set of tests builds the program. Then it checks that saved changes
+are still there after the program restarts. To run it, use
+`sh scripts/check-mvp.sh`. GitHub also runs it after every push to an MVP branch.
+Write a test that tries your new workflow from start to finish. The test belongs in
+the smallest set too, so add its name to `scripts/check-mvp.sh`.
+
+Keep a list of every shortcut, missing feature, and broken test. After people
+have tried the demo, build the finished workflow for the main branch. Start a
+new branch from the main branch, and bring over one part at a time. Each part
+goes through all the [steps for every change](#steps-for-every-change). Bring
+the test of the whole workflow along too, and add tests until they cover every
+way that a person uses the workflow. Keep going until you have replaced every
+shortcut on the list and added every missing feature.
 
 ## If GitHub is down
 

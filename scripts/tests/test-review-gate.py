@@ -146,6 +146,12 @@ DENIED = (
     "env -i -S 'git commit -m' git log",
     "sudo git log && sudo git commit -m x",
     "git push --dry-run --no-verify",
+    "git push origin cars mvp/cars:refs/heads/main",
+    "git push origin cars HEAD:main",
+    "git push -o ci.skip origin mvp/cars cars",
+    "git push --all origin",
+    "git push --branches",
+    "git push --mirror origin",
     "cat > .git/hooks/x <<'EOF'\ntext\nEOF",
     "cat <<'EOF' > .git/hooks/x\ntext\nEOF",
     "git commit --no-verify -F - <<'EOF'\ntext\nEOF",
@@ -162,6 +168,13 @@ DENIED = (
 ALLOWED = (
     "git commit -m x",
     "git push origin main",
+    "git push -u origin mvp/cars",
+    "git push origin mvp/cars:cars",
+    "git push --push-option ci.skip origin mvp/cars",
+    "git push -o ci.skip origin mvp/cars",
+    "git push origin --delete cars mvp/cars",
+    "git push -d origin cars mvp/cars",
+    "git push origin main cars",
     "git commit -m 'never use --no-verify'",
     "git commit -m x -- --no-verify",
     "git commit --no-edit",
@@ -629,6 +642,32 @@ class CheckCommitTest(unittest.TestCase):
         self.repo.stage("list.txt", text({25: "changed"}))
         self.assertEqual(self.check_commit(), 0)
 
+    def test_passes_an_unreviewed_change_only_on_an_mvp_branch(self):
+        for branch, status in (("mvp/cars", 0), ("fix/mvp/cars", REFUSED), ("mvp-cars", REFUSED)):
+            with self.subTest(branch=branch):
+                self.repo.git("checkout", "-q", "-b", branch)
+                self.assertEqual(self.check_commit(), status)
+
+        self.repo.git("checkout", "-q", "mvp/cars")
+        self.repo.git("checkout", "-q", "--detach")
+        self.assertEqual(self.check_commit(), REFUSED)
+        self.record_review()
+        self.assertEqual(self.check_commit(), 0)
+
+    def test_a_change_to_the_gate_needs_a_review_on_an_mvp_branch(self):
+        self.repo.git("checkout", "-q", "-b", "main-copy")
+        self.repo.commit("first")
+        (self.repo.path / ".pre-commit-config.yaml").write_text("repos: []\n", encoding="utf-8")
+        self.repo.git("add", "--all")
+        self.repo.git("checkout", "-q", "-b", "mvp/engines")
+        self.assertEqual(self.check_commit(), REFUSED)
+        self.assertIn("on an MVP branch too", gate("check-commit", cwd=self.repo.path).stderr)
+        self.repo.git("checkout", "-q", "main-copy")
+        self.repo.git("commit", "-q", "-m", "gate")
+        self.repo.git("checkout", "-q", "mvp/engines")
+        self.repo.git("merge", "-q", "--no-commit", "--no-ff", "main-copy")
+        self.assertEqual(self.check_commit(), 0)
+
     def test_passes_when_nothing_is_staged(self):
         # A fresh clone of main has no review records. The test repository starts with no review records too.
         self.repo.git("reset", "-q", "--hard")
@@ -926,6 +965,53 @@ class CheckPushTest(unittest.TestCase):
         result = run(["git", "push", "origin", "main", "feature"], self.repo.path, env=env, agent=True)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("unreviewed", result.stdout + result.stderr)
+
+    def start_mvp(self):
+        """Puts two commits on a remote's main branch. Then makes an unreviewed commit on the branch mvp/cars."""
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.git("checkout", "-q", "-b", "mvp/cars")
+        return self.repo.commit("demo")
+
+    def test_passes_unreviewed_commits_to_an_mvp_branch(self):
+        demo = self.start_mvp()
+        result = self.check_push(PRE_COMMIT_TO_REF=demo, PRE_COMMIT_REMOTE_BRANCH="refs/heads/mvp/cars")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_an_mvp_branch_does_not_stop_the_push_of_another_branch(self):
+        self.start_mvp()
+        self.repo.git("checkout", "-q", "-b", "fix", "origin/main")
+        fix = self.repo.commit("fix")
+        self.record_change_of(fix)
+        result = self.check_push(PRE_COMMIT_TO_REF=fix, PRE_COMMIT_REMOTE_BRANCH="refs/heads/fix")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_refuses_to_push_an_mvp_branch_to_another_branch(self):
+        demo = self.start_mvp()
+        result = self.check_push(PRE_COMMIT_TO_REF=demo, PRE_COMMIT_REMOTE_BRANCH="refs/heads/cars")
+        self.assertEqual(result.returncode, REFUSED)
+        self.assertIn("demo", result.stderr)
+
+    def test_refuses_the_first_push_of_an_mvp_branch_to_another_branch_of_a_remote(self):
+        self.start_mvp()
+        names = {"PRE_COMMIT_LOCAL_BRANCH": "refs/heads/mvp/cars", "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/cars"}
+        self.assertEqual(self.check_push(**names).returncode, REFUSED)
+        names["PRE_COMMIT_REMOTE_BRANCH"] = "refs/heads/mvp/cars"
+        self.assertEqual(self.check_push(**names).returncode, 0)
+
+    def test_a_commit_that_is_on_a_remote_mvp_branch_still_needs_a_review(self):
+        demo = self.start_mvp()
+        self.repo.git("update-ref", "refs/remotes/origin/mvp/cars", demo)
+        self.repo.git("checkout", "-q", "-b", "cars")
+        for remote_branch in ("cars", "mvp/cars"):
+            with self.subTest(remote_branch=remote_branch):
+                result = self.check_push(
+                    PRE_COMMIT_FROM_REF=demo if remote_branch == "mvp/cars" else ZERO,
+                    PRE_COMMIT_TO_REF=demo,
+                    PRE_COMMIT_REMOTE_BRANCH=f"refs/heads/{remote_branch}",
+                )
+                self.assertEqual(result.returncode, REFUSED)
+                self.assertIn("demo", result.stderr)
+                self.assertEqual("local branch" in result.stderr, remote_branch == "mvp/cars")
 
     def test_checks_a_push_that_includes_the_first_commit(self):
         # pre-commit sets only the branch, not the refs, when the push holds the root commit.

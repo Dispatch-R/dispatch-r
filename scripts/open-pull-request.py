@@ -186,15 +186,45 @@ def check_edit(number, description):
     return old_wording_rules(git("rev-parse", "HEAD"), base, newest)
 
 
+def newest_mvp_commits():
+    """Asks `origin` for the newest commit of each MVP branch."""
+    return [line.split()[0] for line in git("ls-remote", "origin", "refs/heads/mvp/*").splitlines()]
+
+
+def commits_from_mvp(base, mine, mvp):
+    """Returns the commits that your branch shares with an MVP branch and that the base branch does not have.
+
+    If an MVP branch merged your branch, the function also returns your own commits. After a merge, git does not
+    record on which branch a commit was made.
+    """
+    if not mvp:
+        return []
+
+    on_mvp = set(git("rev-list", *mvp, f"^{base}").splitlines())
+    return [commit for commit in git("rev-list", mine, f"^{base}").splitlines() if commit in on_mvp]
+
+
 def check_branch(branch, base):
-    """Returns a list of problems. A second list names each pull request that has a conflict with your branch."""
+    """Returns two lists. The first list names the problems. The second list names each pull request that has a conflict with your branch."""
+    if branch.startswith("mvp/"):
+        return [
+            "An MVP branch is never merged into main. To bring a part of your MVP to main, put that part on a new branch."
+        ], []
+
     newest = newest_commits(base, branch)
     mine = git("rev-parse", "HEAD")
     others = open_pull_requests()
-    fetch(newest[base], *(other["head"]["sha"] for other in others))
+    mvp = newest_mvp_commits()
+    fetch(newest[base], *mvp, *(other["head"]["sha"] for other in others))
     problems = old_wording_rules(mine, base, newest[base])
     if newest.get(branch) != mine:
         problems.append(f"The newest commit of {branch} is not on GitHub. Push the branch first.")
+
+    if copied := commits_from_mvp(newest[base], mine, mvp):
+        problems.append(
+            "These commits are also on an MVP branch. Squash them into new commits, and have those reviewed:\n"
+            + listed(git("log", "-1", "--format=%h %s", commit) for commit in copied)
+        )
 
     if files := conflicts(newest[base], mine):
         problems.append(f"Your branch has a conflict with {base} in these files:\n{listed(files)}")

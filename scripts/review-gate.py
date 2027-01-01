@@ -64,6 +64,8 @@ hooks by refusing a tool call that does any of this:
   PRE_COMMIT_ALLOW_NO_CONFIG, or CLAUDE_CODE_CHILD_SESSION;
 - a command that sets `SKIP=` to a value that names a gate hook or the
   change-size check;
+- a push of several branches at once, if it names an MVP branch, gives a branch
+  another name on the remote, or uses `--all`, `--branches`, or `--mirror`;
 - `pre-commit uninstall`;
 - `file-verdict`;
 - any change to core.hooksPath;
@@ -89,8 +91,28 @@ check. `git merge`, `git cherry-pick`, and `git rebase` skip it, so the push
 check catches the commits they make. pre-commit names only the first ref being
 pushed. For this reason, the push check looks at every commit that no remote
 has. It looks on every local branch, on every tag, and on a detached HEAD. If
-any local branch has an unreviewed commit, the check refuses every push until
-that commit is reviewed.
+any of them has an unreviewed commit, the check refuses every push until that
+commit is reviewed. Only MVP branches are different.
+
+A branch whose name starts with `mvp/` holds the first demo of a new workflow
+(CONTRIBUTING.md, "Try out a new workflow"). The gate lets commits on such a
+branch through without a review, and it lets you push them to such a branch. The
+local branch and the branch on the remote both need a name that starts with
+`mvp/`. If you push one of these commits to any other branch, the commit needs a
+review, even if it is already on the remote's MVP branch.
+
+A change to the files of the gate itself needs a review on an MVP branch too.
+
+If the remote already has every commit that you push to a new branch, pre-commit
+runs no hook, and the gate checks nothing. For this reason,
+scripts/open-pull-request.py opens no pull request for a branch that has a
+commit from an MVP branch. GitHub (https://github.com/) refuses every direct
+push to main.
+
+If you push several branches with one command, pre-commit names only the first
+branch. The push check then cannot find out that a later branch is an MVP branch
+that gets another name on the remote. The guard refuses such a command. A cloud
+thread does not run the guard, so nothing stops the command there.
 
     review-gate check-commit
     review-gate check-push
@@ -105,7 +127,7 @@ which passes this script to `python3 -c`. The git hooks are installed with
 kept in git's common folder, under review-records/. All worktrees of the
 repository share that folder, and git never commits what is in it.
 
-Similar tools: GitHub (https://github.com/), Gerrit, and git-appraise can all
+Similar tools: GitHub, Gerrit, and git-appraise can all
 record a review, but only after the change is committed. None of them can stop
 an agent from committing an unreviewed tree on its own machine. Stopping that is
 the one thing this gate is for. A change sent in from outside is reviewed as a
@@ -148,6 +170,17 @@ VERDICT = re.compile(
 BRIEF_OPENING = "You are reviewing work for the Dispatch-R project"
 ZERO = "0" * 40
 PROTECTED_FILES = "docs/process/protected-files.txt"
+# If the name of a branch starts like this, the branch holds the first demo of a
+# new workflow.
+MVP = "refs/heads/mvp/"
+# The gate runs the committed copy of these files. Even on an MVP branch, a change
+# to one of them needs a review. Otherwise a commit could turn the gate off.
+GATE_FILES = (
+    "scripts/review-gate.py",
+    "scripts/run-review-gate.sh",
+    ".claude/settings.json",
+    ".pre-commit-config.yaml",
+)
 # Before version 2.45, `git merge-tree` works only on commits, so the gate makes a
 # commit from each tree. Git needs a name and a date for every commit. If the gate
 # makes a commit from the same tree twice, git stores only one commit.
@@ -179,6 +212,8 @@ SHELLS = {"sh", "bash", "dash", "zsh"}
 GIT_CONFIG_READS = {"--get", "--get-all", "--get-regexp", "-l", "--list", "get", "list"}
 # git's options before the subcommand that take the next word as their value.
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
+# Options of `git push` that a person is likely to use, and whose value follows them.
+PUSH_VALUE_OPTIONS = {"-o", "--push-option"}
 # Options of `git commit` whose value follows them; the value is never an option.
 COMMIT_VALUE_OPTIONS = {"-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author", "--date", "--template"}
 COMMIT_VALUE_LETTERS = "mFCct"
@@ -360,7 +395,28 @@ def change_reviewed(base_tree, tree):
     return True
 
 
+def on_mvp_branch():
+    head = subprocess.run(["git", "symbolic-ref", "--quiet", "HEAD"], capture_output=True, text=True, check=False)
+    return head.stdout.startswith(MVP)
+
+
+def pushes_to_mvp_branch(environ):
+    return environ.get("PRE_COMMIT_REMOTE_BRANCH", "").startswith(MVP)
+
+
+def changes_gate():
+    """Returns true if the staged files of the gate differ from both HEAD and the branch that you are merging."""
+    return all(
+        git("diff", "--cached", "--name-only", commit, "--", *GATE_FILES)
+        for commit in ("HEAD", "MERGE_HEAD")
+        if object_type(commit)
+    )
+
+
 def check_commit():
+    if on_mvp_branch() and not changes_gate():
+        return 0
+
     tree = git("write-tree")
     head = tree_of("HEAD") or empty_tree()
     if tree == head:
@@ -368,6 +424,8 @@ def check_commit():
 
     if change_reviewed(head, tree):
         return 0
+    if on_mvp_branch():
+        print("review-gate: a change to the files of the gate needs a review on an MVP branch too.", file=sys.stderr)
     print(f"review-gate: the staged change (tree {tree}) does not match any reviewed change.", file=sys.stderr)
     print(
         "review-gate: either it was not reviewed, or it was rebuilt on a newer main and now differs from what was\n"
@@ -384,17 +442,27 @@ def check_commit():
 def commits_to_push(environ):
     """Every local commit that no remote has yet, whichever refs this push names.
 
+    Leaves out the commits of local MVP branches.
+
     pre-commit's pre-push hook names only the first ref with new commits
     (`git push origin main feature`, `--all`, and `--follow-tags` push more), so
-    every branch and tag is checked, and HEAD for a detached checkout.
+    this function looks at the other branches and all tags too. If the checkout is
+    detached, the function also looks at HEAD.
+
+    The remote's MVP branches hold commits that nobody reviewed. If a
+    commit is on the remote only in those branches, the function still returns it.
     """
-    tips = ["--branches", "--tags", "HEAD"]
+    to_mvp = pushes_to_mvp_branch(environ)
+    tips = ["--exclude=mvp/*", "--branches", "--tags"]
+    tips += [] if on_mvp_branch() else ["HEAD"]
     # A push of a commit no branch holds (`git push origin SHA:refs/heads/x`).
-    tips += [environ["PRE_COMMIT_TO_REF"]] if environ.get("PRE_COMMIT_TO_REF") else []
+    # On the first push to a remote, pre-commit gives only the name of the branch.
+    pushed = environ.get("PRE_COMMIT_TO_REF") or environ.get("PRE_COMMIT_LOCAL_BRANCH")
+    tips += [pushed] if pushed and not to_mvp else []
     remote_tip = environ.get("PRE_COMMIT_FROM_REF", ZERO)
     # The remote's tip may never have been fetched; --remotes still bounds the list.
-    exclude = [f"^{remote_tip}"] if object_type(remote_tip) == "commit" else []
-    return git("rev-list", *tips, *exclude, "--not", "--remotes").split()
+    exclude = [f"^{remote_tip}"] if object_type(remote_tip) == "commit" and not to_mvp else []
+    return git("rev-list", *tips, *exclude, "--not", "--exclude=*/mvp/*", "--remotes").split()
 
 
 def commit_reviewed(commit):
@@ -414,6 +482,14 @@ def check_push(environ):
     for commit in unreviewed:
         summary = git("log", "-1", "--format=%h %s", commit)
         print(f"review-gate: {summary} has not passed review; not pushing it to {remote}.", file=sys.stderr)
+
+    if pushes_to_mvp_branch(environ):
+        print(
+            "review-gate: to push to an MVP branch without a review, give your local branch a name that starts with "
+            "`mvp/`.",
+            file=sys.stderr,
+        )
+
     return 1
 
 
@@ -663,6 +739,22 @@ def skips_hooks(subcommand, rest):
     return False
 
 
+def hides_an_mvp_branch(words):
+    """Returns true if `git push` might put commits of an MVP branch on another branch without a review."""
+    if "--delete" in words or "-d" in words:
+        return False
+    if any(word in ("--all", "--branches", "--mirror") for word in words):
+        return True
+    names = [
+        word
+        for word, previous in zip(words, ["", *words], strict=False)
+        if not word.startswith("-") and previous not in PUSH_VALUE_OPTIONS
+    ]
+    # The first name is the remote.
+    branches = names[1:]
+    return len(branches) > 1 and any(":" in branch or "mvp/" in branch for branch in branches)
+
+
 def short_options_skip_hooks(word):
     """True for `-n` in a bundle of short options such as `-an`, before any that takes a value."""
     if not re.fullmatch(r"-[A-Za-z]+", word):
@@ -699,6 +791,8 @@ def refusal(words, writes):
     if skips_hooks(subcommand, rest):
         advice = ". To see which commits you still have to push, run `git log HEAD --not --remotes`"
         return "skips git's hooks" + (advice if "--dry-run" in rest else "")
+    if subcommand == "push" and hides_an_mvp_branch(rest):
+        return "pushes several branches at once, and the push check gets the name of only one branch. Push each branch with a command of its own"
     nested = shell_argument(command)
     return guard_command(nested) if nested else None
 

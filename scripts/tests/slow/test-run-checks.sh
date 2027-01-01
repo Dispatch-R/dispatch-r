@@ -18,7 +18,7 @@ failures=0
 cd "$repo" || exit 2
 git init -q .
 mkdir scripts
-cp "$root/scripts/compare-without-comments.py" "$root/scripts/pick-checks.py" scripts
+cp "$root/scripts/compare-without-comments.py" "$root/scripts/pick-checks.py" "$root/scripts/run-unless-mvp.sh" scripts
 cat >.pre-commit-config.yaml <<'END'
 repos:
   - repo: local
@@ -26,6 +26,7 @@ repos:
       - {id: coupler, name: coupler, language: unsupported, entry: test ! -e uncoupled.txt, pass_filenames: false, always_run: true, fail_fast: true, stages: [manual]}
       - {id: roster, name: roster, language: unsupported, entry: test -e roster.txt, pass_filenames: false, always_run: true, stages: [manual]}
       - {id: horn, name: horn, language: unsupported, entry: missing-horn-tool, pass_filenames: false, always_run: true, stages: [manual]}
+      - {id: whistle, name: whistle, language: unsupported, entry: sh scripts/run-unless-mvp.sh echo toot, pass_filenames: false, always_run: true, verbose: true, stages: [manual]}
       - {id: bell, name: bell, language: unsupported, entry: echo ding, pass_filenames: false, always_run: true, verbose: true, stages: [manual]}
       - {id: printer, alias: comments-only, name: comments-only, language: unsupported, entry: echo all the comments, verbose: true, stages: [manual]}
       - {id: compiler, alias: slow, name: compiler, language: unsupported, entry: test ! -e broken.txt, pass_filenames: false, always_run: true, stages: [manual]}
@@ -104,6 +105,10 @@ export PRE_COMMIT_COLOR=always
 expect 0 'roster.*Passed$' "the settings ask pre-commit for colors"
 unset PRE_COMMIT_COLOR
 expect 0 'horn.*Skipped' "a check that the caller skips"
+branch=$(git symbolic-ref HEAD)
+git symbolic-ref HEAD refs/heads/mvp/cars
+expect 0 '^toot$' "every check runs on an MVP branch too"
+git symbolic-ref HEAD "$branch"
 expect 0 'comments-only.*Skipped' "the hook that only prints comments"
 expect 0 'message.*Passed' "a good message" good.txt
 expect 0 'edit.*Passed' "a file with an edit that is not staged stays as it is" good.txt
