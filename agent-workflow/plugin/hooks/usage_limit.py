@@ -102,6 +102,10 @@ def looked_file(session):
     return pile.SESSIONS / f"{session}-looked.json"  # nomut - any other name works too
 
 
+def lock_of_timers(session):
+    return f"{session}-timers"  # nomut - any other name works too
+
+
 def as_time(text):
     return datetime.fromisoformat(text)
 
@@ -193,7 +197,10 @@ def was_held_back(record, reading, now):
         return False
     resets = as_time(window["resets"])
     window_began = resets if resets <= now else resets - FIVE_HOURS
-    return window_began - as_time(record["first"]["at"]) > HELD_BACK
+    # If the thread ended a turn after its first timer and before the new window of five hours began, the thread woke up
+    # on time.
+    woke_up = "woke" in record and as_time(record["woke"]) < window_began
+    return not woke_up and window_began - as_time(record["first"]["at"]) > HELD_BACK
 
 
 def free_place(start, taken):
@@ -325,8 +332,11 @@ def after_tool(event):
             write_down(session, "usage", json.dumps(newest["limits"]))
         return
 
-    record, timer = show_notes.saved_in(waiting_file(session)), re.search(r"trig_\w+", text)
-    with contextlib.suppress(ValueError):
+    timer = re.search(r"trig_\w+", text)
+    # If a thread sets both timers at the same moment, this program runs twice at that moment. Without the lock, one run
+    # could overwrite the ID that the other run saved.
+    with contextlib.suppress(ValueError), show_notes.locked(lock_of_timers(session)):
+        record = show_notes.saved_in(waiting_file(session))
         at = as_time(event["tool_input"].get("at") or "")
         for one in MESSAGES:
             if timer and one in record and as_time(record[one]["at"]) == at:
@@ -335,8 +345,15 @@ def after_tool(event):
 
 
 def at_the_end(event):
-    """Returns a reminder if a waiting thread ends its turn without its timers."""
-    missing = missing_timers(show_notes.saved_in(waiting_file(event["session_id"])), pile.now())
+    """Returns a reminder if a waiting thread ends its turn without its timers. After the first timer of the
+    thread, the function also saves when the thread ended its next turn.
+    """
+    file, now = waiting_file(event["session_id"]), pile.now()
+    record = show_notes.saved_in(file)
+    if "first" in record and "woke" not in record and now >= as_time(record["first"]["at"]):
+        record["woke"] = as_text(now)
+        save(record, file)
+    missing = missing_timers(record, now)
     if event.get("stop_hook_active") or not missing:
         return ""
     return "\n".join(

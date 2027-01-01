@@ -8,6 +8,7 @@ import io
 import json
 import os
 import sys
+import threading
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,6 +18,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import check_call
 import pile
 import settings
+import show_notes
 import usage_limit
 from made_up_project import SETTINGS, MadeUpProject
 
@@ -97,8 +99,10 @@ class Limits(MadeUpProject):
         return output.get("additionalContext", "")
 
     def times(self, session="s-1"):
-        record = json.loads((self.usage / "waiting" / f"{session}.json").read_text())
-        return [record[one]["at"] for one in ("first", "backup")]
+        return [self.record(session)[one]["at"] for one in ("first", "backup")]
+
+    def record(self, session="s-1"):
+        return json.loads((self.usage / "waiting" / f"{session}.json").read_text())
 
     def wait_with_timers(self, session="s-1"):
         self.assertIn("Please wait", self.start(session))
@@ -363,6 +367,42 @@ class Timers(Limits):
         self.now = datetime.fromisoformat(self.times()[1])
         self.use(0.1, resets=RESET + 10 * HOUR)
         self.assertEqual(self.start(), "")
+
+    def test_two_runs_never_save_a_timer_at_the_same_moment(self):
+        self.use(0.9)
+        self.start()
+        other = threading.Thread(target=self.set_timer, args=(self.times()[0], "s-1", '{"id":"trig_1"}'))
+        with show_notes.locked(usage_limit.lock_of_timers("s-1")):
+            other.start()
+            other.join(0.5)
+            self.assertEqual(self.record()["first"]["timer"], "")
+        other.join()
+        self.assertEqual(self.record()["first"]["timer"], "trig_1")
+
+    def test_a_thread_that_woke_up_on_time_was_not_held_back(self):
+        self.use(0.9)
+        self.wait_with_timers("s-0")
+        self.wait_with_timers()
+        self.now = datetime.fromisoformat(self.times()[0]) - MINUTE
+        self.end_turn()
+        self.assertNotIn("woke", self.record())
+        self.now += MINUTE
+        self.end_turn()
+        self.now += HOUR
+        self.end_turn()
+        self.assertEqual(self.record()["woke"], self.times()[0])
+        self.now = RESET + 5 * HOUR
+        self.use(0.0, resets=RESET + 10 * HOUR)
+        self.assertEqual(self.start(), "")
+
+    def test_a_thread_that_the_limit_held_back_did_not_wake_up_on_time(self):
+        self.use(0.9)
+        self.wait_with_timers("s-0")
+        self.wait_with_timers()
+        self.now = RESET + 5 * HOUR
+        self.use(0.0, resets=RESET + 10 * HOUR)
+        self.end_turn()
+        self.assertIn("Your first timer came too late", self.start())
 
     def test_a_window_that_begins_just_after_the_first_time_holds_nothing_back(self):
         self.use(0.9)
