@@ -88,11 +88,21 @@ the tables in `scripts/pick-checks.py`. If a job uses a script or a document,
 and a change to that file would not start the job,
 `scripts/tests/test-pick-checks.py` fails. It also fails if a Markdown file is
 in none of the tables. The test cannot notice a job that reads a whole folder,
-or one that builds the name of a file from parts. If the run on the main branch
-fails because a pull request skipped a check that it needed, find the changed
-file that the check reads. Then correct the row of that file in
-`scripts/pick-checks.py`, and add the file to the cases in the test. If the run
-skipped a test of our scripts, add the file to the `files` setting of that test
+or one that builds the name of a file from parts.
+
+`scripts/tests/test-pick-checks.py` also looks at the files that the tests of our
+scripts open. If a change to such a file would not start the test that opens it,
+`scripts/tests/test-pick-checks.py` fails. The message asks you to add the file to a
+`files` setting or to the list `READ_BY_A_TEST` in
+`scripts/compare-without-comments.py`. If a test runs a script,
+`scripts/tests/test-pick-checks.py` cannot notice the files that only the script
+opens. It also cannot notice a file if the test puts the path together in an
+unusual way. `scripts/tests/files_in_tests.py` lists the ways that it can read.
+
+If the run on the main branch fails because a pull request skipped a check that it
+needed, find the changed file that the check reads. Then correct the row of that
+file in `scripts/pick-checks.py`, and add the file to the cases in the test. If the
+run skipped a test of our scripts, add the file to the `files` setting of that test
 instead.
 
 First install [pre-commit](https://pre-commit.com) and a few other tools with

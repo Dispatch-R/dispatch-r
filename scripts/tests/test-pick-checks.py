@@ -8,7 +8,8 @@ To run the tests from the repository root:
 
 The first tests use made-up crates, and the last ones read this repository. The
 last ones look for a job on GitHub (https://github.com/) that uses a file and would
-not run after a change to that file.
+not run after a change to that file. Another test does the same for the tests of our
+scripts.
 """
 
 import importlib.util
@@ -19,15 +20,23 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from files_in_tests import files_read_by, python_paths, shell_paths
 from github_workflow import jobs_after, read_yaml
+
+
+def load(script):
+    spec = importlib.util.spec_from_file_location(script.stem.replace("-", "_"), script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/pick-checks.py"
-spec = importlib.util.spec_from_file_location("pick_checks", SCRIPT)
-pick_checks = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pick_checks)
+pick_checks = load(SCRIPT)
+compare_without_comments = load(ROOT / "scripts/compare-without-comments.py")
 
 # If a git hook runs these tests, variables such as GIT_DIR point the script at this
 # repository, so the tests remove them.
@@ -502,14 +511,19 @@ class ChecksAtHome(unittest.TestCase):
                 self.assertIn(entry, commands)
 
 
+def shell_test_command(folder):
+    runner = "sh scripts/tests/run-shell-tests.sh"
+    return runner if folder == "scripts/tests" else f"{runner} {folder}"
+
+
 class ScriptTests(unittest.TestCase):
     """Checks the hooks that run the tests of our scripts on GitHub."""
 
     @classmethod
     def setUpClass(cls):
         settings = read_yaml((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
-        hooks = [hook for group in settings["repos"] for hook in group["hooks"]]
-        cls.hooks = [hook for hook in hooks if hook.get("alias") == "program-tests" and "files" in hook]
+        cls.every_hook = [hook for group in settings["repos"] if group["repo"] == "local" for hook in group["hooks"]]
+        cls.hooks = [hook for hook in cls.every_hook if hook.get("alias") == "program-tests" and "files" in hook]
 
     def started_by(self, file):
         return {hook["id"] for hook in self.hooks if re.search(hook["files"], file)}
@@ -529,12 +543,11 @@ class ScriptTests(unittest.TestCase):
                     self.assertIn(hook["id"], self.started_by(file))
 
     def test_every_shell_test_has_a_hook_that_runs_its_folder(self):
-        runner = "sh scripts/tests/run-shell-tests.sh"
         commands = [hook["entry"] for hook in self.hooks]
         for test in (ROOT / "scripts/tests").rglob("test-*.sh"):
             folder = test.parent.relative_to(ROOT).as_posix()
             with self.subTest(test=test.name):
-                self.assertIn(runner if folder == "scripts/tests" else f"{runner} {folder}", commands)
+                self.assertIn(shell_test_command(folder), commands)
 
     def test_a_change_to_a_file_that_the_slowest_test_reads_starts_it(self):
         """The test of run-checks.sh opens each file of this repository by a path that starts with `$root/`.
@@ -549,6 +562,101 @@ class ScriptTests(unittest.TestCase):
         for file in (files - {settings}) | {test, "scripts/tests/run-shell-tests.sh"}:
             with self.subTest(file=file):
                 self.assertIn("run-checks-tests", self.started_by(file))
+
+    def hooks_that_run(self, test):
+        """Returns the hooks in `self.hooks` that run the test.
+
+        If no command names the test or its folder, returns the hooks that a change to the
+        test starts.
+        """
+        folder = str(PurePosixPath(test).parent)
+        if folder.startswith("scripts/tests") and test.endswith(".sh"):
+            return {hook["id"] for hook in self.hooks if hook["entry"] == shell_test_command(folder)}
+
+        named = {hook["id"] for hook in self.every_hook if {test, folder} & set(hook["entry"].split())}
+        return named & {hook["id"] for hook in self.hooks} if named else self.started_by(test)
+
+    def opened_files(self):
+        """Yields each test, the hooks that run the test, and a file that the test opens."""
+        for test in tracked_files():
+            if test.startswith("crates/") or not re.search(r"/tests/.*\.(py|sh)$", test):
+                continue
+
+            hooks = self.hooks_that_run(test)
+            if hooks:
+                yield from ((test, hooks, file) for file in files_read_by(test))
+
+    def test_a_change_to_a_file_that_a_test_opens_starts_the_test(self):
+        """GitHub skips a test if its hook does not name the changed file.
+
+        After a change to only documents, scripts/run-checks.sh skips all these tests. They
+        still run if one of the documents is in `READ_BY_A_TEST`.
+        """
+        found = set()
+        for test, hooks, file in self.opened_files():
+            found.add(file)
+            with self.subTest(test=test, file=file):
+                if pick_checks.reason_for_every_script_test(file) is None:
+                    missing = hooks - self.started_by(file)
+                    self.assertEqual(missing, set(), f"Add {file} to the `files` setting of these hooks.")
+
+                if pick_checks.is_document(file):
+                    message = f"Add {file} to READ_BY_A_TEST in scripts/compare-without-comments.py."
+                    self.assertIn(file, compare_without_comments.READ_BY_A_TEST, message)
+
+        # If the search for the files breaks, this test fails, because these files are
+        # missing from the result.
+        pages = {".github/pull_request_template.md", "agent-workflow/plugin/README.md", "docs/process/review.md"}
+        self.assertLessEqual(pages | {".cargo/mutants.toml"}, found)
+
+
+class FilesThatATestOpens(unittest.TestCase):
+    """Tries the search for files on made-up tests. No test opens the page docs/not-opened.md."""
+
+    def test_python(self):
+        text = """
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = Path(__file__).parent.parent
+PAGES = ("docs/one.md", "docs/two.md")
+made_up = Path(tempfile.mkdtemp())
+text = [(ROOT / page).read_text() for page in PAGES]
+(TOOL / "three" / "README.md").read_text()
+(Path.cwd() / "four.md").read_text()
+(made_up / "docs/not-opened.md").write_text("docs/not-opened.md")
+"""
+        expected = {"docs/one.md", "docs/two.md", "scripts/three/README.md", "four.md"}
+        pages = {path for path in python_paths(text, ROOT / "scripts/tests/test.py") if path.suffix == ".md"}
+        self.assertEqual(pages, {ROOT / page for page in expected})
+
+    def test_python_that_lists_a_folder(self):
+        text = '[page for page in (Path(__file__).parents[2] / "docs").glob("REQ*.md")]'
+        self.assertIn(ROOT / "docs/REQUIREMENTS.md", python_paths(text, ROOT / "scripts/tests/test.py"))
+
+    def test_shell(self):
+        text = """
+root=$(pwd)
+top="$(cd "$(dirname "$0")/../.." && pwd)"
+text=$(cat docs/one.md)
+# "$root/docs/not-opened.md"
+write() {
+    echo a >>docs/not-opened.md
+    git add docs/not-opened.md
+}
+echo "See docs/not-opened.md." >docs/not-opened.md
+(cd "$made_up" && git add .)
+grep -q a <docs/two.md
+cd "$made_up" || exit 2
+cp "$root/docs/three.md" docs/not-opened.md
+cp "$rooted/docs/not-opened.md" .
+cd "$root" || exit 2
+grep -q a docs/four.md
+script="$(pwd)/docs/five.md"
+page=${root}/docs/six.md
+vale --config="$top/docs/seven.md"
+"""
+        names = ("one", "two", "three", "four", "five", "six", "seven")
+        pages = {path for path in shell_paths(text) if path.parent == ROOT / "docs"}
+        self.assertEqual(pages, {ROOT / f"docs/{name}.md" for name in names})
 
 
 class Runs(unittest.TestCase):
