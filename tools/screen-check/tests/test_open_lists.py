@@ -1,4 +1,4 @@
-"""These tests run a check on an open list, with large text on a phone.
+"""These tests run the check of open lists on a phone, with text of the usual size and with large text.
 
     python -m unittest discover tools/screen-check/tests
 
@@ -50,38 +50,103 @@ def problems(css, script):
     return of_check(run_tool(PAGE % (css, script), *OPTIONS), "focus-not-obscured")
 
 
+# The button in the bar opens a list that belongs to the bar. If a link in the
+# list gets the focus, the page runs a script. Each test chooses whether that
+# script moves the page.
+BAR_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title><style>
+body {margin: 0} main {height: 3000px} .bar {position: fixed; inset: auto 0 0; background: #ddd}
+</style></head><body><main><h1>T</h1></main><div class="bar">
+<button data-control="more" aria-expanded="false" onclick="jobs.hidden = false">More</button>
+<div id="jobs" hidden><a href="#a">Shop</a> <a href="#b">Yard</a></div></div>
+<script>jobs.addEventListener('focusin', () => {%s});</script></body></html>"""
+
+
+class ListInABar(unittest.TestCase):
+    def problems(self, script):
+        return of_check(run_tool(BAR_PAGE % script, *OPTIONS), "focus-not-obscured")
+
+    def test_a_page_that_stays_in_place_passes(self):
+        self.assertEqual(self.problems(""), [])
+
+    def test_a_page_that_moves_behind_the_list_is_flagged(self):
+        found = self.problems("scrollBy(0, 100)")
+        self.assertTrue(any("moved the page behind the list by 100 px" in line for line in found), found)
+
+    def test_a_list_that_only_its_bar_can_close_is_opened_again_with_large_text(self):
+        # The list comes before its button. If a person presses Tab on the
+        # button, the focus leaves the bar. The button opens and closes the
+        # list. If a person presses Escape in the bar, the list closes too.
+        bar = """<div class="bar" onkeydown="if (event.key === 'Escape') jobs.hidden = true">
+<div id="jobs" hidden tabindex="-1"><a href="#a">Shop</a> <a href="#b">Yard</a></div>
+<button data-control="more" aria-expanded="false" onclick="jobs.hidden = !jobs.hidden; jobs.focus()">More</button></div>"""
+        start, rest = BAR_PAGE.split('<div class="bar">')
+        page = start + bar + rest.split("</div></div>")[1]
+        page %= "if (getComputedStyle(document.documentElement).fontSize === '32px') scrollBy(0, 100)"
+        found = of_check(run_tool(page, *OPTIONS), "focus-not-obscured")
+        self.assertTrue(any("moved the page behind the list" in line and "200%" in line for line in found), found)
+
+    def test_the_emergency_stop_never_gets_the_escape_key(self):
+        # Tab moves the focus from the list to the emergency stop, and leaves it
+        # there.
+        stop = '</div></div><button data-estop onkeydown="console.error(`the stop got ${event.key}`)">Stop</button>'
+        hide_the_opener = "document.querySelector('button').style.display = 'none'"
+        for script in ("", hide_the_opener):
+            with self.subTest(script):
+                page = BAR_PAGE.replace("</div></div>", stop) % script
+                lines = run_tool(page, *OPTIONS[:-3], "focus-not-obscured,console")
+                self.assertEqual([line for line in lines if "the stop got Escape" in line], [])
+
+    def test_a_page_that_moves_when_a_person_leaves_a_list_of_choices_is_flagged(self):
+        # The keyboard focus stays on the list. Tab moves it to the link after
+        # the list. The list stops the other keys, so that they do not scroll
+        # the page.
+        plain = '<div id="jobs" hidden><a href="#a">Shop</a> <a href="#b">Yard</a></div>'
+        choices = (
+            '<div id="jobs" hidden role="listbox" tabindex="0" aria-label="Jobs" aria-activedescendant="shop" '
+            "onkeydown=\"return ['Tab', 'Escape'].includes(event.key)\">"
+            '<div role="option" id="shop">Shop</div></div><a href="#b" id="yard">Yard</a>'
+        )
+        page = BAR_PAGE.replace(plain, choices).replace("jobs.hidden = false", "jobs.hidden = false; jobs.focus()")
+        page = page.replace("jobs.addEventListener", "yard.addEventListener")
+        found = of_check(run_tool(page % "scrollBy(0, 100)", *OPTIONS), "focus-not-obscured")
+        self.assertTrue(any("moved the page behind the list by 100 px" in line for line in found), found)
+        self.assertEqual(of_check(run_tool(page % "", *OPTIONS), "focus-not-obscured"), [])
+
+
 class OpenLists(unittest.TestCase):
     def test_a_choice_that_stays_in_sight_passes(self):
-        script = "list.scrollIntoView({block: 'nearest'}); list.scrollTop = active * 96;"
+        script = "list.scrollIntoView({block: 'nearest'}); list.scrollTop = active * list.children[0].offsetHeight;"
         self.assertEqual(problems(ROOM_FOR_THE_BAR, script), [])
 
     def test_a_choice_under_a_bar_is_flagged(self):
-        found = problems("margin-top: 2rem", "list.scrollTop = active * 96;")
+        found = problems("margin-top: 2rem", "list.scrollTop = active * list.children[0].offsetHeight;")
         self.assertTrue(any("#bar covers" in line and "in the list that road opens" in line for line in found), found)
 
     def test_a_bar_over_another_part_of_the_list_is_flagged(self):
         # The top of the bar is at 262 px. The first row of the list is above the bar. The bar covers the second row.
-        found = problems("position: absolute; top: 160px", "list.scrollTop = active * 96;")
+        found = problems("position: absolute; top: 160px", "list.scrollTop = active * list.children[0].offsetHeight;")
         self.assertTrue(any("#bar covers part of the open list" in line for line in found), found)
 
     def test_a_page_with_many_lists_says_which_lists_were_not_opened(self):
         button = '<button data-control="more-%d" aria-haspopup="dialog">More</button>'
         page = PAGE.replace("<h1>T</h1>", "<h1>T</h1>" + "".join(button % number for number in range(10)))
         found = of_check(run_tool(page % ("", ""), *OPTIONS), "cut-short")
-        self.assertTrue(any("Not opened: road" in line for line in found), found)
+        self.assertTrue(any("did not open these lists: road" in line for line in found), found)
 
     def test_a_choice_that_the_list_does_not_scroll_to_is_flagged(self):
         found = problems(ROOM_FOR_THE_BAR, "list.scrollIntoView({block: 'nearest'});")
         self.assertTrue(any("is out of sight" in line for line in found), found)
 
     def test_one_list_with_many_hidden_choices_is_one_line(self):
-        found = problems("margin-top: 2rem", "list.scrollTop = active * 96;")
+        found = problems("margin-top: 2rem", "list.scrollTop = active * list.children[0].offsetHeight;")
         self.assertTrue(all("more like this" in line for line in found), found)
         self.assertEqual(len(found), 1)
 
     def test_a_control_under_a_bar_after_the_list_closes_is_flagged(self):
         css = f"{ROOM_FOR_THE_BAR}}} [data-control=next] {{position: absolute; top: 300px"
-        found = problems(css, "list.scrollIntoView({block: 'nearest'}); list.scrollTop = active * 96;")
+        found = problems(
+            css, "list.scrollIntoView({block: 'nearest'}); list.scrollTop = active * list.children[0].offsetHeight;"
+        )
         self.assertTrue(any("the focused control" in line for line in found), found)
 
 
