@@ -1,0 +1,53 @@
+name: Draft failing pull requests
+
+# If a check of a pull request fails, this workflow turns the pull request into a draft.
+# After a repair, it marks the pull request as ready again. The comment at the top of
+# scripts/draft-failing-pull-requests.py gives the rules.
+on:
+  # This workflow has a token that can change the repository. It also starts for a pull
+  # request from a fork. For that reason, the job runs the script from main and never the
+  # code of the pull request.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows:
+      - Change size
+      - CI
+      - Description of a pull request
+      - JMRI round trip
+      - Left the merge queue
+      - Risk of a pull request
+      - Tests of the screen checker
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  draft-or-ready:
+    # back-out-red-change.yml opens pull requests of its own and follows their checks, so
+    # this job leaves them alone.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' && !(
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'back-out/'))
+    # If several checks end together, this job starts once for each of them. If the jobs
+    # ran in parallel, each one could write the same comment.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.workflow_run.head_sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # The script reads the results of the jobs.
+      actions: read
+      # GitHub (https://github.com/) refuses to turn a pull request into a draft
+      # unless the job may write both contents and pull requests.
+      # The script pushes nothing. The rules of the main branch also hold for this token.
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+      - run: python3 scripts/draft-failing-pull-requests.py "$COMMIT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
