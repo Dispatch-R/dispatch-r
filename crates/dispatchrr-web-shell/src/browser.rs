@@ -24,8 +24,9 @@ use crate::looks::{LOOK_SETTING, Look, find_look};
 use crate::settings::{Settings, THEME_SETTING, Theme, saved_as};
 use crate::words::Words;
 
-// If the screen is this wide, the top bar has room for a short text.
-const WIDE_BAR: &str = "(min-width: 43.75em)";
+// On a screen of this size, the top bar has room for a short text. On a phone
+// held sideways, large text could make the bar so tall that it hides the page.
+const WIDE_BAR: &str = "(min-width: 43.75em) and (min-height: 30em)";
 
 /// Reads the web address and draws the matching view in the reader's language.
 /// Call this function once, in the page's root component. The CSS in
@@ -84,8 +85,14 @@ pub fn show_page(
 // the page then draws another view.
 fn use_fragment() -> Signal<String> {
     let mut fragment = use_signal(current_fragment);
+    let backups = try_use_context::<Backups>();
     let follow = use_callback(move |()| {
         fragment.set(current_fragment());
+
+        if let Some(backups) = backups {
+            backups.close_message();
+        }
+
         queue_effect(focus_view);
     });
 
@@ -216,13 +223,30 @@ fn current_fragment() -> String {
 /// Moves the keyboard focus to the open view. A screen reader then reads the
 /// view from the top.
 pub(crate) fn focus_view() {
-    let Some(view) = find("main") else {
+    focus("main");
+}
+
+/// Moves the keyboard focus to a part of the page, such as the title of a
+/// message. If that part is not on the screen, the page scrolls to it.
+pub(crate) fn focus(selector: &str) {
+    let Some(element) = find(selector) else {
         return;
     };
 
-    if let Err(problem) = view.focus() {
+    if let Err(problem) = element.focus() {
         web_sys::console::warn_1(&problem);
     }
+}
+
+/// Returns true if the keyboard focus is on the element that matches `selector`
+/// or on something inside that element.
+pub(crate) fn has_focus(selector: &str) -> bool {
+    find(selector).is_some_and(|element| {
+        let focused = element
+            .owner_document()
+            .and_then(|page| page.active_element());
+        element.contains(focused.as_deref())
+    })
 }
 
 /// Moves the keyboard focus to a part of the page, such as a button. The

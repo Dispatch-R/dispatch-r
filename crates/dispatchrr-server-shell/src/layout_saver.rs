@@ -256,6 +256,7 @@ impl LayoutSaver {
         let backup_folder = all_backups.join(backup_name(now, id)?);
         make_folders(&[all_backups])?;
 
+        self.report.set_has_good_database(false);
         let mut state = open_layout(&self.data_folder, &self.access, &backup_folder)?;
 
         if matches!(state, LayoutState::NotSetUp) {
@@ -268,6 +269,7 @@ impl LayoutSaver {
         let reason = match state {
             LayoutState::Open(layout) => {
                 log_restored(layout.restored.as_ref());
+                self.report.set_has_good_database(true);
 
                 if layout.is_compared {
                     return Ok(*layout);
@@ -1207,6 +1209,60 @@ mod tests {
         Ok(())
     }
 
+    // If the disk with the database is full, Dispatch-R cannot save a new
+    // change.
+    #[test]
+    fn a_change_that_can_be_lost_is_not_called_saved() -> TestResult {
+        let computer = Computer::new()?;
+
+        for (is_good, reason, is_saved) in [
+            (true, BackupProblem::FolderDiskFull, true),
+            (true, BackupProblem::OwnDiskFull, false),
+            (false, BackupProblem::FolderDiskFull, false),
+        ] {
+            computer.report.set_has_good_database(is_good);
+            computer.report.failed(reason, None);
+            let failure = computer.failure()?.ok_or("no failure")?;
+            assert_eq!(failure.are_changes_saved, is_saved, "{is_good} {reason:?}");
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn a_database_without_a_good_copy_is_not_called_saved() -> TestResult {
+        let computer = Computer::with_layout()?;
+        fs::write(computer.known()?.database_file(), "damaged")?;
+        let saver = computer.start()?;
+        let failure = computer.wait_for_failed_try(1)?;
+        assert_eq!(failure.reason, BackupProblem::DamagedData);
+        assert!(!failure.are_changes_saved);
+        finish(saver)
+    }
+
+    // The file server is down, and its path leads to an empty folder.
+    #[test]
+    fn a_damaged_database_is_not_called_saved_if_the_drive_is_missing() -> TestResult {
+        for is_damaged in [false, true] {
+            let computer = Computer::with_copy()?;
+            let club = computer.path("Club.jmri");
+            remove_folder(&club)?;
+            fs::create_dir(&club)?;
+
+            if is_damaged {
+                fs::write(computer.known()?.database_file(), "damaged")?;
+            }
+
+            let saver = computer.start()?;
+            let failure = computer.wait_for_failed_try(1)?;
+            assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+            assert_eq!(failure.are_changes_saved, !is_damaged);
+            finish(saver)?;
+        }
+
+        Ok(())
+    }
+
     #[test]
     fn a_layout_without_a_database_has_no_failed_backup() -> TestResult {
         let computer = Computer::new()?;
@@ -1252,6 +1308,7 @@ mod tests {
         fs::create_dir(&club)?;
         let failure = computer.wait_for_failed_try(2)?;
         assert_eq!(failure.reason, BackupProblem::FolderNotFound);
+        assert!(failure.are_changes_saved);
 
         assert!(button.press());
         computer.wait_for_failed_try(3)?;
