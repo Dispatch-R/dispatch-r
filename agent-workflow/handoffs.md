@@ -49,6 +49,9 @@ Otherwise, the next session could think that the idea came from the owner.
 3. Before you ask the owner a question, look for the answer in the old session
    and in the owner's messages.
 
+If you use our [plugin](plugin/README.md#a-new-thread-gets-its-handoff-note), a
+new thread gets the note when it starts.
+
 ## Keep the owner's exact words
 
 We save every message from the owner in one file. Each message has its date and

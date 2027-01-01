@@ -42,6 +42,11 @@ words = "words.md"
 [threads]
 decide = "python3 /x/costs.py"
 decisions = "decisions"
+[handoffs]
+folder = "handoffs"
+[long_threads]
+folder = "sizes"
+most_tokens = 200000
 [reviewers]
 check = true
 [reminder]

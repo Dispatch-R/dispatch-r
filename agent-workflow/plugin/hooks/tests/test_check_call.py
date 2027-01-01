@@ -337,7 +337,9 @@ class Hook(MadeUpProject):
     def run_hook(self, plugin):
         """Runs the command of hooks.json, as Claude Code (https://claude.com/product/claude-code) does."""
         entries = json.loads((HOOKS / "hooks.json").read_text())["hooks"]["PreToolUse"]
-        self.assertEqual([entry["matcher"] for entry in entries], [f"{START}|Agent|Task"])
+        self.assertEqual(
+            [entry["matcher"] for entry in entries], [f"{START}|mcp__hearthbot__message_thread|Agent|Task"]
+        )
         hook = entries[0]["hooks"][0]
         command = [hook["command"], *(one.replace("${CLAUDE_PLUGIN_ROOT}", str(plugin)) for one in hook["args"])]
         return self.run_program(*command, given=json.dumps({"tool_name": START, "tool_input": CALL}))

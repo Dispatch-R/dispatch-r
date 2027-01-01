@@ -128,7 +128,10 @@ def write_down(session, *facts):
     """Adds a line to the log of a thread. The log shows later how long threads waited, and how much of each
     limit went unused.
     """
-    log = folder() / "log" / f"{session}.tsv"
+    add_line(folder() / "log" / f"{session}.tsv", *facts)
+
+
+def add_line(log, *facts):
     log.parent.mkdir(exist_ok=True)
     with log.open("a", encoding="utf-8") as file:
         file.write("\t".join([as_text(pile.now()), *(" ".join(str(fact).split()) for fact in facts)]) + "\n")

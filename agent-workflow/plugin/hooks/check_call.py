@@ -1,9 +1,10 @@
 """If nobody has chosen a model for a new thread, this program refuses to start the thread. If a change has not passed
 our checks, the program refuses to start a reviewer. If a usage limit is nearly reached, the program refuses each
-agent that a thread wants to start. It does not check the limits before a new thread. See usage_limit.py.
+agent that a thread wants to start. It does not check the limits before a new thread. See usage_limit.py. If a thread
+already has a long conversation, the program refuses a message to that thread once. See long_threads.py.
 
 Claude Code (https://claude.com/product/claude-code) runs this program before each tool call that starts a thread or an
-agent. The program gets the call as JSON. If the call breaks a rule, the program prints a refusal. The refusal names
+agent, and before each message to a thread. The program gets the call as JSON. If the call breaks a rule, the program prints a refusal. The refusal names
 the missing step and the command for it. If the program itself breaks, it allows the call and asks Claude to report the
 problem.
 
@@ -23,11 +24,14 @@ from pathlib import Path
 # hooks.json starts Python (https://www.python.org/) with -I. Python then looks for our other programs only in the
 # folders that this line adds.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import long_threads
 import settings
 import usage_limit
 
 # In a project on claude.ai, the coordinator starts a thread with this tool. hooks.json has the same name.
 START_THREAD = "mcp__hearthbot__start_thread"
+# These tools start no agent inside a thread, so the usage limits do not matter for them.
+NO_AGENT = (START_THREAD, long_threads.MESSAGE_THREAD)
 # The coordinator chooses the model just before it starts a thread. If a decision is older than this limit, we treat it
 # as a decision for an earlier thread with the same title.
 GOOD_FOR = timedelta(hours=1)
@@ -229,6 +233,11 @@ def check_reviewer(brief, folder):
 
 def check(event):
     call = event["tool_input"]
+    if event["tool_name"] == long_threads.MESSAGE_THREAD:
+        if problem := long_threads.check(event):
+            raise Refused(problem)
+        return
+
     if event["tool_name"] == START_THREAD:
         if settings.DECIDE:
             check_new_thread(call)
@@ -259,7 +268,7 @@ def main():
             event = json.load(sys.stdin)
             check(event)
             # This check comes last. If another rule already refuses the call, the thread does not have to set timers.
-            if event["tool_name"] != START_THREAD and (message := usage_limit.check(event)):
+            if event["tool_name"] not in NO_AGENT and (message := usage_limit.check(event)):
                 answer(additionalContext=message)
     except (Refused, usage_limit.MustWait) as refusal:
         answer(permissionDecision="deny", permissionDecisionReason=f"Refused by dispatch-r-rules. {refusal}")

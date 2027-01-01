@@ -232,16 +232,16 @@ def problems_of(text, entries, repo):
     ]
 
 
-def print_note(text, entries):
+def note_and_messages(text, entries):
+    """Returns the note, and below it the owner's messages that the note names."""
     text = without_comments(text).strip()
-    print(text)
     times = dict.fromkeys(CITATION.findall(text))
     messages = dict.fromkeys(message.strip() for time in times for message in owner_words.words_at(entries, *time))
 
-    if messages:
-        print(f"\n---\nThe owner's messages that this note names. {owner_words.WHO_WROTE_IT}\n")
-        print("\n\n".join(messages))
-    print(BEFORE_YOU_START)
+    if not messages:
+        return text
+    header = f"---\nThe owner's messages that this note names. {owner_words.WHO_WROTE_IT}"
+    return "\n\n".join([text, header, *messages])
 
 
 def archive(note):
@@ -281,7 +281,8 @@ def main():
     if problems:
         print("This note has problems:\n" + "\n".join(f"- {problem}" for problem in problems) + "\n")
     if arguments.command == "print":
-        print_note(text, entries)
+        print(note_and_messages(text, entries))
+        print(BEFORE_YOU_START)
     sys.exit(1 if problems else 0)
 
 
