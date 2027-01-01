@@ -501,7 +501,7 @@ on its own from the repository root:
   limit even if each of its commits is under the limit. If the branch builds on
   the branch of another pull request, run `CHANGE_BASE=origin/BRANCH git push`.
   The hook then measures only the commits on top of that branch. The hook does
-  not measure a branch whose name starts with `mvp` and a slash. Such a branch
+  not measure a branch whose name starts with `mvp/`. Such a branch
   holds an early demonstration of a feature, and its code reaches the main
   branch in pull requests that are under the limit. If the owner approved a
   large change, save the owner's words in a file inside the .git folder. The hook

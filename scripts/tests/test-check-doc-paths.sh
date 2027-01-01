@@ -72,7 +72,7 @@ MD
 cat >docs/process/checks.md <<'MD'
 # Checks
 
-Run `scripts/nowhere.sh`.
+Run `scripts/nowhere.sh`. The branch `mvp/cars` starts with `mvp/`.
 MD
 mkdir -p .agents/agents .claude/agents
 # shellcheck disable=SC2016 # the backticks are Markdown, not the shell's

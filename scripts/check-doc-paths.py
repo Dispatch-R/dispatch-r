@@ -76,6 +76,8 @@ FILE_ENDINGS = (".md", ".toml", ".sh", ".py", ".rs", ".yml", ".yaml", ".json", "
 # Our documents also name folders in the source of JMRI (https://www.jmri.org/). Those paths start
 # with one of these.
 OTHER_PROJECTS = ("java/", "xml/")
+# Some branch names start with `mvp/`, but no folder in the repository is called `mvp`.
+BRANCHES = ("mvp/",)
 # Named on purpose but never committed: each person's private notes.
 NOT_COMMITTED = ("*.local.md",)
 # The check scripts' tests write broken references into throwaway repositories on purpose.
@@ -150,7 +152,7 @@ def untracked_message(where, path):
 
 def looks_like_repo_path(text):
     """True for `dir/file`, `dir/`, and `file.md`, but not for commands, globs, or URLs."""
-    if text.startswith(OTHER_PROJECTS) or not PATH_LIKE.match(text):
+    if text.startswith(OTHER_PROJECTS + BRANCHES) or not PATH_LIKE.match(text):
         return False
     return "/" in text or text.endswith(FILE_ENDINGS)
 
