@@ -107,17 +107,18 @@ To check a commit message too, save the message in a file and add the name of
 the file to the command. Do not edit files during the run. If a file changes
 while a check runs, pre-commit reports that the check failed.
 
-`scripts/check-tools.py` runs before the quick checks. It looks for the tools
-that the checks need, and it checks how much disk space is free. If a tool is
-missing or too little disk space is free, `scripts/run-checks.sh` prints what to
-do and stops at once. If you know that the checks can run anyway, put
-`SKIP=check-tools` in front of the command. The descriptions of the checks below
-link to the tools.
+`scripts/check-tools.py` runs before the quick checks of your files. It looks
+for the tools that the checks need, and it checks how much disk space is free.
+If a tool is missing or too little disk space is free, `scripts/run-checks.sh`
+prints what to do and stops at once. If you know that the checks can run anyway,
+put `SKIP=check-tools` in front of the command. The descriptions of the checks
+below link to the tools.
 
 The quick checks run first. They look at wording, comments, and paths, among
-other things. If a quick check fails, the command stops at once. The slow checks
-run after every quick check has passed. If a slow check fails, the other slow
-checks still run.
+other things. If a quick check fails, the other quick checks still run. The
+command then names every quick check that failed, and stops. The slow checks run
+after every quick check has passed. If a slow check fails, the other slow checks
+still run.
 
 At the end, the command names each check that failed. If you staged all your
 changes and every check passed, the command records that the staged files passed.
