@@ -1,5 +1,5 @@
 {
-  "description": "Shows the notes of other threads, checks how a thread or a reviewer starts, and reminds the main chat of work that can start. Does nothing in any other project.",
+  "description": "Shows the notes of other threads, checks how a thread or an agent starts, lets agents wait near a usage limit, and reminds the main chat of work that can start. Does nothing in any other project.",
   "hooks": {
     "PreToolUse": [
       {
@@ -72,6 +72,24 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "matcher": "^mcp__claude-code-remote__(list_events|send_later)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/usage_limit.py",
+              "hook"
+            ],
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -106,6 +124,23 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/remind.py"
             ],
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/usage_limit.py",
+              "hook"
+            ],
+            "timeout": 20
           }
         ]
       }

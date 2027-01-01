@@ -1,7 +1,7 @@
 {
   "name": "dispatch-r-rules",
-  "version": "1.3.1",
-  "description": "Shows the notes that other threads left, checks how a thread or a reviewer starts, and reminds the main chat of work that can start. Does nothing in any other project.",
+  "version": "1.4.0",
+  "description": "Shows the notes of other threads, checks how a thread or an agent starts, lets agents wait near a usage limit, and reminds the main chat of work that can start. Does nothing in any other project.",
   "author": { "name": "Dispatch-R" },
   "license": "MIT OR Apache-2.0"
 }
