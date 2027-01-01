@@ -52,6 +52,28 @@ class LargeText(unittest.TestCase):
     def test_a_control_that_is_taller_than_the_space_between_the_bars_passes(self):
         self.assertEqual(problems("6rem", SHOW_THE_START), [])
 
+    def test_a_control_whose_middle_is_under_a_bar_passes_if_it_fills_the_space(self):
+        # The control starts 16 px below the top bar and ends below the window,
+        # so the bottom bar is over its middle.
+        self.assertEqual(problems("10rem", SHOW_THE_START.replace("130px", "144px")), [])
+
+    def test_a_control_whose_middle_is_under_a_bar_is_flagged_if_it_leaves_space_empty(self):
+        # The control starts 52 px below the top bar, so it fills only about
+        # 80 px of the 134 px between the bars.
+        found = problems("10rem", SHOW_THE_START.replace("130px", "180px"))
+        self.assertTrue(any("is 320 px tall, but only" in line for line in found), found)
+
+    def test_a_control_that_is_a_few_pixels_tall_and_under_a_bar_is_flagged(self):
+        line = '<div role="button" tabindex="0" aria-label="Line" style="height: 3px; margin: 9rem 0"></div>'
+        found = problems("3rem", A_THIRD_UNDER_THE_BAR, line * 4)
+        self.assertTrue(any("844x390" in line and "Line" in line for line in found), found)
+
+    def test_a_control_under_a_bar_at_the_side_is_flagged(self):
+        side = '<div style="position: fixed; inset: 0 auto 0 0; width: 300px; z-index: 1">Side</div>'
+        fields = '<input aria-label="Road" style="display: block; width: 200px; height: 3rem; margin: 3rem 0">' * 8
+        found = problems("3rem", KEEP_IN_SIGHT, side + fields)
+        self.assertTrue(any("844x390" in line and "Road" in line for line in found), found)
+
     def test_a_tall_control_with_room_for_its_outline_passes(self):
         # With a padding of 144 px, 16 px stay free below the top bar.
         self.assertEqual(problems("6rem", SHOW_THE_START.replace("130px", "144px")), [])
