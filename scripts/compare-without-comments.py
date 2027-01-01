@@ -51,7 +51,9 @@ LANGUAGES = {".rs": "rust", ".py": "python", ".sh": "bash"}
 COMMENTS = {"rust": ("line_comment", "block_comment"), "python": ("comment",), "bash": ("comment",)}
 MARK_FOR_A_CHECK = re.compile(r"nomut|no mutate")
 # scripts/pick-checks.py lists these files as documents. But some of our tests read
-# these files, so a change to one of the files has to start those tests.
+# these files, so a change to one of the files has to start those tests. If a test
+# with a `files` setting in .pre-commit-config.yaml opens a document that is not on this
+# list, scripts/tests/test-pick-checks.py fails.
 READ_BY_A_TEST = {
     ".github/pull_request_template.md",
     "agent-workflow/plugin/README.md",
