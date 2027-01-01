@@ -86,8 +86,8 @@ project opted to use LLMs to help with its development:
    to a show. If the club has set that member up for remote driving, they can
    still drive a train on the layout. Remote driving needs some level of internet access. That
    access is also a target for attackers and other malicious actors. Sadly,
-   it is the way of the world now that to defend against attacker LLMs, you
-   must yourself use LLMs to keep your project secure. Security and safety
+   it is the way of the world now. To defend against attacker LLMs, a project
+   must use LLMs to make sure it remains secure. Security and safety
    is one of the chief concerns of the project, and it goes into everything
    that gets written. Beyond that, there are constant new vulnerabilities.
    The only way to keep up is to have an LLM vet a project's security.
