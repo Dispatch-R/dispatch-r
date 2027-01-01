@@ -515,7 +515,7 @@ class ScriptTests(unittest.TestCase):
         return {hook["id"] for hook in self.hooks if re.search(hook["files"], file)}
 
     def test_a_change_to_one_script_starts_only_the_tests_that_name_it(self):
-        """The hook `script-tests` runs every shell test after a change to any script."""
+        """The hook `script-tests` runs every shell test outside scripts/tests/slow after a change to any script."""
         self.assertEqual(self.started_by("scripts/check-roadmap.py"), {"check-roadmap-tests", "script-tests"})
         for file in ("docs/VISION.md", "tools/screen-check/check.py", "LICENSE-MIT"):
             self.assertEqual(self.started_by(file), set())
@@ -525,6 +525,28 @@ class ScriptTests(unittest.TestCase):
             for file in re.findall(r"\S+/test\S*\.py", hook["entry"]):
                 with self.subTest(file=file):
                     self.assertIn(hook["id"], self.started_by(file))
+
+    def test_every_shell_test_has_a_hook_that_runs_its_folder(self):
+        runner = "sh scripts/tests/run-shell-tests.sh"
+        commands = [hook["entry"] for hook in self.hooks]
+        for test in (ROOT / "scripts/tests").rglob("test-*.sh"):
+            folder = test.parent.relative_to(ROOT).as_posix()
+            with self.subTest(test=test.name):
+                self.assertIn(runner if folder == "scripts/tests" else f"{runner} {folder}", commands)
+
+    def test_a_change_to_a_file_that_the_slowest_test_reads_starts_it(self):
+        """The test of run-checks.sh opens each file of this repository by a path that starts with `$root/`.
+
+        The hook leaves out the settings of the hooks. A change to them starts every test.
+        """
+        test = "scripts/tests/slow/test-run-checks.sh"
+        settings = ".pre-commit-config.yaml"
+        files = set(re.findall(r"\$root/([\w./-]+)", (ROOT / test).read_text(encoding="utf-8")))
+        self.assertLess({settings, "scripts/run-checks.sh"}, files)
+        self.assertIn(settings, pick_checks.reason_for_every_script_test(settings))
+        for file in (files - {settings}) | {test, "scripts/tests/run-shell-tests.sh"}:
+            with self.subTest(file=file):
+                self.assertIn("run-checks-tests", self.started_by(file))
 
 
 class Runs(unittest.TestCase):

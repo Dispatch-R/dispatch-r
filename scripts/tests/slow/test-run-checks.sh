@@ -3,7 +3,7 @@
 # made-up hooks and runs the script there. Install pre-commit
 # (https://pre-commit.com) first. Then run the test from the repository root:
 #
-#     sh scripts/tests/test-run-checks.sh
+#     sh scripts/tests/slow/test-run-checks.sh
 
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR SKIP
