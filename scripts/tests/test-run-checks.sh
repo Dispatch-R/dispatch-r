@@ -421,10 +421,10 @@ rust_checked "the script that picks the checks is missing"
 mv picks.py scripts/pick-checks.py
 commit -m "The checks of the Rust code"
 
-# In the real settings, every hook with the alias `program-tests` needs either a
-# `files` setting or `always_run`. GitHub (https://github.com/) does not run the
-# hooks that include the settings of `slow-check`, so those hooks must not have
-# a `files` setting.
+# This test reads our real settings. If a hook there has the alias
+# `program-tests`, its settings have to include `files` or `always_run`. GitHub
+# (https://github.com/) does not run the hooks that include the settings of
+# `slow-check`, so those hooks must not have a `files` setting.
 awk '
     function check_hook() {
         if (tests && (files ? always : !always && !runs)) { print "The hook " id " needs either `files` or `always_run`, and not both."; bad = 1 }

@@ -199,8 +199,8 @@ impl LayoutSaver {
         self.database.open(database);
         tracing::info!("the layout is open for changes");
 
-        // The copier normally waits a few seconds before its first copy. If a
-        // backup failed earlier, a person may be waiting for this copy.
+        // The first backup usually starts after a few seconds. If a backup
+        // failed earlier, a person may be waiting for this one.
         if self.report.has_failure() {
             self.try_again_now();
         }

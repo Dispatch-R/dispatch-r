@@ -1,7 +1,7 @@
-# These sentences stop being true once a missing part of Dispatch-R is built.
-# scripts/check-temporary-wording.py reads the list. If a sentence such as "Until
-# sign-in is built, anyone can see the list" is not on the list, the script
-# refuses it. After a part of Dispatch-R is built, the script reports every
+# These sentences will be out of date when we finish building the parts they
+# describe. scripts/check-temporary-wording.py reads the list. If a sentence such
+# as "Until sign-in is built, anyone can see the list" is not on the list, the
+# script refuses it. After a part of Dispatch-R is built, the script reports every
 # sentence listed for that part.
 #
 # To add a part, write a [[part]] block. The script uses a key in the block to
