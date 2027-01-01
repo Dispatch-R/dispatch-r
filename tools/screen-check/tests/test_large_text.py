@@ -61,6 +61,17 @@ class LargeText(unittest.TestCase):
         found = problems("6rem", show_the_end)
         self.assertTrue(any("the top of the focused control" in line for line in found), found)
 
+    def test_a_control_that_is_drawn_over_a_bar_while_it_has_the_focus_is_flagged(self):
+        # The bars have a z-index of 1, and they come before or after the
+        # buttons in the page.
+        style = "<style>button:focus-visible {position: relative; z-index: %s} #top {top: 0}</style>"
+        bar_control = '<button data-control="more" style="position: fixed; top: 0; z-index: 1; margin: 0">More</button>'
+        found = problems("3rem", KEEP_IN_SIGHT, style % 2 + bar_control + BUTTONS)
+        self.assertTrue(any('"Button 0" covers' in line for line in found), found)
+        self.assertEqual(problems("3rem", KEEP_IN_SIGHT, style % 0 + bar_control + BUTTONS), [])
+        beside_the_page = bar_control.replace("top: 0;", "top: 50%; right: 0;")
+        self.assertEqual(problems("3rem", KEEP_IN_SIGHT, style % 0 + beside_the_page + BUTTONS), [])
+
     def test_a_control_that_a_bar_covers_after_the_page_scrolls_to_it_is_flagged(self):
         only_the_focus = KEEP_IN_SIGHT.replace("'130px 0';", "'0';").replace(
             "move.target.scrollIntoView({block: 'nearest'})",
@@ -90,6 +101,23 @@ class LargeText(unittest.TestCase):
         content = space + field + choices + space
         found = problems("3rem", script, content)
         self.assertTrue(any("covers part of the open list" in line and "200%" in line for line in found), found)
+
+    def test_a_list_that_a_script_brings_to_the_front_is_flagged_if_it_covers_a_bar(self):
+        # A script can move the focus to a list with a `tabindex` of -1, but the
+        # Tab key skips such a list.
+        front = "<style>[role=table]:focus-visible {position: relative; z-index: 1}</style>"
+        cars = '<div role="table" tabindex="-1" aria-label="Cars" style="height: 100rem">Cars</div>'
+        page = PAGE.replace("Top</div>", "<button>Settings</button></div>")
+        found = of_check(run_tool(page % ("3rem", front + cars, ""), *OPTIONS), "focus-not-obscured")
+        self.assertTrue(any("covers #top" in line for line in found), found)
+        kept = f'<div style="isolation: isolate">{front}{cars}</div>'
+        found = of_check(run_tool(page % ("3rem", kept, ""), *OPTIONS), "focus-not-obscured")
+        self.assertEqual([line for line in found if "covers #top" in line], [])
+
+    def test_a_part_of_the_page_that_holds_its_own_bar_passes(self):
+        head = '<div style="position: sticky; top: 0; z-index: 2"><button>Sort</button></div>'
+        part = f'<section tabindex="-1" aria-label="Cars" style="height: 100rem">{head}</section>'
+        self.assertEqual([line for line in problems("3rem", "", part) if "#" in line and " covers " in line], [])
 
 
 if __name__ == "__main__":

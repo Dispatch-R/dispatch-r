@@ -55,6 +55,41 @@
     return overList ? overList + ' covers part of the open list' : '';
   },
 
+  // Moves the focus to each control outside the bars. Then scrolls that control
+  // to the middle of each bar that has links or buttons of its own. The bar has
+  // to stay in front of the control. Returns a sentence for each control that
+  // is drawn over a bar. The function stops after `count` controls. A script
+  // can move the focus to a list or a panel that Tab skips, so the function
+  // tries those too.
+  drawnOverBar(count) {
+    const bars = new Set(this.focusables().map((e) => this.barOf(e)));
+    bars.delete(null);
+    const inPage = [...document.querySelectorAll(`${this.CONTROL_SELECTOR}, [tabindex]`)].filter(
+      (e) => this.visible(e) && !e.disabled && !this.barOf(e),
+    );
+    return inPage.slice(0, count).flatMap((e) => {
+      e.focus({ preventScroll: true, focusVisible: true });
+      return [...bars]
+        .filter((bar) => !e.contains(bar) && this.coversBar(e, bar))
+        .map((bar) => `${this.label(e)} covers ${this.name(bar)}`);
+    });
+  },
+
+  // Scrolls the middle of a control to the middle of a bar. Returns true if the
+  // control is then in front of the bar, so that a click there presses the
+  // control. Returns false if the bar is beside the control.
+  coversBar(e, bar) {
+    const middle = (r) => (r.top + r.bottom) / 2;
+    window.scrollBy({
+      top: middle(e.getBoundingClientRect()) - middle(bar.getBoundingClientRect()),
+      behavior: 'instant',
+    });
+    const r = e.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    const x = (r.left + r.right) / 2;
+    return x >= b.left && x <= b.right && e.contains(document.elementFromPoint(x, middle(b)));
+  },
+
   // Finds an element that covers part of an open list. Tests one point in every 8 px, from the top of the list to the
   // bottom.
   coverOfList(list) {

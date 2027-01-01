@@ -3,8 +3,9 @@
 The code in explore.py presses Tab at the usual text size. This check makes the text twice as large. The bars of a page
 can then take up more than half of a phone's window, and the control with the focus can end up partly under a bar. If a
 person presses Tab, the next control scrolls in from the bottom of the window. If a person presses Shift+Tab, the
-control before it scrolls in from the top. The check presses Tab and then Shift+Tab. At the end, the check scrolls to
-each control without moving the focus.
+control before it scrolls in from the top. The check presses Tab and then Shift+Tab. Then the check scrolls to each
+control without moving the focus. At the end, it scrolls each control under the bars while the control has the focus.
+The bars have to stay in front.
 """
 
 from .explore import TAB_LIMIT, wait_until_still
@@ -27,7 +28,8 @@ def check_view(run, page, here):
     """Moves the focus forward and backward through one view, and then scrolls to each control."""
     js(page, "doubleRootText()")
     found = problems_of(page, "Tab") + problems_of(page, "Shift+Tab")
-    if problem := sum_up(found + js(page, f"scrolledUnderBar({TAB_LIMIT})")):
+    found += js(page, f"scrolledUnderBar({TAB_LIMIT})") + js(page, f"drawnOverBar({TAB_LIMIT})")
+    if problem := sum_up(found):
         run.report.add(here, "focus-not-obscured", problem)
 
 
