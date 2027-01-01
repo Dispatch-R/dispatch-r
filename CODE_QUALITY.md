@@ -32,17 +32,11 @@ an AI agent.
 
 **Words stay plain.** People read our text on screens, in the translation files,
 and in documents. If the only reason to rewrite that text is to make it more
-precise, leave the text alone. Do not guess what a reviewer might object to. If
-a reviewer does object, you can change the text then. Leave out any qualifier or
-hedge that a reader does not need. Say each thing once. If a nearby sentence
-already makes the point, do not make the point again. Change wording when it is
-wrong, when a typical reader would be led to believe something false or do the
-wrong thing, or when it breaks a stated rule. If the text is already committed,
-leave it alone. If the owner has accepted the text, leave it alone too. Do not
-change that text just because a reviewer objects to it. Do not change it just to
-make it more precise. You can still change the text if it is wrong, misleads a
-typical reader, or breaks a stated rule. You can also change it if the owner
-asks, or if the work you are doing needs the change.
+precise, leave the text alone. Leave out any qualifier or hedge that a reader
+does not need. Say each thing once. If a nearby sentence already makes the
+point, do not make the point again. Change wording when it is wrong, when a
+typical reader would be led to believe something false or do the wrong thing, or
+when it breaks a stated rule.
 
 **The happy path runs down the left margin.** In a function, each bad
 condition is checked first and leaves early (return, `?`, `continue`); the
@@ -206,25 +200,14 @@ this line. If so, say why it is the way it is. If not, say nothing.
 - **Write sentences a person would say** in comments and in the text of messages
   and errors. Keep a subject next to its verb, name a thing in full, state a
   fact without defending it, and make no claim that can go out of date. Point to
-  a document with "See X for Y". If an LLM agent wrote a comment or a message,
-  the commit hooks use [Vale](https://vale.sh/) to refuse many of the sentences
-  that break these rules. A few of the rules check a person's writing too. See
-  `.vale/DispatchR` for the wording rules of this project. When a sentence is
-  refused, the message explains how to rewrite the sentence.
-- **Make each sentence true by itself.** If a later sentence takes back
-  part of an earlier one, a person has to read both to know what happens. Do not
-  write `If every item has a label, the screen hides the button. But if the
-  button is on, or if a person has clicked it, the screen still shows it.` Write
-  `The screen shows the button in three cases: an item has no label, the button is
-  on, or a person has clicked the button.`
+  a document with "See X for Y". The commit hooks use [Vale](https://vale.sh/) to
+  check a few of these rules in a person's writing. See `.vale/DispatchR` for
+  the wording rules of this project. When a sentence is refused, the message
+  explains how to rewrite the sentence.
 - **Name a test after the behavior it proves.** Comment a test only to say where its
   expected values came from, such as a captured message.
 - **Use a serial comma** before the last item of a list of three or more, as
   in "trains, cars, and track".
-- **Write whole sentences.** Do not cut a sentence in two and open the second half
-  with "Or". Write `JMRI may be saving the file, or someone may have reset
-  Operations.` Do not write `JMRI may be saving the file. Or someone may have reset
-  Operations.`
 - **Start a comment about unfinished work with `TODO`,** and say what is missing
   and why it matters.
 - **Write ID in prose,** and a name from the code (`id`) in backticks.

@@ -107,6 +107,32 @@ has opened JMRI's source for one part of the work, that agent must not write the
 code for that part. The agent that writes the code gets the written description
 and nothing from JMRI's source.
 
+## Wording
+
+These rules cover everything that you write for the repository. The rules in
+[CODE_QUALITY.md](../../CODE_QUALITY.md) apply too. If an LLM agent wrote a
+comment or a message, the commit hooks use [Vale](https://vale.sh/) to refuse
+many of the sentences that break the rules on either page.
+
+- **Make each sentence true by itself.** If a later sentence takes back part of
+  an earlier one, a person has to read both to know what happens. Do not write
+  `If every item has a label, the screen hides the button. But if the button is
+  on, or if a person has clicked it, the screen still shows it.` Write `The
+  screen shows the button in three cases: an item has no label, the button is
+  on, or a person has clicked the button.`
+- **Write whole sentences.** Do not cut a sentence in two and open the second
+  half with "Or". Write `JMRI may be saving the file, or someone may have reset
+  Operations.` Do not write `JMRI may be saving the file. Or someone may have
+  reset Operations.`
+- **Leave good text alone.** Do not guess what a reviewer might object to. If a
+  reviewer does object to your new text, you can change it then. If the text is
+  already committed, leave it alone. If the owner has accepted the text, leave
+  it alone too. Do not change that text just because a reviewer objects to it.
+  Do not change it just to make it more precise. You can still change the text
+  if it is wrong, misleads a typical reader, or breaks a stated rule. You can
+  also change it if the owner asks, or if the work you are doing needs the
+  change.
+
 ## Protected code
 
 Never edit a file that is listed in

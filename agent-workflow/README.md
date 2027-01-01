@@ -37,6 +37,9 @@ the whole process.
 - The steps on each page work with any LLM tool. If a step works with only one
   tool, the page names the tool.
 - Each page gives our results. It also describes what did not work.
+- A page may mention plans, handoffs, sessions, and the names of models. This
+  folder is the only exception to the rule "No private references" in
+  [CONTRIBUTING.md](../CONTRIBUTING.md).
 - If a page gives a total from private notes, the page gives the date of the
   total. The page also points out that a reader cannot check the total.
 
