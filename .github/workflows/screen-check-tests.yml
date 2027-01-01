@@ -55,8 +55,12 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        # Each browser has two jobs, and each job runs the test files whose
+        # names start with `test_` and then one of the job's letters.
+        letters: [a-m, n-z]
     env:
       SCREEN_CHECK_BROWSER: ${{ matrix.browser }}
+      LETTERS: ${{ matrix.letters }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,4 +77,4 @@ jobs:
         with:
           path: ~/.cache/screencheck
           key: phone-font-${{ hashFiles('tools/screen-check/screencheck/phone_font.py') }}
-      - run: python -m unittest discover tools/screen-check/tests
+      - run: python -m unittest discover tools/screen-check/tests -p "test_[$LETTERS]*.py"
