@@ -176,6 +176,8 @@ class Explorer:
         sig = js(page, "signature()")
         if page.url.split("#")[-1] != self.start_url.split("#")[-1]:
             return True, page  # a move to another view, which has its own pass
+        if js(page, f"movedAway({json.dumps(control)}, {json.dumps(pos)})"):
+            self.report.add(self.place, "click-moves", f"{control} moved when the tool clicked it")
         depth = len(here)
         seen_at = self.states.get(sig)
         if seen_at is None and len(self.states) < self.limits["states"]:

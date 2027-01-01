@@ -272,6 +272,7 @@ criterion the check covers.
 | `setting-shows` | a look or theme that does not show right away when a person picks it, or that is gone after the page loads again. The check compares the colors and fonts on the page. If two looks or two themes have the same colors and fonts, the check reports them too | (project rule) |
 | `dead-control` | a control that changes nothing when clicked | 2.1.1, 4.1.2 |
 | `whole-card` | clicking a card's corner does not do what its one control does | 2.5.8 (project rule) |
+| `click-moves` | a control that moves away when a person clicks it, so that a second click at the same place would press something else. The check skips a link to another part of the page. If a click scrolls the page and moves the keyboard focus to another part of the page, the check skips that click too. The check also skips a button that saves a form if the focus moves to a list of mistakes above the form | (project rule) |
 | `opens-in-view` | something a control opens appears off screen | 2.4.3, 3.2.2 |
 | `popup-near` | a menu opens more than 24px from its control (a pinned emergency stop strip between them is not counted), or a phone sheet is see-through | 1.4.13, 2.4.3 |
 | `topbar` | the phone top bar is over 64px tall. The limit grows with the text size | (project rule) |

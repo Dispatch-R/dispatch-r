@@ -171,6 +171,25 @@
     return [...document.querySelectorAll(selector)].indexOf(this.toPress(selector));
   },
 
+  // Returns true if the control is no longer at the point where the tool
+  // clicked it. A second click there would press something else. Some pages
+  // scroll on purpose after a click. For example, a Next button below a list
+  // shows the top of the list. The function skips a link to a place on the
+  // page. If a click scrolled the page and moved the focus to another part of
+  // the page, the function skips that click too. If a form has mistakes, a list
+  // of them appears above the fields and gets the focus. On a short page, that
+  // list moves the button that saves the form. The function skips that button
+  // if the focus moved.
+  movedAway(id, [x, y]) {
+    const shown = this.showing('[data-control="' + id + '"]').filter((e) => !e.matches('a[href^="#"]'));
+    const focus = document.activeElement;
+    const focusMoved = focus && focus !== document.body && !shown.some((e) => e.contains(focus));
+    const saves = shown.some((e) => e.matches('[data-submits], :has([data-submits])'));
+    if (focusMoved && (saves || window.scrollY !== window.__scScroll)) return false;
+    const holdsPoint = (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    return shown.length > 0 && !shown.some((e) => holdsPoint(e.getBoundingClientRect()));
+  },
+
   center(id) {
     // Several elements can share an ID. Prefer one that a person can still
     // choose.
@@ -275,6 +294,7 @@
   // the click, the tool compares the page with this saved copy.
   rememberPage(control) {
     this.rememberTexts();
+    window.__scScroll = window.scrollY;
     const target = this.linkTarget(control);
     // An earlier click can leave the focus on the target, and the page then
     // already draws the outline. The tool takes the focus away, so that it can
