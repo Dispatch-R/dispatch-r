@@ -12,7 +12,7 @@ unset PRE_COMMIT_TO_REF
 
 root=$(pwd)
 repo=$(mktemp -d)
-trap 'rm -rf "$repo" "$repo-copy" "$repo-settings"' EXIT
+trap 'rm -rf "$repo" "$repo-copy" "$repo-settings" "$repo-moved"' EXIT
 failures=0
 
 cd "$repo" || exit 2
@@ -478,6 +478,57 @@ cd "$repo-copy" || exit 2
 expect 0 'saved' "a second worktree"
 cd "$repo" || exit 2
 saved "a second worktree"
+
+# The made-up hook `python` prints the folder of the Python
+# (https://www.python.org/) that runs it. `use_python VERSION` makes VERSION the
+# version that GitHub uses.
+mkdir -p .github/workflows tools
+touch tools/requirements-dev.txt
+use_python() {
+    printf 'env:\n  PYTHON_VERSION: "%s"\n' "$1" >.github/workflows/ci.yml
+    git add .
+}
+cp .pre-commit-config.yaml "$repo-settings"
+cat >>.pre-commit-config.yaml <<'END'
+      - id: python
+        name: python
+        language: unsupported
+        entry: python3 -c 'import sys; print("python is in", sys.prefix)'
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [manual]
+END
+version=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+use_python "$version"
+expect 0 "^python is in $(git rev-parse --absolute-git-dir)/python-$version\$" "the computer has the version of Python that GitHub uses"
+installed() { printf '%s\n' "$said" | grep -q "installs the packages"; }
+expect 0 '^python is in ' "a second run with the same packages"
+! installed || fail "a second run installed the same packages again"
+mv "$repo" "$repo-moved"
+cd "$repo-moved" || exit 2
+expect 0 "^python is in $(git rev-parse --absolute-git-dir)/python-$version\$" "someone moved the clone"
+installed || fail "someone moved the clone, and the script did not install the packages again"
+mv "$repo-moved" "$repo"
+cd "$repo" || exit 2
+echo 'no-such-package==1.0' >tools/requirements-dev.txt
+git add .
+PIP_NO_INDEX=1
+export PIP_NO_INDEX
+expect 0 "could not install the packages" "the packages do not install"
+! printf '%s\n' "$said" | grep -q "^python is in $(git rev-parse --absolute-git-dir)/" || fail "the checks used a Python without its packages"
+unset PIP_NO_INDEX
+use_python 2.0
+expect 0 "does not have Python 2.0" "the computer does not have the version of Python that GitHub uses"
+saved "the computer does not have the version of Python that GitHub uses"
+[ "$(printf '%s\n' "$said" | grep -c "does not have Python 2.0")" -eq 2 ] ||
+    fail "the script did not repeat the message about Python at the end"
+echo 'name: checks' >.github/workflows/ci.yml
+git add .
+expect 0 "does not name a version of Python" "ci.yml names no version of Python"
+mv "$repo-settings" .pre-commit-config.yaml
+rm -r .github/workflows tools
+git add .
 
 sed -i.old 's/stages: \[manual\]/stages: [pre-push]/' .pre-commit-config.yaml && rm .pre-commit-config.yaml.old
 git add .

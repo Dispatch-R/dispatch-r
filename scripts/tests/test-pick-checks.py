@@ -510,6 +510,17 @@ class ChecksAtHome(unittest.TestCase):
             with self.subTest(hook=name):
                 self.assertIn(entry, commands)
 
+    def test_run_checks_finds_the_version_of_python_in_ci_yml(self):
+        """If this test fails, scripts/run-checks.sh can no longer read the version in ci.yml.
+
+        In that case, the checks run with your own Python (https://www.python.org/), even
+        if GitHub uses another version.
+        """
+        script = (ROOT / "scripts/run-checks.sh").read_text(encoding="utf-8")
+        command = re.search(r"version=\$\((sed .* \.github/workflows/ci\.yml)", script).group(1)
+        done = subprocess.run(["sh", "-c", command], cwd=ROOT, capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.strip(), WORKFLOW["env"]["PYTHON_VERSION"])
+
 
 def shell_test_command(folder):
     runner = "sh scripts/tests/run-shell-tests.sh"

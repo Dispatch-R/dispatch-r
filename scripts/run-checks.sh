@@ -105,6 +105,18 @@
 #     sh scripts/run-checks.sh --base BRANCH
 #
 # The script then looks only at the lines that you changed on top of BRANCH.
+#
+# If your computer has the version of Python that .github/workflows/ci.yml names,
+# the checks run with that version. For those runs, the script makes a virtual
+# environment (https://docs.python.org/3/library/venv.html) inside the .git
+# folder. The first run installs the packages in tools/requirements-dev.txt
+# there, so it needs the internet. If your computer does not have that version,
+# the script prints a message, and the checks run with the Python that you have.
+#
+# uv (https://docs.astral.sh/uv/), tox (https://tox.wiki/), and nox
+# (https://nox.thea.codes/) can also run a command with a chosen version of
+# Python. uv can even download that version. But then you would have to install
+# one more tool.
 
 set -u
 
@@ -196,6 +208,49 @@ fi
 
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT
+
+# Prints why the checks cannot use the version of Python that GitHub uses. The
+# script prints the same message again after every check has passed.
+keep_your_python() {
+    python_message="$1 The checks run with your own Python instead."
+    echo "$python_message"
+}
+
+# Puts the version of Python that GitHub uses first on the PATH. If your computer
+# does not have that version, the function prints a message and leaves the PATH
+# as it is. pre-commit is one of the installed packages, so the hooks with the
+# setting `language: python` use the same version.
+use_python_of_github() {
+    version=$(sed -n 's/^  PYTHON_VERSION: "\([0-9.]*\)"$/\1/p' .github/workflows/ci.yml 2>/dev/null)
+    if [ -z "$version" ]; then
+        keep_your_python "The file .github/workflows/ci.yml does not name a version of Python."
+        return
+    fi
+
+    if ! command -v "python$version" >/dev/null; then
+        keep_your_python "GitHub runs the checks with Python $version. Your computer does not have Python $version."
+        return
+    fi
+
+    packages=tools/requirements-dev.txt
+    environment=$(git rev-parse --absolute-git-dir)/python-$version
+    # After every package is installed, the script saves a copy of the list of
+    # packages. If the copy is missing or differs from the list, the script
+    # installs the packages again. It also does so if pip does not start, because
+    # the installed programs stop working after someone moves the clone.
+    if ! cmp -s "$packages" "$environment/requirements-dev.txt" || ! "$environment/bin/pip" --version >/dev/null 2>&1; then
+        echo "The script installs the packages in $packages for Python $version."
+        if ! "python$version" -m venv --clear "$environment" ||
+            ! "$environment/bin/pip" install --quiet --disable-pip-version-check -r "$packages" ||
+            ! cp "$packages" "$environment/requirements-dev.txt"; then
+            keep_your_python "The script could not install the packages for Python $version."
+            return
+        fi
+    fi
+
+    PATH=$environment/bin:$PATH
+    export PATH
+}
 
 # Runs pre-commit, shows its output, and saves a copy of the output.
 run() {
@@ -315,6 +370,8 @@ tree=$(git write-tree) || exit 1
 last=$(ls -t "$full_runs" 2>/dev/null | head -n 1)
 skipped=${SKIP:-}
 
+python_message=
+use_python_of_github
 echo "The quick checks run first."
 if [ $# -gt 0 ]; then
     # Without --all-files, pre-commit moves your unstaged changes out of the way
@@ -369,6 +426,7 @@ fi
 
 stop_after_a_failure ""
 echo
+[ -z "$python_message" ] || echo "$python_message"
 
 if [ -n "$skipped" ]; then
     echo "SKIP is set, so these checks did not run: $skipped"
