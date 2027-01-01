@@ -224,7 +224,9 @@ Never push to the main branch on GitHub, and never force a push. Never merge a
 pull request, with one exception. If you work for the project's owner, and every
 commit in a pull request is from
 [Dependabot](https://docs.github.com/code-security/dependabot), you may merge
-that pull request. If the automatic checks fail on your pull request, fix it
+that pull request. If you work for the owner, you may also start the workflow
+`.github/workflows/update-roadmap.yml`, which updates the expected dates in the
+roadmap and merges them by itself. If the automatic checks fail on your pull request, fix it
 with a new commit on its branch. If your pull request is still open when you
 start other work, look at it again. If GitHub shows a conflict with the main
 branch, resolve the conflict without a forced push. Before you push a repair to a

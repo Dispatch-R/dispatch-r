@@ -632,6 +632,14 @@ repos:
         pass_filenames: false
         files: ^scripts/(check-roadmap\.py|tests/test-check-roadmap\.py)$
 
+      - id: update-roadmap-tests
+        alias: program-tests
+        name: the tests of update-roadmap.py
+        entry: python3 scripts/tests/test-update-roadmap.py
+        language: unsupported
+        pass_filenames: false
+        files: ^scripts/((check|update)-roadmap\.py|tests/test-update-roadmap\.py)$
+
       - id: check-tools-tests
         alias: program-tests
         name: the tests of check-tools.py
