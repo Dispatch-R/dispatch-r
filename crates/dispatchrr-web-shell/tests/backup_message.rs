@@ -33,6 +33,7 @@ const LINE: &str = r#"class="backup-line""#;
 struct Server {
     // If this is `None`, the page gets no answer.
     state: Option<BackupState>,
+    answers_only_once: bool,
 }
 
 thread_local! {
@@ -42,7 +43,13 @@ thread_local! {
 fn fake_download(address: &'static str) -> BrowserTask<Result<Answer>> {
     Box::pin(async move {
         assert_eq!(address, "/api/v0/layout/backup");
-        let state = SERVER.with_borrow(|server| server.state.clone());
+        let state = SERVER.with_borrow_mut(|server| {
+            if server.answers_only_once {
+                server.state.take()
+            } else {
+                server.state.clone()
+            }
+        });
         let state = state.ok_or_else(|| anyhow!("no server answers"))?;
         let text = serde_json::to_string(&state)?;
 
@@ -69,7 +76,16 @@ fn server_has(failure: Option<BackupFailure>) {
             was_tried: true,
             failure,
         });
+        server.answers_only_once = false;
     });
+}
+
+// The next answer makes the page remove the text for screen readers. On a busy
+// computer, that answer can arrive before the test reads the text. If the
+// server answers only once, the text stays.
+fn server_answers_once(failure: Option<BackupFailure>) {
+    server_has(failure);
+    SERVER.with_borrow_mut(|server| server.answers_only_once = true);
 }
 
 fn server_fails(reason: BackupProblem, failed_tries: u32) {
@@ -152,15 +168,18 @@ async fn the_line_shows_after_the_second_failed_try_and_goes_away_after_a_backup
     page.run_for(SEVERAL_ANSWERS).await;
     page.assert_shows(&[&heard("")], &[LINE]);
 
-    server_fails(BackupProblem::FolderNotFound, 2);
+    let second_failure = failure(BackupProblem::FolderNotFound, 2);
+    server_answers_once(Some(second_failure.clone()));
     page.run_until_heard("No backup since [8:15 PM]").await;
     page.assert_shows(&[LINE], &[]);
+    server_has(Some(second_failure));
     page.run_until_heard("").await;
     page.assert_shows(&[LINE], &[]);
 
-    server_has(None);
+    server_answers_once(None);
     page.run_until_heard("Every change has a backup.").await;
     page.assert_shows(&[], &[LINE]);
+    server_has(None);
     page.run_until_heard("").await;
 }
 
@@ -249,7 +268,7 @@ async fn a_person_can_keep_typing_while_the_line_comes_and_goes() {
 
 #[tokio::test]
 async fn a_layout_without_any_backup_shows_no_time() {
-    server_has(Some(BackupFailure {
+    server_answers_once(Some(BackupFailure {
         last_backup: None,
         ..failure(BackupProblem::Other, 2)
     }));
