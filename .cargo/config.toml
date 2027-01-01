@@ -8,3 +8,10 @@
 # (https://www.rust-lang.org/) than a crate's `rust-version`. If it does, the
 # `oldest-rust` job fails.
 incompatible-rust-versions = "allow"
+
+[env]
+# Some tests make random input with proptest (https://crates.io/crates/proptest).
+# proptest makes the input from this number, so the tests get the same input in
+# all runs. The 1 has no special meaning. The nightly job `new-random-input` uses
+# new numbers. If you set this variable yourself, Cargo uses your number.
+PROPTEST_RNG_SEED = "1"

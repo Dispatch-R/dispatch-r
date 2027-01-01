@@ -2,9 +2,11 @@
 //! files. A power loss, a full disk, or a failing network share can damage a
 //! file.
 //!
-//! Each run picks new random files. If a test fails, it prints the smallest
-//! damage that it found to make the test fail. It also saves the random seed in
-//! the folder `proptest-regressions` (beside this folder). To repeat the
+//! Each run gets the same random files, because `.cargo/config.toml` sets
+//! `PROPTEST_RNG_SEED`. Every night, a job on [GitHub](https://github.com/)
+//! runs the tests with new random files. If a test fails, the test prints the
+//! smallest failing damage that it found. The test also saves the random seed
+//! in the folder `proptest-regressions` (beside this folder). To repeat the
 //! failure, run the test again. The next run tries the saved seed first.
 //!
 //! If the test failed on another computer, copy the line that starts with `cc`
