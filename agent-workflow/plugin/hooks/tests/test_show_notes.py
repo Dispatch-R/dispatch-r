@@ -4,6 +4,7 @@ import datetime
 import fcntl
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -11,6 +12,7 @@ import unittest
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent)]
+import handoff
 import pile
 import settings
 import show_notes
@@ -109,6 +111,56 @@ class Fitting(MadeUpProject):
         self.assertEqual(shown[2:], ["title"])
         self.assertEqual(self.hook("UserPromptSubmit", prompt=FIRST_MESSAGE), [])
         self.assertEqual(self.bash(), ["start"])
+
+    def test_a_new_thread_gets_the_handoff_note_that_its_messages_name(self):
+        folder = self.folder / "handoffs"
+        folder.mkdir()
+        (folder / "cars.md").write_text(
+            '# Cars\n- "Please paint the red boxcars before the green boxcars." (Alex 2026-12-05 10:15)\n'
+        )
+        (folder / "long.md").write_text("word " * 1500)
+        (folder / "other.md").write_text("Nobody names this note.")
+        self.patch(settings, "SETTINGS", {"handoffs": {"folder": "handoffs"}})
+        # handoff.py reads the name of the owner from the settings only once, at the import.
+        self.patch(handoff, "CITATION", re.compile(r"\(Alex (\S+) (\S+)\)"))
+        first = FIRST_MESSAGE.replace("Read PROJ-54.", "Read `handoffs/cars.md`, handoffs/long.md, and gone.md.")
+        event = {"session_id": "s-1", "cwd": str(self.folder / "clone"), "prompt": first}
+        event |= {"hook_event_name": "UserPromptSubmit", "transcript_path": "/no/such/file"}
+        text = self.context(event)
+        self.assertIn(f"The handoff note {folder}/cars.md:\n\n# Cars", text)
+        self.assertIn("> Please paint the red boxcars\n> before the green boxcars.", text)
+        self.assertIn(f"The handoff note {folder}/long.md is too long to show here.", text)
+        self.assertNotIn("Nobody names", text)
+        self.assertNotIn("gone.md", text)
+        self.assertEqual(self.context(event), "")
+
+    def test_two_handoff_notes_share_the_room(self):
+        (self.folder / "handoffs").mkdir()
+        for name in ("cars", "ship"):
+            (self.folder / f"handoffs/{name}.md").write_text(f"# {name}\n" + "word " * 790 + "end")
+        self.patch(settings, "SETTINGS", {"handoffs": {"folder": "handoffs"}})
+        (self.folder / "handoffs/short.md").write_text("# short\n")
+        text = show_notes.handoffs_named_in("Read cars.md, ship.md, and short.md.")
+        self.assertIn("# cars\n", text)
+        self.assertNotIn("# ship\n", text)
+        self.assertIn("ship.md is too long to show here", text)
+        self.assertIn("# short", text)
+
+    def test_a_handoff_note_comes_late_if_the_title_comes_late(self):
+        (self.folder / "handoffs").mkdir()
+        (self.folder / "handoffs/cars.md").write_text("# Cars\n")
+        self.patch(settings, "SETTINGS", {"handoffs": {"folder": "handoffs"}})
+        event = {"session_id": "s-1", "cwd": str(self.folder / "clone"), "transcript_path": "/no/such/file"}
+        early = event | {"hook_event_name": "UserPromptSubmit", "prompt": "<message>Read cars.md.</message>"}
+        self.assertEqual(self.context(early), "")
+        first = FIRST_MESSAGE.replace("PROJ-54", "cars.md")
+        later = event | {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}}
+        later |= {
+            "tool_response": {},
+            "transcript_path": self.transcript({"type": "queue-operation", "content": first}),
+        }
+        self.assertIn("# Cars", self.context(later))
+        self.assertEqual(self.context(later), "")
 
     def test_a_project_puts_the_first_messages_only_into_the_transcript(self):
         for entry in (QUEUED, WRITTEN):

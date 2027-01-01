@@ -36,6 +36,26 @@ decide = ""
 # that `files` names. README.md describes the files.
 decisions = "decisions"
 
+# If the first messages of a new thread name a handoff note, the plugin shows the
+# note to the thread. If you leave the folder empty, this is off.
+[handoffs]
+# Name the folder that has the handoff notes. The path starts in the folder that
+# `files` names.
+folder = ""
+
+# If an agent sends a message to a thread with a long conversation, the plugin
+# asks the agent whether the message has new work. New work belongs in a new
+# thread. If you leave the folder empty, this check is off. The check works only in
+# a project on claude.ai.
+[long_threads]
+# Name the folder in which the plugin saves the length of each conversation. The
+# path starts in the folder that `files` names.
+folder = ""
+# The plugin asks if the conversation had more tokens than this. By our estimate,
+# new work in an old thread with 200,000 tokens costs about as much as in a new
+# thread. In a longer thread, it costs more. See agent-workflow/costs.md.
+most_tokens = 200000
+
 [reviewers]
 # If this is true, a reviewer may start only with the line that
 # scripts/write-review-brief.py prints. The checks also have to pass first.

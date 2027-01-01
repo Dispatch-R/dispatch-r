@@ -10,6 +10,9 @@ command, a file, or a record. Notes for a printed text have no limit. The thread
 error text can have several causes. If Claude Code shortens a long conversation, the thread may forget its notes. The
 program then counts the notes from zero.
 
+If the first messages of a thread name a handoff note, the program also shows that note and the owner's messages that
+the note names. The thread then starts with the facts that the old thread had written down. See handoff.py.
+
 The folder `pile/delivered` in the shared folder lists each note that the program shows. It also lists each note that
 the limit of 8 or 12 notes leaves out.
 """
@@ -26,6 +29,8 @@ from pathlib import Path
 # hooks.json starts Python (https://www.python.org/) with -I. Python then looks for our other programs only in the
 # folders that this line adds.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import handoff
+import owner_words
 import pile
 import settings
 
@@ -46,6 +51,8 @@ EDITS = {"Edit", "Write", "NotebookEdit"}
 ONLY_READ = {"Read", "Grep", "Glob", "WebFetch", "WebSearch"} | EDITS
 # Most messages that the project gives to a thread name the thread this way. A message in the main chat does not.
 IN_A_THREAD = '<thread ts="'
+# Claude Code shows Claude only the start of a text with more than 10,000 characters. The other notes for the start of a thread need a part of these 10,000 characters.
+LONGEST_HANDOFFS = 7000
 ITS_BUILDER = "(its builder)"
 NO_TITLE = (
     "Tell the coordinator: the dispatch-r-rules plugin did not find the title of this thread in its first messages. The"
@@ -179,6 +186,29 @@ def start_facts(first):
     messages = re.findall(r'<(message|cited|note)\b(?![^>]*from="system")[^>]*>(.*?)</\1>', first, flags=re.DOTALL)
     text = " ".join(message for _, message in messages)
     return {**pile.NOTHING, "steps": {"start"}, "title": title[1] if title else "", "text": text}
+
+
+def handoffs_named_in(text):
+    """Returns the handoff notes that the first messages of a thread name, with the owner's messages for each note. If a
+    note is too long, the function returns only its path.
+    """
+    wanted = settings.SETTINGS.get("handoffs", {}).get("folder")
+    if not wanted:
+        return ""
+
+    names = dict.fromkeys(re.findall(r"[\w.-]+\.md\b", text))
+    notes = [file for name in names if (file := settings.FILES / wanted / name).is_file()]
+    words = settings.FILES / settings.OWNER_WORDS
+    messages = owner_words.entries(words) if words.is_file() else []
+    shown, room = [], LONGEST_HANDOFFS
+    for note in notes:
+        whole = handoff.note_and_messages(note.read_text(encoding="utf-8"), messages)
+        if len(whole) <= room:
+            room -= len(whole)
+            shown.append(f"The handoff note {note}:\n\n{whole}")
+        else:
+            shown.append(f"The handoff note {note} is too long to show here. Read the whole file before you start.")
+    return "\n\n".join(["Your first messages name work that another thread began.", *shown]) if shown else ""
 
 
 def clones_of(event):
@@ -388,7 +418,7 @@ def answer(event):
     if helper and event.get("agent_type") != "builder":
         return ""
 
-    shown, left_out, problem = [], [], ""
+    shown, left_out, problem, handoffs = [], [], "", ""
     with locked(session):
         file, record = record_of(session, helper)
         if name == "SessionStart":
@@ -399,6 +429,7 @@ def answer(event):
         elif name == "UserPromptSubmit":
             facts, _ = learn_start(event, record)
             if facts:
+                handoffs = handoffs_named_in(facts["text"]) if facts["title"] else ""
                 shown, left_out = notes_to_show(record, facts, AT_THE_START, clones_of(event))
         else:
             clones = clones_of(event)
@@ -408,6 +439,7 @@ def answer(event):
             record["changed"] = sorted(changed)
             start, problem = ({}, "") if helper else learn_start(event, record)
             if start:
+                handoffs = handoffs_named_in(start["text"]) if start["title"] else ""
                 facts |= {"title": start["title"], "text": start["text"], "steps": facts["steps"] | start["steps"]}
             shown, left_out = notes_to_show(record, facts, FOR_ONE_ACTION, clones)
 
@@ -415,7 +447,7 @@ def answer(event):
         write_down(session, f"{record['title']} {ITS_BUILDER if helper else ''}", shown, left_out)
         save(record, file)
 
-    return "\n\n".join(filter(None, [problem, problem_of_notes(), pile.printed(shown) if shown else ""]))
+    return "\n\n".join(filter(None, [problem, problem_of_notes(), handoffs, pile.printed(shown) if shown else ""]))
 
 
 def report(work, error):

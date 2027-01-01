@@ -26,7 +26,7 @@ trial. Only the owner can decide to do that.
 ## Trials that are running
 
 The list has only trials of the way our agents work. We last edited it on
-December 31, 2026. No trial on the list has ended.
+January 1, 2027. No trial on the list has ended.
 
 | Trial | Started | What we count | Result |
 |---|---|---|---|
@@ -37,6 +37,7 @@ December 31, 2026. No trial on the list has ended.
 | [Leave a short note](retros.md#leave-a-note-for-other-agents) that a program shows to other agents when they do similar work | December 28 | Problems that notes prevented in each pull request, and times that a note misled an agent | not known |
 | Have each reviewer [list every possible problem](../docs/process/review.md#the-brief) and name each problem that is not reported | December 31 | The share of changes in which the third reviewer still finds a problem that matters. Before the trial, the third reviewer found such a problem in 33 of 76 changes from December 28 to 30, 2026. A reader cannot check this number, because we counted it from our private notes | not known |
 | Give each reviewer a list of the [findings that the owner rejected](../docs/process/rejected-findings.md) | December 31 | How many times a reviewer reported a problem that was already on the list. We also count reports that named an entry about a different problem. The list was empty when the trial started | not known |
+| Ask an agent whether a message to a [long thread](plugin/README.md#new-work-goes-to-a-new-thread) has new work | January 1 | The share of refused messages that an agent sent again within 10 minutes | not known |
 
 ## Ideas that we changed or dropped
 

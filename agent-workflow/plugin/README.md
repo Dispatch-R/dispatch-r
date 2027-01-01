@@ -6,8 +6,9 @@ An agent that learns something useful can [leave a note for other
 agents](../retros.md#leave-a-note-for-other-agents). This plugin shows the note
 to another agent when that agent does similar work. Before a new agent starts,
 the plugin can check that somebody has done the steps that come first, such as
-choosing a model. If a usage limit of Claude is nearly reached, the plugin can
-make new agents wait. The plugin can also remind an agent of work that is ready
+choosing a model. If an agent sends a message to a thread with a long
+conversation, the plugin can ask whether the message has new work. If a usage
+limit of Claude is nearly reached, the plugin can make new agents wait. The plugin can also remind an agent of work that is ready
 to start. The plugin works in [Claude
 Code](https://claude.com/product/claude-code). In every other tool, you can read
 and write notes with `hooks/pile.py`.
@@ -130,6 +131,53 @@ tell Claude to run that program with these arguments:
 | `decide TITLE --note NOTE --newer-than TIME` | Save the first decision about a thread that takes over work. `TIME` is the time of the last change to that work. |
 | `change TITLE --reason REASON` | Save a new decision. The other options are `--thread`, `--model`, `--effort`, `--nothing-before`, `--note`, and `--newer-than`. |
 | `decide --help` | Explain how to choose the model and the effort. |
+
+## New work goes to a new thread
+
+Each step of an agent reads the whole conversation again. For this reason, new
+work costs more in a long conversation than in a new thread. The page about
+[costs](../costs.md#new-work-in-a-long-session) has the numbers. The plugin can keep new work out of long
+threads. The check is off until you name a folder in the table `[long_threads]`
+of the settings. It works only in a project on claude.ai.
+
+- **How the plugin gets the length:** each time a thread ends a turn, the plugin
+  saves the number of tokens in the conversation. If Claude Code shortens the
+  conversation, the plugin still keeps the greatest number.
+- **If an agent sends a message to a long thread:** the plugin refuses the
+  message once and asks whether it has new work. If the message belongs to the
+  work of the thread, the agent sends it again within 10 minutes, and the message
+  goes through. The refusal also explains how to give new work to a new thread.
+  If a decision names an existing thread for new work, and that thread is long by
+  now, change the decision to a new thread. The refusal shows the command.
+- **If a person writes in a long thread:** the message always goes through. The
+  plugin reminds Claude to ask the coordinator for a new thread if the person
+  wants something new. If the person wants the new work in the old thread, Claude
+  does it there.
+- **What the plugin writes down:** the folder that you named in the settings has
+  a folder `log` with one file for each thread. The file lists each message that
+  the plugin refused, and each one that an agent then sent again.
+
+The plugin can measure a conversation. It cannot find out whether a message has
+new work, so the agent decides. If an agent sends a message with new work again, the
+message goes through. The log shows how often an agent sent a
+message again. The plugin checks only the
+tool `message_thread`. An agent that sends a message in another way gets no
+question. A thread that has not ended a turn since you installed the plugin has
+no saved length, so messages to it go through.
+
+## A new thread gets its handoff note
+
+If a new thread goes on with earlier work, its instructions can name a [handoff
+note](../handoffs.md). The plugin then shows the note to the thread when it
+starts. Below the note, the plugin shows the owner's messages that the note
+quotes. The thread does not have to run `handoff.py print`. To turn this on, name the folder with your notes in the table
+`[handoffs]` of the settings.
+
+The instructions or a message from a person have to contain the name of the
+file, such as `paint-cars.md`. If the notes and the owner's
+messages have more than 7,000 characters together, the plugin shows only the
+notes that fit. If a note does not fit, the plugin shows its path and asks
+Claude to read the whole file.
 
 ## Waiting near a usage limit
 

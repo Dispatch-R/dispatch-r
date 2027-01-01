@@ -1,9 +1,9 @@
 {
-  "description": "Shows the notes of other threads, checks how a thread or an agent starts, lets agents wait near a usage limit, and reminds the main chat of work that can start. Does nothing in any other project.",
+  "description": "Shows the notes of other threads, checks how a thread or an agent starts, asks before new work goes to a long thread, lets agents wait near a usage limit, and reminds the main chat of work that can start. Does nothing in any other project.",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "mcp__hearthbot__start_thread|Agent|Task",
+        "matcher": "mcp__hearthbot__start_thread|mcp__hearthbot__message_thread|Agent|Task",
         "hooks": [
           {
             "type": "command",
@@ -50,6 +50,22 @@
               "-c",
               "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
               "${CLAUDE_PLUGIN_ROOT}/hooks/show_notes.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/long_threads.py"
             ],
             "timeout": 20
           }
@@ -139,6 +155,22 @@
               "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
               "${CLAUDE_PLUGIN_ROOT}/hooks/usage_limit.py",
               "hook"
+            ],
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/long_threads.py"
             ],
             "timeout": 20
           }

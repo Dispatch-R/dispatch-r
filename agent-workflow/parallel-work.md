@@ -53,7 +53,10 @@ agents](../docs/process/llm-agents.md#pull-requests) describe.
 ## Keep the threads out of each other's way
 
 - **One topic for each thread.** If a new topic comes up, the thread asks the
-  coordinator to start another thread.
+  coordinator to start another thread. Before
+  an agent sends a message to a thread with a long conversation, our
+  [plugin](plugin/README.md#new-work-goes-to-a-new-thread) asks whether the
+  message has new work.
 - **One clone for each thread.** If agents share a folder, they can overwrite
   each other's files.
 - **A merge queue.** GitHub's [merge

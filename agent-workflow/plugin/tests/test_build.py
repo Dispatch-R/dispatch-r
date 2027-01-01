@@ -24,6 +24,11 @@ words = "words.md"
 [threads]
 decide = "python3 /x/costs.py"
 decisions = "decisions"
+[handoffs]
+folder = "handoffs"
+[long_threads]
+folder = "sizes"
+most_tokens = 200000
 [reviewers]
 check = true
 [reminder]
@@ -192,7 +197,7 @@ class Plugin(unittest.TestCase):
         self.assertEqual((self.folder / "plugin.zip").read_bytes(), first)
         with zipfile.ZipFile(self.folder / "plugin.zip") as made:
             names = set(made.namelist())
-        hooks = ("check_call", "owner_words", "pile", "remind", "settings", "show_notes", "usage_limit")
+        hooks = ("check_call", "long_threads", "owner_words", "pile", "remind", "settings", "show_notes", "usage_limit")
         programs = {f"hooks/{name}.py" for name in (*hooks, "find_words", "handoff")}
         others = {".claude-plugin/plugin.json", "README.md", "hooks/hooks.json", "hooks/settings.toml"}
         self.assertEqual(names, programs | others)

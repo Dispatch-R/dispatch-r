@@ -142,6 +142,25 @@ that rests on guesses.
 A new session reads so much at the start that handing over at a small size often
 costs more than it saves.
 
+### New work in a long session
+
+The table above is about work that is not finished. If you have new work, you can
+also choose between an old session and a new one. On January 1, 2027, we compared
+what each of them pays to read its conversation again. We assumed that a new
+session first reads 150,000 tokens, which is a guess. We left out the cost of a
+handoff note.
+
+| Steps of the new work | The old session costs more if it has over |
+|---|---|
+| 40 | 220,000 tokens |
+| 120 | 170,000 tokens |
+| 300 | 160,000 tokens |
+
+For this reason, our [plugin](plugin/README.md#new-work-goes-to-a-new-thread)
+asks before new work goes to a session with more than 200,000 tokens. If the old
+session has been idle for more than an hour, a new session is cheaper even
+sooner.
+
 ## Claude settings
 
 These settings are for [Claude Code](https://claude.com/product/claude-code).
