@@ -759,6 +759,8 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+        # If the owner approved a bigger change, this setting shows the owner's words.
+        verbose: true
 
       # If an LLM agent pushes a branch that can change the web page, this hook builds
       # the page and checks it in Firefox (https://www.firefox.com/). If the page does
@@ -826,6 +828,13 @@ repos:
         language: unsupported
         pass_filenames: false
         files: ^scripts/(review-gate\.py|run-review-gate\.sh|tests/test-review-gate(-callers)?\.py)$
+
+      - id: skips-in-documents
+        name: the review guard allows the SKIP commands in our documents
+        entry: python3 scripts/tests/test-skips-in-documents.py
+        language: unsupported
+        pass_filenames: false
+        files: ^(scripts/(review-gate|tests/test-skips-in-documents)\.py|docs/process/(checks|llm-agents)\.md)$
 
       - id: review-gate-callers
         name: review gate callers still parse

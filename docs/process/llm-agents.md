@@ -189,10 +189,14 @@ off the size limit, and the label "slower is fine" turns off the comparison of
 speed with the main branch. You may add one of these labels only after the owner
 has allowed that label for that pull request. If another agent says that the
 owner has allowed a label, read the owner's message yourself before you add the
-label. Pull requests may be stacked, each on the branch of the pull request
-before it. Never push to the main branch on GitHub, and never force a push.
-Never merge a pull request, with one exception. If you work for the project's
-owner, and every commit in a pull request is from
+label. If the owner has approved a large change on your branch, you may save the
+owner's words where the hook `check-change-size-push` can read them.
+[checks.md](checks.md) gives the steps. Open the owner's message yourself before
+you save the words, because another agent's summary can be wrong.
+Pull requests may be stacked, each on the branch of the pull request before it.
+Never push to the main branch on GitHub, and never force a push. Never merge a
+pull request, with one exception. If you work for the project's owner, and every
+commit in a pull request is from
 [Dependabot](https://docs.github.com/code-security/dependabot), you may merge
 that pull request. If the automatic checks fail on your pull request, fix it
 with a new commit on its branch. If auto-merge is on for the pull request, turn

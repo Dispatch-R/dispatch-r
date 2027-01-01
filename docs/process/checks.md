@@ -504,8 +504,13 @@ on its own from the repository root:
   not measure a branch whose name starts with `mvp` and a slash. Such a branch
   holds an early demonstration of a feature, and its code reaches the main
   branch in pull requests that are under the limit. If the owner approved a
-  large change, a person pushes the branch, because the hook runs only for
-  agents.
+  large change, save the owner's words in a file inside the .git folder. The hook
+  prints the path of the file, which holds the hash of the first commit on your
+  branch and the name of the branch. When you push again, the hook prints the
+  owner's words and lets the push through. A branch with another name needs a new
+  approval, even if it builds on the approved branch. If you use the name again for
+  a new branch that starts from main, you also need a new approval. The pull request
+  still needs the "large change" label.
 - Risk of a change: `python3 scripts/describe-risk.py origin/main` prints a risk
   level and lists what your branch edits, such as protected files, checks, and
   requirements. When you open or update a pull request, the workflow
@@ -661,6 +666,7 @@ on its own from the repository root:
   `pre-commit run ast-grep-tests --all-files`,
   `pre-commit run ast-grep-path-tests --all-files`,
   `python3 scripts/tests/test-review-gate.py`,
+  `python3 scripts/tests/test-skips-in-documents.py`,
   and `python3 scripts/tests/test-review-gate-callers.py`, which fails if any
   known caller of the review gate (`.claude/settings.json`,
   `.pre-commit-config.yaml`, and `scripts/tests/review-gate-callers.txt`) uses

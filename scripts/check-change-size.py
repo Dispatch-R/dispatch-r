@@ -21,19 +21,27 @@ it. If the name of the pushed branch starts with `mvp/`, the script measures
 nothing. Such a branch holds an early demonstration of a feature, and it never
 merges into main as a whole.
 
+If the project's owner approves a change over the limit, save the owner's words in
+a file inside the .git folder. The script prints the path of the file. The path
+holds the hash of the first commit on your branch and the name of the branch. With
+--before-push, the script then prints those words and lets the push through. The
+approval does not count for a branch with another name. If you use the name again
+for a new branch that starts from main, the approval does not count either. GitHub
+(https://github.com/) cannot see a file on your computer, so the pull request still
+needs the "large change" label.
+
 In a Rust file, the script finds the line where the test module starts. It skips
 that line and everything below it. Clippy
 (https://github.com/rust-lang/rust-clippy) warns if other code comes after the
 tests.
 
-GitHub (https://github.com/) has actions such as pr-size-labeler. Those actions
-run only after a pull request is open. We also want to check the size before each
-commit. rustloc (https://github.com/arthur-debert/rustloc) can tell test code
-from the rest. If a test module has comments or blank lines, rustloc does not
-count them as tests.
+GitHub has actions such as pr-size-labeler. Those actions run only after a pull
+request is open. We also want to check the size before each commit. rustloc
+(https://github.com/arthur-debert/rustloc) can tell test code from the rest. If a
+test module has comments or blank lines, rustloc does not count them as tests.
 
-If the change is too big, the script exits with status 1. If git fails, the
-script exits with status 2.
+If the change is too big and the owner has not approved it, the script exits with
+status 1. If git fails, the script exits with status 2.
 """
 
 import argparse
@@ -41,7 +49,7 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 LIMIT = 400
 MAIN = "refs/remotes/origin/main"
@@ -142,6 +150,14 @@ def branch_point(base, commit):
         ) from error
 
 
+def approval_file(base, commit):
+    """Returns the path of the file with the owner's approval. If pre-commit names no branch, returns `None`."""
+    branch = os.environ.get("PRE_COMMIT_REMOTE_BRANCH", "").removeprefix("refs/heads/")
+    first = git("rev-list", "--topo-order", "--reverse", f"{base}..{commit}").split()[0]
+    folder = git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    return Path(folder, "large-changes", first, branch) if branch else None
+
+
 def check(args, commit="HEAD"):
     """Returns the number of changed lines that count."""
     if args.base:
@@ -185,11 +201,21 @@ def main():
 
     try:
         total = check(args, commit)
+        approved = approval_file(args.base, commit) if args.before_push and total > LIMIT else None
     except GitError as error:
         print(f"check-change-size: {error}", file=sys.stderr)
         return 2
 
     if total <= LIMIT:
+        return 0
+
+    words = approved.read_text(encoding="utf-8").strip() if approved and approved.is_file() else ""
+
+    if words:
+        print(
+            f"This change edits {total} lines of the program, and the limit is {LIMIT}. "
+            f"The owner approved this change: {words}"
+        )
         return 0
 
     print(f"check-change-size: this change edits {total} lines of the program. The limit is {LIMIT}.", file=sys.stderr)
@@ -203,6 +229,13 @@ def main():
         print(
             "check-change-size: if your branch builds on the branch of another pull request, "
             "run `CHANGE_BASE=origin/BRANCH git push` with the name of that branch.",
+            file=sys.stderr,
+        )
+
+    if approved:
+        print(
+            f"check-change-size: if the project's owner approved this change, save the owner's words in {approved}. "
+            "Then push again.",
             file=sys.stderr,
         )
 
