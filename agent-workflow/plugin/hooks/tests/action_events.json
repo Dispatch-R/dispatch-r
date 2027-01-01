@@ -1,0 +1,126 @@
+{
+  "action": {
+    "session_id": "00000000-0000-0000-0000-000000000000",
+    "transcript_path": "/transcript.jsonl",
+    "cwd": "/work",
+    "prompt_id": "11111111-1111-1111-1111-111111111111",
+    "permission_mode": "default",
+    "effort": {
+      "level": "medium"
+    },
+    "model": "claude-haiku-5-5",
+    "context_window": {
+      "context_window_size": 1000000
+    },
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo hello",
+      "description": "Print hello"
+    },
+    "tool_response": {
+      "stdout": "hello",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false,
+      "noOutputExpected": false
+    },
+    "tool_use_id": "toolu_1",
+    "duration_ms": 39
+  },
+  "action_of_an_agent": {
+    "session_id": "00000000-0000-0000-0000-000000000000",
+    "transcript_path": "/transcript.jsonl",
+    "cwd": "/work",
+    "prompt_id": "11111111-1111-1111-1111-111111111111",
+    "permission_mode": "default",
+    "agent_id": "a1",
+    "agent_type": "general-purpose",
+    "effort": {
+      "level": "medium"
+    },
+    "model": "claude-haiku-5-5",
+    "context_window": {
+      "context_window_size": 1000000
+    },
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo hello",
+      "description": "Print hello"
+    },
+    "tool_response": {
+      "stdout": "hello",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false,
+      "noOutputExpected": false
+    },
+    "tool_use_id": "toolu_2",
+    "duration_ms": 16
+  },
+  "last_message": {
+    "session_id": "00000000-0000-0000-0000-000000000000",
+    "transcript_path": "/transcript.jsonl",
+    "cwd": "/work",
+    "prompt_id": "11111111-1111-1111-1111-111111111111",
+    "permission_mode": "default",
+    "effort": {
+      "level": "medium"
+    },
+    "model": "claude-haiku-5-5",
+    "context_window": {
+      "context_window_size": 1000000
+    },
+    "hook_event_name": "PostToolUse",
+    "tool_name": "mcp__hearthbot__post_message",
+    "tool_input": {
+      "text": "Done",
+      "update_type": "result",
+      "last_message": true
+    },
+    "tool_response": [
+      {
+        "type": "text",
+        "text": "ok"
+      }
+    ],
+    "tool_use_id": "toolu_3",
+    "duration_ms": 6,
+    "mcp_server": {
+      "name": "hearthbot",
+      "source": "dynamic"
+    }
+  },
+  "no_reply": {
+    "session_id": "00000000-0000-0000-0000-000000000000",
+    "transcript_path": "/transcript.jsonl",
+    "cwd": "/work",
+    "prompt_id": "11111111-1111-1111-1111-111111111111",
+    "permission_mode": "default",
+    "effort": {
+      "level": "medium"
+    },
+    "model": "claude-haiku-5-5",
+    "context_window": {
+      "context_window_size": 1000000
+    },
+    "hook_event_name": "PostToolUse",
+    "tool_name": "mcp__hearthbot__no_reply_needed",
+    "tool_input": {
+      "reason": "nothing_to_add"
+    },
+    "tool_response": [
+      {
+        "type": "text",
+        "text": "ok"
+      }
+    ],
+    "tool_use_id": "toolu_4",
+    "duration_ms": 1,
+    "mcp_server": {
+      "name": "hearthbot",
+      "source": "dynamic"
+    }
+  }
+}

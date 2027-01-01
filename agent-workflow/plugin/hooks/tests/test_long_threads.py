@@ -230,7 +230,7 @@ class LongThreads(MadeUpProject):
         event = {"session_id": "s-1", "cwd": "/", "transcript_path": transcript}
         prompt = {"hook_event_name": "UserPromptSubmit", "prompt": WAKE.format("mention", "cmsg_1", PERSON)}
         for more, name, place, expected in (
-            ({"hook_event_name": "Stop"}, "Stop", 2, ""),
+            ({"hook_event_name": "Stop"}, "Stop", 1, ""),
             (prompt, prompt["hook_event_name"], 1, "300,000"),
         ):
             done = self.run_program(*self.hook_command(copy, name, place), given=json.dumps(event | more))
