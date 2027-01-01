@@ -826,10 +826,23 @@ jobs:
             exit 0
           fi
           echo "commit=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
+      # The label allows only a change that is slower than main. That failure has a step of
+      # its own, because scripts/draft-failing-pull-requests.py looks at the failed steps.
       - name: Run the speed benchmarks
+        id: speed
         env:
           MAIN: ${{ steps.main.outputs.commit }}
-        run: python3 scripts/run-speed-checks.py ${MAIN:+"$MAIN"}
+        run: |
+          status=0
+          python3 scripts/run-speed-checks.py ${MAIN:+"$MAIN"} || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          # Status 3 means that the change is only slower than main.
+          [ "$status" = 0 ] || [ "$status" = 3 ]
+      - name: Compare the speed with the main branch
+        if: steps.speed.outputs.status != '0'
+        run: |
+          echo "This change needs over 3% more instructions than main. The step before this one names the benchmarks."
+          exit 1
       - name: The speed checks' own tests
         run: python3 scripts/tests/test-run-speed-checks.py
 

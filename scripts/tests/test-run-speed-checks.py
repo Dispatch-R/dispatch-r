@@ -116,8 +116,16 @@ class SpeedChecks(unittest.TestCase):
     def test_a_comparison_that_fails_names_the_benchmark(self):
         (self.repo / "slow").write_text("")
         result, _ = self.run_script("HEAD")
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("than before: jmri-records mega, alias-search search\n", result.stderr)
+        self.assertNotIn("did not run", result.stderr)
+
+    def test_a_benchmark_that_breaks_its_fixed_limit_is_not_only_slower(self):
+        (self.repo / "broken").write_text("")
+        result, _ = self.run_script("HEAD")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("jmri-records mega, alias-search search", result.stderr)
+        self.assertIn("did not run: jmri-records mega, alias-search search", result.stderr)
+        self.assertNotIn("than before", result.stderr)
 
     def test_a_commit_whose_benchmark_does_not_run_fails(self):
         self.commit("broken")

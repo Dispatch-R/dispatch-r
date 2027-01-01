@@ -443,6 +443,14 @@ repos:
         pass_filenames: false
         files: ^(scripts/(back-out-red-change\.py|tests/test-back-out-red-change\.py)|\.github/workflows/.*\.yml|crates/[^/]+/Cargo\.toml)$
 
+      - id: draft-failing-pull-requests-tests
+        alias: program-tests
+        name: the tests of draft-failing-pull-requests.py
+        entry: python3 scripts/tests/test-draft-failing-pull-requests.py
+        language: unsupported
+        pass_filenames: false
+        files: ^(scripts/(draft-failing-pull-requests\.py|tests/test-draft-failing-pull-requests\.py)|\.github/workflows/.*\.yml)$
+
       - id: check-blank-lines
         name: a blank line around each multi-line block
         entry: python scripts/check-blank-lines.py
