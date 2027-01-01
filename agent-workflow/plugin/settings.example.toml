@@ -61,9 +61,8 @@ most_tokens = 200000
 # scripts/write-review-brief.py prints. The checks also have to pass first.
 check = false
 
-# If a piece of work can start when the main chat ends a turn, the plugin
-# reminds Claude to start the work. If one of these two values is empty, the
-# reminder is off.
+# If a piece of work can start, the plugin reminds Claude in the main chat to
+# start the work. If one of these two values is empty, the reminder is off.
 [reminder]
 # Name the file that lists the work that can start. The path starts in the
 # folder that `files` names. hooks/remind.py describes the file.

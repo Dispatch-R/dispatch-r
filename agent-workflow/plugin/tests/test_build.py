@@ -112,7 +112,7 @@ class Plugin(unittest.TestCase):
         waiting = self.folder / "usage" / "waiting"
         waiting.mkdir(parents=True)
         (waiting / "s-1.json").write_text(json.dumps({"first": time, "backup": time}))
-        self.assertIn("2099-01-01T00:00:00Z", self.run_hook(plugin, "Stop", {"session_id": "s-1"}, place=1))
+        self.assertIn("2099-01-01T00:00:00Z", self.run_hook(plugin, "Stop", {"session_id": "s-1"}))
 
     def test_each_pattern_for_a_tool_fits_only_the_whole_name(self):
         # Claude Code looks for a pattern anywhere in the name of a tool. It compares a plain name as a whole.

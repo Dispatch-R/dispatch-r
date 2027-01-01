@@ -226,9 +226,9 @@ second time.
 
 If you keep a list of the work that can start, the plugin can remind the main
 chat to start that work. The main chat is the chat in which the coordinator
-works. If work can start when Claude ends a turn there, the plugin gives Claude
-the number of pieces that can start. The plugin also gives Claude the command
-that shows the pieces. Claude then keeps working.
+works. After an action of Claude there, the plugin checks whether work can start.
+If it can, Claude gets the number of pieces that can start, and the command that
+shows them.
 
 - **What you need:** a program of your own that decides which work can start. It
   writes a small JSON file into the shared folder. The text at the top of
@@ -238,15 +238,27 @@ that shows the pieces. Claude then keeps working.
 - **How often Claude gets a reminder:** at most once in 10 minutes. If every
   piece that can start was in a reminder in the last 3 hours, Claude gets no new
   reminder. If the file is older than 12 hours, Claude gets no reminder either.
+- **When the reminder waits:** if Claude runs the command that shows the work,
+  the reminder waits 10 minutes, so that Claude can start the work first. If
+  Claude is about to end its turn, the reminder waits for the next action. If a
+  usage limit is nearly reached, the reminder waits until the limit ends. The
+  table `[usage]` of the settings has the numbers for both limits.
+- **When no reminder comes:** if Claude does nothing in a turn except end it,
+  Claude gets no reminder in that turn. Claude can also get a reminder only while
+  the main chat is awake. A scheduled task can wake it up.
+- **If you want to spend only a part of your usage each day:** the plugin does
+  not check that. Your own program has to leave out the work that has to wait.
 - **If the file is damaged:** the plugin reports the problem in the main chat at
   most once an hour. The plugin learns from the file which chat is the main
   chat. If the plugin has never read an undamaged file, it reports nothing. If
   Claude never gets a reminder, compare your file with the description in
   `hooks/remind.py`.
 - **How to test the reminder:** run
-  `python3 agent-workflow/plugin/tests/real_stop.py`. The program runs two turns
-  in a real Claude Code and checks that Claude gets the reminder once. Each run
-  costs three short answers of the smallest Claude model.
+  `python3 agent-workflow/plugin/tests/real_reminder.py`. The program runs two
+  turns in a real Claude Code and checks that Claude gets the reminder once. Each
+  run costs four short answers of the smallest Claude model. The program cannot
+  test the main chat of a project on claude.ai. After you upload a new version of
+  the plugin, look there for a reminder while a piece of work can start.
 
 ## The file of the owner's messages
 
@@ -303,6 +315,9 @@ model.
   error message had taken many of the 12 places. We replayed the records with
   the two limits of today. In the replay, the same threads missed 91 notes.
   These numbers come from our private records. A reader cannot check them.
+- At first, the reminder to start the next work came when Claude ended a turn.
+  In the main chat of a project on claude.ai, the plugin ran at that moment, but
+  Claude never got the text. The reminder now comes after an action of Claude.
 
 ## Other programs
 
