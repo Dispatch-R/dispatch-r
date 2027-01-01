@@ -272,7 +272,11 @@ class NameModels(unittest.TestCase):
         self.assertEqual(path.read_text(encoding="utf-8"), MESSAGE)
 
     def test_changes_nothing_in_a_merge(self):
-        self.git("update-ref", "MERGE_HEAD", "HEAD")
+        self.git("reset", "-q", "--hard")
+        self.git("checkout", "-q", "-b", "other")
+        self.commit("Paint the car")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "--no-commit", "other")
         self.assertEqual(self.run_script(MESSAGE), MESSAGE)
 
     def test_a_description_lists_the_models_of_the_commits(self):
