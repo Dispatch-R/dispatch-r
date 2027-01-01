@@ -58,6 +58,7 @@ class Sweep:
             self.report.add(place, "cut-short", f"{error}, so nothing on it was checked")
             return None
         found = self.scan_page(page, place)
+        self.check_old_results(page, place, found)
         self.report.add_all(place, js(page, f"wordProblems({json.dumps(self.run.word_rules)})"))
         if place.theme == "light":  # the same words in every theme; reported once per page
             self.report.add_all(place.on_view("#all"), help_problems(js(page, "helpTexts()")))
@@ -86,10 +87,25 @@ class Sweep:
         self.report.add_all(place, js(page, "motion()"))
         axe = analyze(self.run, page, place)
         self.report.add_all(place, sorted(axe.violations))
-        check_pixel_contrast(self.run, page, place, axe.unjudged)
+        pixels = check_pixel_contrast(self.run, page, place, axe.unjudged)
         check_field_edges(self.run, page, place)
         check_equal_access(self.run, page, place)
-        return {tuple(p) for p in result["problems"]} | axe.violations
+        return {tuple(p) for p in result["problems"]} | axe.violations | pixels
+
+    def check_old_results(self, page, place, known):
+        """Marks the results in each list as old, and then checks the contrast again.
+
+        A page does the same while it waits for the results of a new search.
+        """
+        if not self.report.wants("axe", "pixel-contrast") or not js(page, "markAsOld()"):
+            return
+        waiting = place.with_note("old results")
+        try:
+            axe = analyze(self.run, page, waiting)
+            self.report.add_all(waiting, sorted(axe.violations - known))
+            check_pixel_contrast(self.run, page, waiting, axe.unjudged, known)
+        finally:
+            js(page, "markAsNew()")
 
     def check_controls(self, page, place, data):
         """[control-id] and what later checks compare: control ids, names, value, and component styles."""

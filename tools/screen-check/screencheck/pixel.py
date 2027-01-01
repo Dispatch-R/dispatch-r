@@ -146,16 +146,18 @@ def check_field_edges(run, page, place):
             )
 
 
-def check_pixel_contrast(run, page, place, unjudged):
+def check_pixel_contrast(run, page, place, unjudged, known=frozenset()):
     """[pixel-contrast]: text over an image or a gradient must be easy to read. axe skips some other
-    text because it cannot work out the contrast, so this check measures that text as well."""
+    text because it cannot work out the contrast, so this check measures that text as well.
+
+    Does not report the problems in `known`. Returns the problems that it found, as a set of (check, text).
+    """
     if not run.report.wants("pixel-contrast"):
-        return
+        return set()
+    problems = set()
     found = js(page, f"pixelCandidates({json.dumps(unjudged)})")
     for label in found["unmeasurable"]:
-        run.report.add(
-            place, "pixel-contrast", f"axe could not judge the contrast of {label} and it has no text to measure"
-        )
+        problems.add(("pixel-contrast", f"axe could not judge the contrast of {label} and it has no text to measure"))
     unseen = (
         (found["outOfSight"], "scrolled out of sight in their boxes"),
         (found["covered"], "under something drawn over them"),
@@ -170,6 +172,7 @@ def check_pixel_contrast(run, page, place, unjudged):
     for item, ratio in judge(run, page, place, "pixel-contrast", found["candidates"]):
         need = NEEDS[(item["large"], place.theme == "contrast")]
         if ratio < need:
-            run.report.add(
-                place, "pixel-contrast", f"{ratio:.2f}:1 against the background image (needs {need}): {item['label']}"
-            )
+            text = f"{ratio:.2f}:1 against the background image (needs {need}): {item['label']}"
+            problems.add(("pixel-contrast", text))
+    run.report.add_all(place, sorted(problems - known))
+    return problems

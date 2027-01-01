@@ -2,6 +2,18 @@
 // This file is one JavaScript object literal. screencheck/session.py joins all the files in
 // this folder into one object, so methods call each other with `this`.
 ({
+  // Marks the results in each list as old. A page does the same while it waits for the results of a new search. Returns
+  // false if no list on the page has a `data-stale` attribute.
+  markAsOld() {
+    window.__scStale = [...document.querySelectorAll('[data-stale]')].map((e) => [e, e.dataset.stale]);
+    for (const [e] of window.__scStale) e.dataset.stale = 'true';
+    return window.__scStale.length > 0;
+  },
+
+  markAsNew() {
+    for (const [e, before] of window.__scStale) e.dataset.stale = before;
+  },
+
   // Finds the boxes that can cut off or scroll an element. With `position: fixed` or `position: absolute`, an element
   // can be drawn outside a box that contains it. The search skips a box if the element is drawn outside it.
   clippingBoxes(e) {
