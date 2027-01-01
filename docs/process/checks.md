@@ -117,6 +117,13 @@ To check a commit message too, save the message in a file and add the name of
 the file to the command. Do not edit files during the run. If a file changes
 while a check runs, pre-commit reports that the check failed.
 
+If your computer has the version of [Python](https://www.python.org/) that
+`.github/workflows/ci.yml` names, the checks run with that version. The first
+run installs the packages in `tools/requirements-dev.txt` for that version, in a
+folder inside the `.git` folder. That run needs the internet. If your computer
+does not have that version, the command prints a message, and the checks run with
+the Python that you have.
+
 `scripts/check-tools.py` runs before the quick checks of your files. It looks
 for the tools that the checks need, and it checks how much disk space is free.
 If a tool is missing or too little disk space is free, `scripts/run-checks.sh`
