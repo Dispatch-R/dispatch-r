@@ -139,7 +139,8 @@
   background: var(--highlighter);
 }
 
-/* The button for the next page has its lower right corner folded over. */
+/* The button for the next page looks like a sheet of paper with a folded
+   corner. */
 .page-button[data-control="next-page"]::after {
   position: absolute;
   border-block-end: 0.75rem solid var(--card);

@@ -87,7 +87,8 @@ def wording_problems(text):
 
         # This command runs every hook whose ID is `vale`. One of them checks the wording
         # rules for agents, and it runs only if the git setting dispatchr.agent is true.
-        # These variables turn the setting on for one command.
+        # We don't want to change the person's git settings, so these variables
+        # turn the setting on for this one command.
         count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
         setting = {
             "GIT_CONFIG_COUNT": str(count + 1),

@@ -104,8 +104,8 @@ body {
   padding-inline: 1rem;
 }
 
-/* Large text can make the top bar two rows tall on a phone. That leaves less
-   room for the panel. A person can scroll the panel to see the rest of it. */
+/* Large text can make the top bar two rows tall on a phone, which leaves
+   less room for the panel. A person can scroll the panel to see the rest. */
 .settings-panel {
   position: absolute;
   box-sizing: border-box;

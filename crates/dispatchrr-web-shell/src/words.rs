@@ -102,8 +102,8 @@ pub fn date_and_time(milliseconds: f64) -> Result<(String, String)> {
     Ok(date_and_time_in(&language, milliseconds))
 }
 
-/// Has the type of [`time_or_day`]. A screen stores such a function as a value.
-/// A test can then use a function of its own.
+/// The type of the function [`time_or_day`]. That function works only in a
+/// browser, so a test can give the screen a function of its own.
 pub type TimeOrDay = fn(i64) -> Result<String>;
 
 /// If the time is from today, writes the time of day, such as "9:42 AM". Writes
