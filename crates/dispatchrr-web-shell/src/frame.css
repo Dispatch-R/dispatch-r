@@ -261,6 +261,13 @@ body {
   z-index: auto;
 }
 
+/* The settings panel belongs to the top bar, so the page does not have to
+   scroll to show a control in the panel. When the Tab key moves the focus out
+   of the panel, the page needs its usual padding again. */
+html:has(.settings-panel:focus-within) {
+  scroll-padding-block: 0;
+}
+
 /* If the text is large, the links are too wide for one row on a phone. The last
    links then move to another row. */
 .bar-links {
