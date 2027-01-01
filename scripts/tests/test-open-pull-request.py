@@ -24,13 +24,14 @@ LEFT_OUT = ("GIT_", "PRE_COMMIT_", "CLAUDE_CODE_CHILD_SESSION")
 ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith(LEFT_OUT)}
 IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
 # The pretend `gh` answers with the open pull requests, one on each line. It also
-# reports whether the repository is a fork, and gives the base branch of pull
-# request 5. If it is asked to change something, it saves the request.
+# reports whether the repository is a fork, and gives the base branch and the newest
+# commit of pull request 5. If it is asked to change something, it saves the request.
 GH = """#!/bin/sh
 case "$*" in
     *"-X "*) echo "$*" >>"$TOOLS/sent"; cat >"$TOOLS/fields"; echo '{"html_url": "https://example.invalid/7"}' ;;
     "api --jq .fork repos/{owner}/{repo}") cat "$TOOLS/fork" ;;
     "api --jq .base.ref repos/{owner}/{repo}/pulls/5") echo main ;;
+    "api --jq .head.sha repos/{owner}/{repo}/pulls/5") git ls-remote origin mine | cut -f1 ;;
     "api --paginate --jq .[] "*"/pulls?state=open"*) cat "$TOOLS/open" ;;
     *) exit 1 ;;
 esac
@@ -89,21 +90,21 @@ class OpenPullRequest(unittest.TestCase):
         command = ["git", *IDENTITY, *arguments]
         return subprocess.check_output(command, cwd=self.clone, env=ENVIRONMENT, text=True).strip()
 
-    def commit(self, branch, files):
+    def commit(self, branch, files, message=None):
         """Commits the files, pushes them to a branch of `origin`, and returns the commit."""
         for name, text in files.items():
             (self.clone / name).write_text(text, encoding="utf-8")
 
         self.git("add", "--all")
-        self.git("commit", "-q", "-m", branch)
+        self.git("commit", "-q", "-m", message or branch)
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{branch}")
         return self.git("rev-parse", "HEAD")
 
-    def commit_from_main(self, branch, files):
+    def commit_from_main(self, branch, files, message=None):
         """Makes a commit on top of the first commit of main, and then goes back to the branch `mine`."""
         self.git("checkout", "-q", "main")
         self.git("checkout", "-q", "--detach")
-        commit = self.commit(branch, files)
+        commit = self.commit(branch, files, message)
         self.git("checkout", "-q", "mine")
         return commit
 
@@ -145,6 +146,23 @@ class OpenPullRequest(unittest.TestCase):
 
     def test_refuses_the_wording_of_an_edit(self):
         self.assertIn("slop", self.run_script("--edit", "5", text="This is slop." + MARK, status=1))
+
+    def test_lists_the_models_of_every_commit(self):
+        for model in ("Claude Sonnet 5.6 Low", "GPT-6 High", "Claude Sonnet 5.6 Low"):
+            self.commit("mine", {"car.txt": model}, f"Paint the car\n\nIt was rusty.\n\nAssisted-by: {model}")
+
+        self.commit_from_main("main", {"engine.txt": "new"}, "Oil the engine\n\nAssisted-by: GPT-7 Low")
+        wanted = "Good words.\n\nAssisted-by: Claude Sonnet 5.6 Low\nAssisted-by: GPT-6 High\n"
+        for options in (["--title", "My change"], ["--edit", "5"]):
+            with self.subTest(options=options):
+                self.run_script(*options)
+                self.assertEqual(self.fields()["body"], wanted)
+                self.assertEqual((self.top / "text.md").read_text(encoding="utf-8"), "Good words." + MARK)
+
+    def test_names_no_model_in_the_description_of_a_person(self):
+        self.commit("mine", {"car.txt": "red"}, "Paint the car\n\nIt was rusty.\n\nAssisted-by: GPT-6 High")
+        self.run_script("--title", "My change", text="Good words.")
+        self.assertEqual(self.fields()["body"], "Good words.")
 
     def test_edits_only_the_description(self):
         self.run_script("--edit", "5")

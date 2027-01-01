@@ -22,6 +22,8 @@ expect() {
 expect false 'Add the roster.\n' "a description with no mark"
 expect true 'Add the roster.\n\nAssisted-by: LLM\n' "an Assisted-by line"
 expect true 'Add the roster.\r\n\r\nAssisted-by: LLM\r\n' "an Assisted-by line with Windows line ends"
+expect true 'Add the roster.\n\nAssisted-by: Claude Sonnet 5.6 Low\nAssisted-by: GPT-6 High\n' "two lines that name models"
+expect true '## What changed\n\nThe roster.\n\nAssisted-by: LLM\nAssisted-by: GPT-6 High\n' "an old line beside a new one"
 expect false 'Add the roster.\n\nAssisted-by: \r\n' "an Assisted-by line with no value"
 expect false 'The line Assisted-by: LLM goes in each commit.\n' "the line named in a sentence"
 # GitHub (https://github.com/) fills in the description of a pull request that

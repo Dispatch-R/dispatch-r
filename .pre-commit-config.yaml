@@ -312,6 +312,17 @@ repos:
         language: unsupported
         stages: [commit-msg]
 
+      # This hook has to run before commit-form, because commit-form refuses an
+      # agent's message that names no model.
+      - id: name-models
+        name: the models that wrote an LLM agent's commit
+        entry: sh scripts/run-for-agents.sh python3 scripts/name-models.py
+        language: unsupported
+        # If the script cannot read the log of the session, it prints the reason and
+        # passes. Without this setting, pre-commit would hide the reason.
+        verbose: true
+        stages: [commit-msg]
+
       - id: commit-form
         name: the summary and body of an LLM agent's commit message
         entry: sh scripts/run-for-agents.sh python scripts/check-commit-form.py --agent
@@ -846,13 +857,21 @@ repos:
         pass_filenames: false
         files: ^scripts/(check-with-main\.py|tests/test-check-with-main\.py)$
 
+      - id: name-models-tests
+        alias: program-tests
+        name: the tests of name-models.py
+        entry: python3 scripts/tests/test-name-models.py
+        language: unsupported
+        pass_filenames: false
+        files: ^scripts/(name-models\.py|tests/test-name-models\.py)$
+
       - id: open-pull-request-tests
         alias: program-tests
         name: the tests of open-pull-request.py
         entry: python3 scripts/tests/test-open-pull-request.py
         language: unsupported
         pass_filenames: false
-        files: ^scripts/(open-pull-request\.py|find-agent-description\.sh|run-for-agents\.sh|tests/test-open-pull-request\.py)$
+        files: ^scripts/(open-pull-request\.py|name-models\.py|find-agent-description\.sh|run-for-agents\.sh|tests/test-open-pull-request\.py)$
 
       - id: compare-without-comments-tests
         alias: program-tests

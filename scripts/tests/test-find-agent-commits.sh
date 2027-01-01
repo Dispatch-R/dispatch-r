@@ -48,6 +48,9 @@ commit 'Sort the roster\n\nThe list had no order.\n'
 expect 0 agent=true HEAD~3..HEAD "one of three commits has an Assisted-by line"
 expect 0 agent=false HEAD^..HEAD "a commit made after an agent commit"
 
+commit 'Sort the roster\n\nIt was out of order.\n\nAssisted-by: Claude Sonnet 5.6 Low\nAssisted-by: GPT-6 High\n'
+expect 0 agent=true HEAD^..HEAD "a commit that names two models"
+
 commit 'Explain the line\n\nAssisted-by: LLM\nis what an agent writes.\n\nPeople can leave it out.\n'
 expect 0 agent=false HEAD^..HEAD "an Assisted-by line in the middle of a commit message"
 

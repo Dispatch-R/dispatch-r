@@ -756,7 +756,7 @@ means 17 lines, starting at line 56. A web address is printed as a blank space.
 
 The commit messages and the description of the pull request come next. Judge
 every sentence in them. Skip the lines that a tool or a form adds, such as
-`Assisted-by: LLM`.
+`Assisted-by: Claude Sonnet 5.6 Low`.
 
 [the commit messages and the description]
 

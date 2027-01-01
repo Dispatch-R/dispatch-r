@@ -680,18 +680,19 @@ jobs:
       - name: No passage copied from JMRI
         run: python3 scripts/check-copied-text.py "$RUNNER_TEMP/JMRI"
 
-  # aislop looks for signs of careless or generated code. An LLM agent writes the
-  # line `Assisted-by: LLM` in each commit message. If no commit in the pull
-  # request has an `Assisted-by:` line, this job skips aislop. aislop scans only
-  # the files that the pull request changes. Some of its rules complain about code
-  # that is fine, and .aislop/config.yml turns those rules off. The job summary
-  # lists every problem that aislop finds. aislop also gives a score from 0 to
-  # 100. The score depends on what aislop finds and on the size of the whole
-  # repository. If the score is under 70 or if aislop finds an error, aislop exits
-  # with status 1. The job still passes, because the step that runs aislop has the
-  # setting continue-on-error. If aislop prints no score, the job fails. The job
-  # itself also has the setting continue-on-error, and people can still merge when
-  # the job fails. This job downloads aislop with npx.
+  # aislop looks for signs of careless or generated code. An LLM agent writes a
+  # line such as `Assisted-by: Claude Sonnet 5.6 Low` in each commit message. If
+  # no commit in the pull request has an `Assisted-by:` line, this job skips
+  # aislop. aislop scans only the files that the pull request changes. Some of
+  # its rules complain about code that is fine, and .aislop/config.yml turns
+  # those rules off. The job summary lists every problem that aislop finds.
+  # aislop also gives a score from 0 to 100. The score depends on what aislop
+  # finds and on the size of the whole repository. If the score is under 70 or
+  # if aislop finds an error, aislop exits with status 1. The job still passes,
+  # because the step that runs aislop has the setting continue-on-error. If
+  # aislop prints no score, the job fails. The job itself also has the setting
+  # continue-on-error, and people can still merge when the job fails. This job
+  # downloads aislop with npx.
   advisory:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
