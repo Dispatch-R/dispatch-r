@@ -17,7 +17,7 @@ most work turns out to be bigger than planned. If a month has *(goal)* behind it
 we want the piece to be ready in that month. A piece has *no date yet* if nobody
 has split its whole work into small steps. A finished piece is *ready*.
 
-A program last updated the expected dates on January 1, 2027.
+A program last updated the expected dates on January 2, 2027.
 
 ## Groundwork
 
@@ -47,7 +47,7 @@ A program last updated the expected dates on January 1, 2027.
 | The rules for how the web page and other programs send changes ([record 0012](architecture/0012-the-public-interface.md)) | ready | done |
 | Sign-in, the permission check, and entry points | January to February 2027 | in progress |
 | Add a car on the page, correct a car, and give it a label code | January 2027 | in progress |
-| The Realistic look of the list of cars and of its forms | January 2027 | in progress |
+| The Realistic look of the list of cars and of its forms | January to February 2027 | in progress |
 | Writing to a layout's folder | January 2027 | in progress |
 | A copy of everything to keep elsewhere (INV-57) | no date yet | later |
 | A guide to setting Dispatch-R up on a computer or in a container ([install.md](install.md)) | no date yet | in progress |
