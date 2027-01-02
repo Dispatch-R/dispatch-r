@@ -21,13 +21,26 @@ pub async fn port(server: &mut Server) -> TestResult<u16> {
 /// Sends a request, and returns the whole answer. `line` has the method and the
 /// path, such as `GET /`.
 pub async fn send(port: u16, line: &str, host: &str, body: &str) -> TestResult<String> {
+    send_lines(port, &request_text(line, host, body)).await
+}
+
+/// Returns the exact text that `send` sends.
+pub fn request_text(line: &str, host: &str, body: &str) -> String {
     let length = body.len();
-    let request = format!(
+    format!(
         "{line} HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\n\
          Content-Type: application/json\r\nContent-Length: {length}\r\n\
          Connection: close\r\n\r\n{body}"
-    );
-    send_lines(port, &request).await
+    )
+}
+
+/// Splits an answer into its status, its headers, and its body.
+pub fn split_answer(answer: &str) -> TestResult<(u16, &str, &str)> {
+    let (head, body) = answer
+        .split_once("\r\n\r\n")
+        .ok_or("the answer has no end of its headers")?;
+    let status = head.split(' ').nth(1).ok_or("the status is missing")?;
+    Ok((status.parse()?, head, body))
 }
 
 /// Sends the exact text of a request, and returns the whole answer.
@@ -42,8 +55,8 @@ pub async fn send_lines(port: u16, request: &str) -> TestResult<String> {
 /// Returns the list of cars and locomotives.
 pub async fn item_list(port: u16) -> TestResult<ItemList> {
     let answer = send(port, "GET /api/v0/equipment/items", "trains.example", "").await?;
-    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-    let (_, json) = answer.split_once("\r\n\r\n").ok_or("the list is missing")?;
+    let (status, _, json) = split_answer(&answer)?;
+    assert_eq!(status, 200, "{answer}");
     Ok(serde_json::from_str(json)?)
 }
 

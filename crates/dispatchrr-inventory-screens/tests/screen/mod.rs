@@ -30,6 +30,9 @@ pub struct Screen<T: 'static> {
     state: Signal<T>,
     // Maps the name of each control to its number.
     controls: HashMap<String, ElementId>,
+    /// `run_until` fails after this long. A test that waits for a real server
+    /// can make it longer.
+    pub longest_wait: Duration,
 }
 
 impl<T> Screen<T> {
@@ -44,6 +47,7 @@ impl<T> Screen<T> {
             page,
             state,
             controls: HashMap::new(),
+            longest_wait: LONGEST_WAIT,
         };
         screen.remember_controls(changes);
         screen.render();
@@ -139,7 +143,7 @@ impl<T> Screen<T> {
 
         while !is_done(self) {
             assert!(
-                start.elapsed() < LONGEST_WAIT,
+                start.elapsed() < self.longest_wait,
                 "waited for {wanted}: {}",
                 self.html()
             );

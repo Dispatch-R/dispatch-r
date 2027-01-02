@@ -1,0 +1,142 @@
+# Lists every job that a person can do with Dispatch-R, and the test that does
+# the whole job with the running server. scripts/check-jobs.py reads this file.
+#
+# If you add something that a person can do, write its test first. Then add the
+# job here:
+#
+# - `job` is what the person wants to do.
+# - `uses` names the buttons and fields on the page, the addresses of the
+#   server, and the types of change that this job needs. If several jobs need
+#   one button, only the first job names it. The script finds the names in the
+#   code.
+# - `test` is the path of a file, two colons, and the name of the test.
+#
+# `tools/screen-check/jobs.json` also lists jobs. `grade.py` counts the steps of
+# those jobs, and no automatic check runs it.
+
+# Setting Dispatch-R up
+
+[[job]]
+job = "Start Dispatch-R and open its page from another device"
+test = "scripts/check-container.sh::a device at home"
+
+[[job]]
+job = "Set where the label codes are and how copies of a car are numbered"
+test = "crates/dispatchrr-server/tests/program.rs::the_server_checks_the_layouts_settings_and_uses_them"
+
+[[job]]
+job = "Find the mistake in a settings file"
+test = "crates/dispatchrr-server/tests/program.rs::the_server_stops_if_a_settings_file_has_a_mistake"
+
+[[job]]
+job = "Plug in the drive with the layout after Dispatch-R has started"
+test = "crates/dispatchrr-server/tests/program.rs::the_server_finds_a_layout_that_appears_later"
+
+[[job]]
+job = "Stop Dispatch-R, with a copy of every change in the layout's folder"
+test = "crates/dispatchrr-server/tests/quit.rs::a_layout_that_is_set_up_has_a_copy_after_the_server_stops"
+
+# Finding things on the page
+
+[[job]]
+job = "Go from Home to the list of cars, and back"
+uses = ["home", "job-{name}", "card-{name}", "go-home", "skip"]
+test = "crates/dispatchrr-server/tests/move_around.rs::a_person_goes_from_home_to_the_cars_and_back"
+
+[[job]]
+job = "Find a car or a locomotive, and see where it is"
+uses = ["find", "/api/v0/equipment/items"]
+test = "crates/dispatchrr-server/tests/find_on_the_page.rs::a_person_finds_a_car_and_sees_where_it_is"
+
+[[job]]
+job = "List the cars that still need a label"
+uses = ["still-to-label"]
+test = "crates/dispatchrr-server/tests/find_on_the_page.rs::a_person_lists_the_cars_that_still_need_a_label"
+
+[[job]]
+job = "Look through the whole list, page by page"
+uses = ["next-page", "previous-page"]
+test = "crates/dispatchrr-server/tests/find_on_the_page.rs::a_person_looks_through_the_whole_list"
+
+[[job]]
+job = "Get the list after the computer with Dispatch-R was off"
+uses = ["try-again"]
+test = "crates/dispatchrr-server/tests/find_on_the_page.rs::a_person_tries_again_after_the_server_was_off"
+
+[[job]]
+job = "See a change that somebody made in the home program"
+test = "crates/dispatchrr-server/tests/find_on_the_page.rs::a_change_in_the_home_program_shows_on_the_page"
+
+# The browser keeps this choice, and the server has no part in it. The screen check
+# tests it in a real browser with made-up files.
+[[job]]
+job = "Choose the colors or the look of the page, and keep the choice"
+uses = ["your-settings", "{group}-{option.name}"]
+test = "tools/screen-check/screencheck/steps.py::check_settings"
+
+# Changing cars with a request
+
+[[job]]
+job = "Give a car its label code"
+uses = ["/api/v0/requests", "equipment/change_item"]
+test = "crates/dispatchrr-server/tests/label_a_car.rs::a_label_is_still_there_after_a_sudden_stop"
+
+[[job]]
+job = "Move a car to another track"
+test = "crates/dispatchrr-server/tests/label_a_car.rs::a_moved_car_is_still_there_after_a_sudden_stop"
+
+[[job]]
+job = "Add a car that the home program does not have"
+uses = ["equipment/add_car"]
+test = "crates/dispatchrr-server/tests/label_a_car.rs::a_new_car_is_still_there_after_a_stop_and_with_new_files"
+
+[[job]]
+job = "Correct the facts about a car"
+test = "crates/dispatchrr-server/tests/change_cars.rs::a_person_corrects_the_facts_about_a_car"
+
+[[job]]
+job = "Send a car to a shop track, and bring it back"
+test = "crates/dispatchrr-server/tests/change_cars.rs::a_person_sends_a_car_to_the_shop_and_back"
+
+[[job]]
+job = "Change several cars at once"
+test = "crates/dispatchrr-server/tests/change_cars.rs::a_person_changes_several_cars_at_once"
+
+[[job]]
+job = "Learn that somebody else has just changed the same car"
+test = "crates/dispatchrr-server/tests/change_cars.rs::the_second_person_learns_about_the_first_persons_change"
+
+[[job]]
+job = "Learn that another car already has a label code"
+test = "crates/dispatchrr-server/tests/change_cars.rs::a_label_code_that_is_in_use_is_refused"
+
+[[job]]
+job = "Send a change again after the connection was lost"
+test = "crates/dispatchrr-server/tests/change_cars.rs::a_change_that_is_sent_again_is_made_once"
+
+# Keeping the changes safe
+
+[[job]]
+job = "Learn that a backup failed, and try it again at once"
+uses = ["/api/v0/layout/backup", "/api/v0/layout/back_up_now"]
+test = "crates/dispatchrr-server/tests/back_up.rs::a_person_sees_a_failed_backup_and_tries_again"
+
+# The page does not show these parts yet. Once crates/dispatchrr-web/screens.json
+# lists one of these controls, the script asks for a job with a test.
+
+[[unused_part]]
+part = "Form"
+uses = ["save", "cancel", "form-problem-{index}"]
+
+[[unused_part]]
+part = "Picker"
+uses = ["{id}-{value}", "{id}-field", "{id}-show-more"]
+
+[[unused_part]]
+part = "Suggestions"
+uses = ["{name}-{value}"]
+
+# The button More appears only if the bar has more than four jobs.
+[[unused_part]]
+part = "The button More"
+uses = ["more-jobs"]
