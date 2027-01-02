@@ -62,6 +62,24 @@ class OurWorkflows(unittest.TestCase):
                 self.assertIn(workflow, paths)
                 self.assertIn("scripts/check-opened-files.py", paths)
 
+    def test_git_alone_reads_no_file_of_this_repository(self):
+        """The made-up repository below is small, so this test uses a copy of the real one."""
+        submodule = "other-layouts/basement"
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / submodule).mkdir(parents=True)
+            script = [sys.executable, SCRIPTS / "check-opened-files.py"]
+            for command in (
+                ["git", "-C", SCRIPTS.parent, "checkout-index", "--all", f"--prefix={folder}/"],
+                ["git", "init", "--quiet"],
+                ["git", "add", "."],
+                ["git", "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},{submodule}"],
+                [*script, "start"],
+                ["git", "status"],
+                [*script, "compare-paths", ".github/workflows/layout-round-trip.yml"],
+            ):
+                done = subprocess.run(command, cwd=folder, env=ENVIRONMENT, capture_output=True, text=True, check=False)
+                self.assertEqual(done.returncode, 0, f"{command}: {done.stdout}{done.stderr}")
+
 
 class CheckOpenedFiles(unittest.TestCase):
     def setUp(self):

@@ -81,14 +81,19 @@ def mark_as_unread(files):
         os.utime(file, ns=(UNREAD * 10**9, os.stat(file).st_mtime_ns))
 
 
+def read_since_mark(files):
+    """Returns the files that a program has read. It leaves out the files in READ_BY_MANY_PROGRAMS."""
+    read = [file for file in files if os.stat(file).st_atime != UNREAD]
+    return [file for file in read if not any(fnmatchcase(file, pattern) for pattern in READ_BY_MANY_PROGRAMS)]
+
+
 def files_read():
     """Returns the files that a program has read since the command `start`."""
     files = tracked_files()
-    read = [file for file in files if os.stat(file).st_atime != UNREAD]
-    if len(read) == len(files):
+    if all(os.stat(file).st_atime != UNREAD for file in files):
         sys.exit("Every file counts as read. Run `python3 scripts/check-opened-files.py start` before the job's work.")
 
-    return [file for file in read if not any(fnmatchcase(file, pattern) for pattern in READ_BY_MANY_PROGRAMS)]
+    return read_since_mark(files)
 
 
 def start(dry_run=False):
@@ -112,10 +117,11 @@ def start(dry_run=False):
         mark_as_unread(files)
         # This command compares every file with the list. It does not read an edited file.
         subprocess.run(["git", "diff-files"], stdout=subprocess.DEVNULL, check=True)  # nomut - git has the list
-        if all(os.stat(file).st_atime == UNREAD for file in files):
+        read = read_since_mark(files)
+        if not read:
             break
     else:
-        sys.exit("git reads files that nobody has edited, so this check cannot work here.")
+        sys.exit(f"git reads files that nobody has edited, so this check cannot work here: {', '.join(read[:5])}")
 
     Path(files[0]).read_bytes()
     if os.stat(files[0]).st_atime == UNREAD:
