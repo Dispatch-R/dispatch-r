@@ -15,10 +15,11 @@ plan.
   done as written, stop and say so in your report. If the description
   contradicts the requirements or a decision record, stop and report that too.
   Do not decide a design question yourself.
-- **[JMRI](https://www.jmri.org/).** If the work matches something JMRI does,
-  build it from the description you were given and the files in
-  `docs/reference/`. Never open JMRI's source, or any notes written from it,
-  while doing this work.
+- **Other programs.** If the work matches something that
+  [JMRI](https://www.jmri.org/) or another program does, build it from the
+  description you were given and the files in `docs/reference/`. While you do
+  this work, never open the source of any program with an incompatible license,
+  such as JMRI. Never read notes that someone wrote from that source either.
 - **No real hardware and no real layout folder.** Use the simulated command
   station and made-up test data. Never use anything from a layout folder that
   someone uses. Sometimes the description comes with a copy of a layout folder.

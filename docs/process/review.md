@@ -299,25 +299,26 @@ repository's code, look it up. For code, read it and run whatever checks you
 can without changing anything. Reference material and anyone's layout folder
 are read-only: do not change, create, or delete anything anywhere.
 
-**Keep the source code of copyleft programs closed.** Open JMRI's source code only
-in the two cases that the next paragraph describes. Never open the source code of
-[DCC-EX](https://dcc-ex.com/) or of any copyleft program besides JMRI. Do not
-open any copy of that code on the web or on a computer. If you may not open the
-source code of a program, use its manual to learn how the program behaves. If the
-manual does not have the answer, write in your reply what you could not check. If
-you opened the source code of a copyleft program by mistake, say so in your
-reply.
+**Know when you may open another program's source code.** Some programs, such
+as JMRI and [DCC-EX](https://dcc-ex.com/), have an incompatible license. We may
+not use their code in Dispatch-R. If the license allows it, you may open
+the published source code of such a program in the two cases that the next
+paragraph describes. In every other case, do not open any copy of that code on
+the web or on a computer. Use the program's manual to learn how the program
+behaves. If the manual does not have the answer, write in your reply what you
+could not check. If you opened such code by mistake, say so in your reply.
 
-**Keep JMRI's source out of your reply.** Our code is written with JMRI's source
-closed. The person who writes the code may read your reply. If you review a
-description of JMRI, you may read JMRI's source to check it. If the description
-is wrong, write in plain words what JMRI does instead. Do not write how JMRI's
-code is arranged. Never quote that code. Never name a class, a method, or a
-variable from it. If a name is also in a file that JMRI saves, such as a roster
-file, you may quote the name. If you review our code, check it against the
-description in `docs/reference/`. Open JMRI's source only to find out whether
-our code copies the structure of JMRI's code. If our code copies the structure,
-name only the place in our code.
+**Keep the other program's source code out of your reply.** Our code is written
+with that source closed. The person who writes our code may read your reply. If
+you review a description of what the other program does, you may read its source
+to check the description. If the description is wrong, write in plain words what
+the program does instead. Do not write how the program's code is arranged. Never
+quote that code. Never name a class, a method, or a variable from it. If a name
+is also in a file that the program saves, such as a roster file from JMRI, you
+may quote the name. If you review our code, check it against the description in
+`docs/reference/`. Open the other program's source only to find out whether our
+code copies its structure. If our code copies the structure, name only the place
+in our code.
 
 **Question every entry that this change adds or edits in
 `scripts/separate-types.toml`.** [The git command that shows the entries. If the
@@ -514,9 +515,10 @@ work, our usage limits, or security details, report the page.
   replaced it. When something changes, the text that states it is edited
   in place; git history keeps the old text.
 - In code: a bug, a missing test, `unsafe`, a panic in library code, structure
-  copied from JMRI's source, words a user reads written into the code where
-  they cannot be translated, a dependency whose license the project does not
-  allow, or a crate of our own where a published one would have done.
+  copied from the source of JMRI or another program with an incompatible license,
+  words a user reads written into the code where they cannot be translated, a
+  dependency whose license the project does not allow, or a crate of our own
+  where a published one would have done.
 
 **Findings that the owner rejected before.** A script copied this list from
 `docs/process/rejected-findings.md`: [the rejected findings. If the list is
