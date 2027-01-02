@@ -50,7 +50,9 @@ impl Server {
     )]
     pub async fn next_line(&mut self, longest_wait: Duration) -> TestResult<String> {
         let line = timeout(longest_wait, self.log.next_line()).await??;
-        let line = line.ok_or("the server stopped")?;
+        // You can look for this process ID in the system's log of crashes.
+        let id = self.program.id();
+        let line = line.ok_or_else(|| format!("the server stopped (process {id:?})"))?;
         println!("{line}");
         Ok(line)
     }

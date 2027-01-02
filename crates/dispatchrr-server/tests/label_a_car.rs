@@ -4,88 +4,40 @@
 
 #[path = "common/browser.rs"]
 mod browser;
+#[path = "common/car_layout.rs"]
+mod car_layout;
 mod common;
 #[path = "../../dispatchrr-server-shell/tests/common/folder_contents.rs"]
 mod folder_contents;
+#[path = "common/items.rs"]
+mod items;
+#[path = "common/requests.rs"]
+mod requests;
+#[path = "common/restarted.rs"]
+mod restarted;
 #[path = "common/server.rs"]
 mod server;
+#[path = "common/started.rs"]
+mod started;
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use browser::{item_list, list_with_ids, port, send};
-use common::copy_layout;
+use browser::{item_list, port, send};
+use car_layout::prepare;
 use dispatchrr_core::{PermanentId, RequestStamp};
-use dispatchrr_equipment::InventoryItem;
 use dispatchrr_inventory::ItemList;
 use dispatchrr_layout_data::{LayoutDatabase, RequestSender, RequestState};
 use dispatchrr_server_shell::known_layouts::KnownLayout;
 use folder_contents::contents;
-use serde_json::{Value, json};
-use server::{Server, TestResult, start, write_install_settings};
-
-// After a sudden stop, the server first waits to see if another computer has
-// the layout open.
-const LONGEST_OPENING: Duration = Duration::from_secs(60);
-
-const REQUESTS: &str = "POST /api/v0/requests";
-
-const SETTINGS: &str = "label_codes = { after_road_number = 4 }\ncopy_numbers = 'plain'";
-
-// Starts the server, and waits until it can take a request. The result has the
-// server, its port, and the list of cars.
-async fn start_and_list(data_folder: &Path) -> TestResult<(Server, u16, ItemList)> {
-    let mut server = start(data_folder)?;
-    let port = port(&mut server).await?;
-    server
-        .wait_at_most(LONGEST_OPENING, "the layout is open for changes")
-        .await?;
-    let list = list_with_ids(port).await?;
-    Ok((server, port, list))
-}
-
-fn item(list: &ItemList, id: PermanentId) -> Option<&InventoryItem> {
-    let mut items = list.items.iter().flatten();
-    items.find(|item| item.id == Some(id))
-}
+use items::item;
+use requests::{REQUESTS, save};
+use restarted::{other_files, stop_and_start};
+use serde_json::json;
+use server::{TestResult, start};
+use started::start_and_list;
 
 fn count(list: &ItemList) -> Option<usize> {
     list.items.as_ref().map(Vec::len)
-}
-
-fn prepare(data_folder: &Path) -> TestResult<PathBuf> {
-    write_install_settings(data_folder)?;
-    fs::write(data_folder.join("layout.toml"), SETTINGS)?;
-    let layout = data_folder.join("layout");
-    copy_layout("sample.jmri", &layout)?;
-    Ok(layout)
-}
-
-// Sends one change, and expects the server to save it. Returns the request.
-async fn save(port: u16, id: &str, list: &ItemList, change: &Value) -> TestResult<Value> {
-    let request = json!({ "id": id, "layout": list.layout, "changes": [change] });
-    let answer = send(port, REQUESTS, "trains.example", &request.to_string()).await?;
-    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-    assert!(answer.contains(r#""answer":"saved""#), "{answer}");
-    Ok(request)
-}
-
-// The program stops at once, without a warning. Then it starts again.
-async fn stop_and_start(
-    mut server: Server,
-    data_folder: &Path,
-) -> TestResult<(Server, u16, ItemList)> {
-    server.program.kill().await?;
-    start_and_list(data_folder).await
-}
-
-// Leaves out the folder `dispatch-r`, because Dispatch-R writes in it.
-fn other_files(layout: &Path) -> TestResult<BTreeMap<PathBuf, Vec<u8>>> {
-    let mut files = contents(layout)?;
-    files.retain(|path, _| !path.starts_with(layout.join("dispatch-r")));
-    Ok(files)
 }
 
 // The server cannot write in its data folder, because a folder has the name of

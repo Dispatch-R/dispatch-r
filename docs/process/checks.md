@@ -406,6 +406,12 @@ on its own from the repository root:
   reads each settings example in `docs/install.md` with the code that reads the server's
   settings files. If the server would refuse an example, the test fails. In the
   comment after a setting, put only other values of that setting in quotation marks.
+- Jobs: `scripts/jobs.toml` lists each job that a person can do and its test.
+  `pre-commit run check-jobs --all-files` fails if a button is missing from the list,
+  or if a job has no test. If you add a button, a field, an address of the server, or
+  a type of change, write a test that starts the server and does the job. Then add
+  the job to the list. The check cannot see a job that needs none of these, such as a
+  new setting. Add such a job to the list too.
 - `unsafe` code: the workspace's lints forbid it. `sh scripts/check-crate-lints.sh`
   fails if a crate does not use those lints. ast-grep refuses `unsafe` code too,
   in case someone edits the lints. A commit hook refuses `ast-grep-ignore`

@@ -38,7 +38,13 @@ markers = []
 
 [dev-dependencies]
 cpu-time = "1"
+dioxus = { version = "0.7.10", default-features = false, features = ["lib"] }
+dioxus-html = "0.7.10"
+dioxus-ssr = "0.7.10"
+dispatchrr-inventory-screens = { path = "../dispatchrr-inventory-screens" }
 dispatchrr-layout-save = { path = "../dispatchrr-layout-save" }
+dispatchrr-web-shell = { path = "../dispatchrr-web-shell" }
+futures-timer = "3.0.4"
 http-body-util = "0.1"
 jmri-records = { path = "../jmri-records" }
 omrif = { path = "../omrif" }

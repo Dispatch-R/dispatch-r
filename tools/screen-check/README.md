@@ -505,6 +505,10 @@ control. `also` and `answer` are for [the testers](#testers-who-try-the-jobs).
 `also` lists other controls that lead to the goal. `answer` lists the words that a
 right answer has.
 
+Add a job here only if you want to count its steps or give it to testers. Every job
+that a person can do, and its test, belongs in
+[`scripts/jobs.toml`](../../scripts/jobs.toml).
+
 The suggested sizes assume that 1 px is about 0.16 mm on a phone. At that size,
 58 px is about 9 mm, and 88 px is about 14 mm. In
 [a study of 40 people aged 65 to 95](https://mural.maynoothuniversity.ie/id/eprint/6045/1/PS-Target-Spacing.pdf),

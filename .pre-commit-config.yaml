@@ -511,6 +511,23 @@ repos:
         pass_filenames: false
         files: ^scripts/(check-repeated-names\.py|tests/test-check-repeated-names\.py)$
 
+      - id: check-jobs
+        name: a test does each job that a person can do
+        entry: python scripts/check-jobs.py
+        language: python
+        additional_dependencies: [*tomli]
+        pass_filenames: false
+        files: ^(crates/[^/]+/src/.*\.rs|crates/dispatchrr-server/tests/.*|crates/dispatchrr-web/screens\.json|scripts/(jobs\.toml|check-jobs\.py|check-container\.sh)|tools/screen-check/screencheck/steps\.py)$
+
+      - id: check-jobs-tests
+        alias: program-tests
+        name: the tests of check-jobs.py
+        entry: python scripts/tests/test-check-jobs.py
+        language: python
+        additional_dependencies: [*tomli]
+        pass_filenames: false
+        files: ^scripts/(check-jobs\.py|tests/test-check-jobs\.py)$
+
       - id: changed-assertions-tests
         alias: program-tests
         name: the changed-assertions script's tests
