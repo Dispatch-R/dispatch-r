@@ -114,7 +114,7 @@ DOCUMENTS = (
 READERS = (
     # A change to ci.yml can break any job.
     ((".github/workflows/ci.yml",), CHECKS),
-    ((".github/workflows/*",), {"workflows"}),
+    ((".github/workflows/*",), {"workflows", "tools-lint"}),
     (("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml"), WORKSPACE),
     (("clippy.toml", ".cargo/mutants.toml"), {"rust-steps"}),
     (("deny.toml",), {"rust-steps", "advisories"}),

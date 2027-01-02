@@ -19,6 +19,8 @@
 # - the URL and checksum for each use of fetch-tool.sh in
 #   .github/workflows/ci.yml
 # - the version of dx and its checksums in scripts/install-dx.sh
+# - the version of gitleaks (https://github.com/gitleaks/gitleaks) and its
+#   checksum in scripts/install-gitleaks.sh
 # - the version and digest of the Playwright (https://playwright.dev/) image in
 #   .github/workflows/ci.yml and .github/workflows/screen-check-tests.yml
 # - the release of JMRI (https://www.jmri.org/) that the copied-text job in
