@@ -215,6 +215,24 @@ jobs:
       # This test takes several seconds, so it does not run before each commit.
       - name: The tests of pick-checks.py
         run: pre-commit run pick-checks-tests --all-files --hook-stage manual
+      # A note for the reviewer: tests that got weaker next to a code change.
+      - name: Changed test assertions
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/changed-assertions.py "origin/$BASE_REF" >> "$GITHUB_STEP_SUMMARY"
+      # Puts a note on each protected file that the pull request changes.
+      - name: Protected files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check-protected-files.sh "origin/$BASE_REF"
+      # scripts/check-opened-files.py finds files that a job reads although a
+      # change to them would not start the job. This step marks every file as
+      # unread. The last step of this job looks up which files have been read
+      # since then.
+      - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
+        run: python3 scripts/check-opened-files.py start
       - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
         run: cargo clippy --workspace --all-targets --locked
       # nextest runs the tests faster and shows failures clearly; it does not
@@ -239,18 +257,6 @@ jobs:
       - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
         name: Mutation testing flags are accepted
         run: cargo mutants --list --cargo-arg=--locked --cap-lints=true --timeout-multiplier=2 --shard 0/12 --sharding round-robin > /dev/null
-      # A note for the reviewer: tests that got weaker next to a code change.
-      - name: Changed test assertions
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: python3 scripts/changed-assertions.py "origin/$BASE_REF" >> "$GITHUB_STEP_SUMMARY"
-      # Puts a note on each protected file that the pull request changes.
-      - name: Protected files
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: sh scripts/check-protected-files.sh "origin/$BASE_REF"
       # This step fails if a dependency's license is not on the list in
       # deny.toml. It also checks for duplicate versions of a crate, and for
       # crates that do not come from crates.io. The advisories job looks for
@@ -260,6 +266,9 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check bans sources licenses
+      - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
+        name: Check that each file that the Rust steps read can start them
+        run: python3 scripts/check-opened-files.py compare rust-steps
 
   # `rust-version` in a crate's Cargo.toml is the oldest Rust
   # (https://www.rust-lang.org/) that the crate builds with. This job builds and
@@ -277,6 +286,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # scripts/check-opened-files.py finds files that a job reads although a
+      # change to them would not start the job. This step marks every file as
+      # unread. At the end of the job, another step looks up which files the job
+      # has read.
+      - &mark-as-unread
+        run: python3 scripts/check-opened-files.py start
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: oldest-rust
@@ -318,6 +333,15 @@ jobs:
           cargo hack --rust-version check -p dispatchrr-web
           -p dispatchrr-equipment -p dispatchrr-inventory
           --target wasm32-unknown-unknown --locked
+      # Every job that repeats this step has the same name as its check in
+      # scripts/pick-checks.py. That script asks Cargo about the crates.
+      # RUSTUP_TOOLCHAIN makes it use the Rust that GitHub's computer already
+      # has.
+      - &compare-files
+        name: Check that each file that this job read can start the job
+        run: python3 scripts/check-opened-files.py compare "$GITHUB_JOB"
+        env:
+          RUSTUP_TOOLCHAIN: stable
 
   # The `oldest-rust` job fails if a crate's `rust-version` is too low. This job
   # fails if a `rust-version` is too high. A crate's number is too high if the
@@ -329,6 +353,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - *checkout
+      - *mark-as-unread
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: rust-version-not-too-high
@@ -345,6 +370,7 @@ jobs:
       - run: python3 scripts/check-rust-versions-needed.py
       - name: The check's own tests
         run: python3 scripts/tests/test-check-rust-versions-needed.py
+      - *compare-files
 
   # Windows reads paths and links in its own way. This job runs the tests of
   # every crate that opens files or works with paths. Some of those tests run
@@ -389,6 +415,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - *checkout
+      - *mark-as-unread
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -430,6 +457,7 @@ jobs:
           npx --prefix tools/screen-check/lint stylelint
           --config tools/screen-check/lint/stylelint.config.mjs
           "crates/**/*.css"
+      - *compare-files
 
   # The workflow files themselves: mistakes (actionlint) and security weaknesses
   # such as unpinned actions or injectable expressions (zizmor).
@@ -439,6 +467,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - *checkout
+      - *mark-as-unread
       - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: zizmor@1.33.1
@@ -453,6 +482,7 @@ jobs:
           8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
           actionlint
       - run: '"$RUNNER_TEMP/actionlint"'
+      - *compare-files
 
   # Smaller checks, each pinned: unused dependencies, every feature building,
   # TOML formatting, and links to files inside the repository.
@@ -485,6 +515,8 @@ jobs:
         run: >-
           sh scripts/fetch-tool.sh "$RUNNER_TEMP" "$RUSTLOC_URL" "$RUSTLOC_SHA256"
           rustloc-x86_64-unknown-linux-gnu/rustloc
+      - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
+        run: python3 scripts/check-opened-files.py start
       # This step fails if a crate has far more comments than comparable crates.
       # See "Comments" in CODE_QUALITY.md. The job summary lists the figures for
       # every crate.
@@ -503,6 +535,11 @@ jobs:
       - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
         name: Every feature builds alone
         run: cargo hack --each-feature check --workspace --locked
+      - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
+        name: Check that each file that the Rust steps read can start them
+        run: python3 scripts/check-opened-files.py compare rust-steps
+      # The step below reads every TOML file. A hook in the job `check` also
+      # checks the format of these files, and it runs after every change.
       - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
         name: TOML formatting
         run: taplo fmt --check
@@ -843,6 +880,7 @@ jobs:
           # We compare with the code in the first parent of the checked-out
           # commit.
           fetch-depth: 2
+      - *mark-as-unread
       - *install-rust
       - *cache-rust
       - uses: gungraun/setup-gungraun@c4b0ee72531e780f10f46002e9fbca5d2e31558b # v1.1.4
@@ -885,6 +923,7 @@ jobs:
           exit 1
       - name: The speed checks' own tests
         run: python3 scripts/tests/test-run-speed-checks.py
+      - *compare-files
 
   # On a pull request, cargo-mutants breaks only the code that the pull request
   # changed. This job checks that a test fails each time.
@@ -922,6 +961,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - *checkout
+      - *mark-as-unread
       - *install-rust
       - run: rustup component add llvm-tools-preview
       - *cache-rust
@@ -932,6 +972,7 @@ jobs:
       - run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
       - run: cargo llvm-cov report --summary-only
       - run: cargo crap --workspace --lcov lcov.info --fail-above --threshold 30
+      - *compare-files
 
   # This job builds the container image that docs/install.md describes. Then
   # scripts/check-container.sh starts the image and makes two pretend devices.
@@ -967,6 +1008,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - *checkout
+      - *mark-as-unread
       - *install-rust
       - *cache-rust
       # The version of dx and its checksums are in scripts/install-dx.sh.
@@ -1010,6 +1052,7 @@ jobs:
           path: target/dx/dispatchrr-web/release/web/public
           if-no-files-found: error
           retention-days: 1
+      - *compare-files
 
   # This job opens every screen of the web page and looks for problems. Each
   # browser runs in a separate job, side by side with the others. The job runs
@@ -1030,6 +1073,7 @@ jobs:
       options: --user 1001 --ipc=host
     steps:
       - *checkout
+      - *mark-as-unread
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -1068,6 +1112,10 @@ jobs:
           python tools/screen-check/check.py http://127.0.0.1:8080/ --browser "$BROWSER" --simulated --contract crates/dispatchrr-web/screens.json --skip reading-settings --load-budget 1000
         env:
           BROWSER: ${{ matrix.browser }}
+      # This container has no Cargo, so the script leaves out the files in
+      # crates/.
+      - name: Check that each file that this job read can start the job
+        run: python3 scripts/check-opened-files.py compare web-page-build --without-crates
 
   # GitHub (https://github.com/) blocks a merge until this job passes. If the
   # page does not build, GitHub skips the job web-page-browser. Without the word

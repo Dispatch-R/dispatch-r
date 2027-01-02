@@ -742,6 +742,14 @@ repos:
         pass_filenames: false
         files: ^(scripts/|\.cargo/mutants\.toml$|\.github/dependabot\.yml$)
 
+      - id: opened-files-tests
+        alias: program-tests
+        name: the tests of the check for the files that a job reads
+        entry: python3 scripts/tests/test-check-opened-files.py
+        language: unsupported
+        pass_filenames: false
+        files: ^(scripts/(check-opened-files|pick-checks|tests/test-check-opened-files)\.py|\.github/workflows/.*\.yml)$
+
       # The test of scripts/run-checks.sh takes longer than all the other shell tests
       # together. The test is in a folder of its own, so the hook above does not run it.
       # The test also reads this file, but the `files` setting does not name this file.

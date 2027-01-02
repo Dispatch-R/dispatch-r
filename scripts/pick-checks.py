@@ -114,6 +114,11 @@ DOCUMENTS = (
 READERS = (
     # A change to ci.yml can break any job.
     ((".github/workflows/ci.yml",), CHECKS),
+    # These jobs run check-opened-files.py at their end, and it reads the tables on this page.
+    (
+        ("scripts/check-opened-files.py", "scripts/pick-checks.py"),
+        CHECKS - {"advisories", "container", "mutants-diff", "windows"},
+    ),
     ((".github/workflows/*",), {"workflows", "tools-lint"}),
     (("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml"), WORKSPACE),
     (("clippy.toml", ".cargo/mutants.toml"), {"rust-steps"}),

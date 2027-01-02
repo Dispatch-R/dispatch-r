@@ -90,6 +90,15 @@ and a change to that file would not start the job,
 in none of the tables. The test cannot notice a job that reads a whole folder,
 or one that builds the name of a file from parts.
 
+`scripts/check-opened-files.py` can notice both, because it runs inside the jobs
+on GitHub. At the end of most jobs, the script looks up which files the job has
+read. If a change to one of these files would not start the job, the job fails,
+and its message names the file. Add the job's check to the row of that file in
+`scripts/pick-checks.py`. If a workflow lists its files under `paths:`, the
+message asks you to add the file to that list instead. The script does not look
+at the jobs `advisories`, `container`, `mutants-diff`, and `windows`, or at
+steps that run after every change.
+
 `scripts/tests/test-pick-checks.py` also looks at the files that the tests of our
 scripts open. If a change to such a file would not start the test that opens it,
 `scripts/tests/test-pick-checks.py` fails. The message asks you to add the file to a
@@ -700,6 +709,7 @@ on its own from the repository root:
   - `docs/ROADMAP.md` or `docs/design/ux-foundation.md`
   - `.agents/agents/phone-tester.md` or `.claude/agents/phone-tester.md`
   - `.github/workflows/screen-check-tests.yml`
+  - `scripts/check-opened-files.py`
 
   The tests of the screen checker also run every night.
   One of these tests compares the table in the README with the checks in the
@@ -707,7 +717,8 @@ on its own from the repository root:
   without a browser, so the commit hooks run it too.
 - A pull request that changes the code that writes layout folders has real
   [JMRI](https://www.jmri.org/) load and save an edited copy of the sample
-  layout. See `tools/layout-roundtrip/README.md`, "Check a layout that
+  layout. JMRI also does this if a pull request changes the version of Rust or of
+  a crate. See `tools/layout-roundtrip/README.md`, "Check a layout that
   Dispatch-R edited". This check also runs every night. The workflow is
   `.github/workflows/layout-round-trip.yml`.
 - The check scripts' own tests, each on a throwaway repository: every
@@ -720,6 +731,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-comment-density.py`
   (needs rustloc), `python3 scripts/tests/test-check-comment-wrap.py`,
   `python3 scripts/tests/test-check-copied-text.py`,
+  `python3 scripts/tests/test-check-opened-files.py`,
   `python3 scripts/tests/test-check-outside-links.py`,
   `python3 scripts/tests/test-check-page-in-firefox.py`,
   `python3 scripts/tests/test-check-roadmap.py`,
