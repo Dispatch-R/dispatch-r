@@ -51,8 +51,9 @@ nothing else.
    show that a requirement or the architecture outline leaves out part of how
    something works. First try cutting the requirement or the outline back to the
    rule itself. Leave the details to a decision record or the code.
-5. **How many rounds.** For a person's change, one reviewer is enough. Work
-   done by an AI agent gets three rounds; see below.
+5. **How many rounds.** For a person's change, one reviewer is enough. Work done
+   by an AI agent gets three rounds, or one round if it is only process work.
+   The next section explains what process work is.
 6. **Nothing about the review goes into the repository.** Keep a "reviewed"
    line out of documents, and review results out of commit messages. The one
    exception is the page about
@@ -92,7 +93,19 @@ nothing else.
     Then run the checks in the separate folder. If you were given a private list
     of words, set `DISPATCH_R_PRIVATE_TERMS` to the full path of the list first.
     Git does not copy that list to the folder.
-- **Three rounds, each on the work as the last round left it.** After every
+- **One round or three.** Process work gets one round. Process work changes only
+  tools and pages for working on the project, such as a check script or this
+  page. All other work gets three rounds. Examples are a change to the program,
+  a requirement, a decision record, and every plan or design. When
+  `write-review-brief.py` writes the brief for a change, it prints how many
+  rounds the change needs. To find out, it runs
+  [find-shipping-files.py](../../scripts/find-shipping-files.py). If your work
+  gets one round, choose the strongest model that you may use as the reviewer.
+  If you then fix a finding, have a new reviewer read the fix. "After the last
+  round" in the brief below describes that read and its verdict. If that
+  reviewer finds another problem that matters, fix it, and have a new reviewer
+  read the new fix.
+- **Each round reads the work as the last round left it.** After every
   round, make the changes, then start the next round. The only way to stop early
   is a round in which the reviewer gives the verdict "nothing needs changing".
   The verdict is the reviewer's call, never yours. You decide what to do about
@@ -102,23 +115,23 @@ nothing else.
   nothing, the count carries on. If they overrule one of your decisions, or
   volunteer guidance of their own that changes the work under review, the count
   starts again from zero. Guidance that leaves that work untouched does not
-  restart it. After the third round, you make the judgment call on what is still
+  restart it. After the last round, you make the judgment call on what is still
   open (see "After the last round"). Decide whether the remaining findings need
   fixing. Then decide whether to get more reviews or commit the change as it
   stands. Tell the person what you decided; they can still object, and their
-  input on the work starts three fresh rounds. If a finding would change a
+  input on the work starts the rounds over. If a finding would change a
   decision the person made, wait for their answer before you act on it. More
-  rounds than three never hurt.
+  rounds never hurt.
 - **List the passages about your subject.** See
   [Passages about the subject of your work](llm-agents.md#passages-about-the-subject-of-your-work)
   for how to find them. When you run
   `write-review-brief.py`, add `--passages` and the path of the file with the
   list. If you found no passage, or if that rule does not cover your work, write
   the word `none` instead of the path. The script copies the list into the brief.
-- **Pass on the earlier findings.** Write one file for the second reviewer and
-  another file for the third reviewer. When you run `write-review-brief.py`, add
-  `--source` and the path of the file for that reviewer. The script copies the
-  file into the brief.
+- **Pass on the earlier findings.** If your work gets three rounds, write one
+  file for the second reviewer and another file for the third reviewer. When you
+  run `write-review-brief.py`, add `--source` and the path of the file for that
+  reviewer. The script copies the file into the brief.
   - If you did not act on one of the first reviewer's findings, put that finding
     in the file for the second reviewer. Copy the finding word for word. Do not
     explain why you did not act on it. The second reviewer confirms or rejects
@@ -126,9 +139,10 @@ nothing else.
   - Put the full replies of the first and the second reviewer in the file for the
     third reviewer. Do not tell the third reviewer which findings you acted on or
     why.
-- **Keep each round's fixes small.** If you make any edit at all, the whole
-  change is reviewed again. If fixing a minor finding is not worth another
-  review, leave the finding as it is.
+- **Keep each round's fixes small.** If your work gets three rounds, the next
+  round reads the whole change again, even after a tiny edit. An edit after the
+  last round needs a new reviewer too, who reads only the edit. If fixing a
+  minor finding is not worth another review, leave the finding as it is.
 - **Keep the change the same size.** Your own new ideas that arrive during
   review go in a change of their own when they can stand alone, not into
   the one under review.
@@ -645,20 +659,21 @@ leave it out, and if nothing is left, say so plainly.
    unreviewed commit is refused) and that every known caller still parses
    (`python3 scripts/tests/test-review-gate-callers.py`).
 
-**After the last round.** When findings that matter are still open after
-the third round of an agent's work, the lead agent (the agent that did the
-work and runs the review rounds) judges whether they need fixing and
-whether the change gets more rounds or goes in as it stands. To go in as
-it stands, the lead writes down why each open finding needs no fix or no
-further round. A fresh reviewer is given this brief, the third round's report,
-the tree the third round reviewed, that written call, and the staged tree. It
-reads in full whatever changed since the third round, and checks that the
-call answers every open finding and that nothing else changed; it does not
-judge the rest of the work again. Then it ends with "Review verdict: judgment
-call recorded (tree TREE, base BASE)". If the owner approved the change instead,
-the reviewer is given the owner's exact words and checks that they approve
-exactly this change, then ends with "Review verdict: owner approved as it stands
-(tree TREE, base BASE)".
+**After the last round.** When findings that matter are still open after the
+last round of an agent's work (the third round, or the only round for
+process work), the lead agent (the agent that did the work and runs the
+review rounds) judges whether they need fixing and whether the change gets
+more rounds or goes in as it stands. To go in as it stands, the lead writes
+down why each open finding needs no fix or no further round. A fresh
+reviewer is given this brief, the reports of all the rounds, the tree the
+last round reviewed, that written call, and the staged tree. It reads in
+full whatever changed since the last round, and looks for new problems there.
+It checks that the call answers every open finding and that nothing else
+changed; it does not judge the rest of the work again. Then it ends with "Review verdict: judgment call recorded
+(tree TREE, base BASE)". If the owner approved the change instead, the
+reviewer is given the owner's exact words and checks that they approve
+exactly this change, then ends with "Review verdict: owner approved as it
+stands (tree TREE, base BASE)".
 
 ---
 

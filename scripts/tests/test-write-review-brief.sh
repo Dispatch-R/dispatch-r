@@ -49,8 +49,9 @@ git config dispatchr.agent false
 mkdir -p docs/process scripts
 cp "$root/docs/process/review.md" docs/process
 cp "$root/scripts/write-review-brief.py" "$root/scripts/changed-assertions.py" scripts
-cp "$root/scripts/check-repeated-names.py" scripts
+cp "$root/scripts/check-repeated-names.py" "$root/scripts/find-shipping-files.py" scripts
 cp "$root/scripts/run-for-agents.sh" "$root/scripts/run-checks.sh" scripts
+echo "# No file is protected." >docs/process/protected-files.txt
 echo one >notes.md
 git add . && git commit -q -m base
 base=$(git rev-parse HEAD)
@@ -63,7 +64,8 @@ echo "The owner's words: a stop is never refused." >"$out/words"
 echo "Add a line" >"$out/commit"
 echo "The plan" >"$out/plan.md"
 echo "The private words" >"$out/terms.md"
-echo "The report of the third round" >"$out/report"
+echo "The report of the first round" >"$out/report-1"
+echo "The report of the last round" >"$out/report-2"
 echo "The decision about each open finding" >"$out/call"
 echo "Comment read: every sentence passes (tree $tree)" >"$out/passed"
 printf '> The cars are\n> moved.\nWhich cars?\n\nComment read: changes needed (tree %s)\n' "$tree" >"$out/marked"
@@ -135,8 +137,10 @@ for option in --message --source --note --private-terms --index; do
     refused "$out/no-such-file is not a file" --comment-read "$out/passed" "$option" "$out/no-such-file"
     refused "$out is not a file" --comment-read "$out/passed" "$option" "$out"
 done
-refused "$out/no-such-file is not a file" --comment-read "$out/passed" --after-third "$out/no-such-file" "$base" "$out/call"
-refused "$out/no-such-file is not a file" --comment-read "$out/passed" --after-third "$out/report" "$base" "$out/no-such-file"
+refused "$out/no-such-file is not a file" --comment-read "$out/passed" --report "$out/no-such-file" --after-last-round "$base" "$out/call"
+refused "$out/no-such-file is not a file" --comment-read "$out/passed" --report "$out/report-1" --after-last-round "$base" "$out/no-such-file"
+refused "together" --comment-read "$out/passed" --after-last-round "$base" "$out/call"
+refused "together" --comment-read "$out/passed" --report "$out/report-1"
 said=$(python3 scripts/write-review-brief.py file no-such-file --type "a plan" --out "$out/refused.md" 2>&1) &&
     fail "The script wrote a brief for a file that does not exist: $said"
 
@@ -334,9 +338,11 @@ has "ast_grep_py is missing" message
 has "pip install -r tools/requirements-dev.txt" message
 cp "$root/scripts/changed-assertions.py" scripts
 
-brief change --type "a note" --comment-read "$out/passed" --after-third "$out/report" "$base" "$out/call"
-has "the check after the third round" brief.md
-has "$out/report" brief.md
+brief change --type "a note" --comment-read "$out/passed" --report "$out/report-1" --report "$out/report-2" --after-last-round "$base" "$out/call"
+has "the check after the last round" brief.md
+has "$opening" brief.md
+has "\`$out/report-1\`, \`$out/report-2\`" brief.md
+has "about the tree $base" brief.md
 has "$out/call" brief.md
 has "the file quotes the owner" brief.md
 lacks "Those decisions are in" brief.md
@@ -436,6 +442,8 @@ git stash -q
 refused "git add" --message "$out/message-1" --no-description
 git stash pop -q --index
 
+git add .
+without_hooks=$(git write-tree)
 cat >.pre-commit-config.yaml <<'END'
 repos:
   - repo: local
@@ -464,6 +472,17 @@ brief change --type "a note" --comment-read "$out/passed" --message "$out/commit
 has "[The git command that shows the entries" brief.md
 has "the commit message in \`$out/commit\`. Run every command from the folder \`$(pwd)\`. $by_agent" brief.md
 has '- notes.md: "one"' brief.md
+
+# For an agent, the script prints how many rounds of review the change needs. A
+# change to run.sh needs three rounds. A change to only .pre-commit-config.yaml
+# needs one round. The brief has to give that number, or the reviewer may ask
+# for more rounds.
+has "needs three rounds of review because of these files:" message
+has "  run.sh" message
+lacks "one round of review" brief.md
+brief change --type "a note" --comment-read "$out/passed" --passages none --base "$without_hooks"
+has "gets one round of review (requirement PROJ-6)" message
+has "$by_agent This change is only process work" brief.md
 has "Search the project's Markdown files yourself" brief.md
 brief file notes.md --type "a plan" --passages none
 no_blank
@@ -495,8 +514,8 @@ has "the file \`notes.md\`. Run every command from the folder \`$(pwd)\`. $by_ag
 CLAUDE_CODE_CHILD_SESSION=0 brief file notes.md --type "a plan"
 lacks "$by_agent" brief.md
 
-said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --after-third "$out/report" "$base" --out "$out/brief.md" 2>&1) &&
-    fail "--after-third needs three values. The test gave it only two, and the script did not report an error: $said"
+said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --report "$out/report-1" --after-last-round "$base" --out "$out/brief.md" 2>&1) &&
+    fail "--after-last-round needs two values. The test gave it only one, and the script did not report an error: $said"
 
 said=$(python3 scripts/write-review-brief.py change --type "two
 lines" --comment-read "$out/passed" --out "$out/brief.md" 2>&1) && fail "The script accepted a --type with two lines in it: $said"

@@ -890,6 +890,14 @@ repos:
         pass_filenames: false
         files: ^scripts/(name-models\.py|tests/test-name-models\.py)$
 
+      - id: find-shipping-files-tests
+        alias: program-tests
+        name: the tests of find-shipping-files.py
+        entry: python3 scripts/tests/test-find-shipping-files.py
+        language: unsupported
+        pass_filenames: false
+        files: ^(scripts/(find-shipping-files\.py|tests/test-find-shipping-files\.py)|\.dockerignore)$
+
       - id: open-pull-request-tests
         alias: program-tests
         name: the tests of open-pull-request.py
