@@ -8,7 +8,7 @@ name: Tests of the screen checker
 on:
   push:
     branches: [main]
-    paths:
+    paths: &tested-files
       - tools/screen-check/**
       - "!tools/screen-check/README.md"
       - crates/dispatchrr-web-shell/src/frame.css
@@ -19,16 +19,7 @@ on:
       - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml
   pull_request:
-    paths:
-      - tools/screen-check/**
-      - "!tools/screen-check/README.md"
-      - crates/dispatchrr-web-shell/src/frame.css
-      - crates/jmri-records/tests/layouts/mega.jmri/**
-      - docs/ROADMAP.md
-      - docs/design/ux-foundation.md
-      - .agents/agents/phone-tester.md
-      - .claude/agents/phone-tester.md
-      - .github/workflows/screen-check-tests.yml
+    paths: *tested-files
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:

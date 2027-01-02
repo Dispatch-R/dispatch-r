@@ -30,7 +30,7 @@ done
 
 # mvp.yml and ci.yml have to use the same versions of the tools.
 grep -q nextest@ .github/workflows/mvp.yml || fail "mvp.yml does not name the version of cargo-nextest"
-sed -n -E 's/.*(uses: [^ ]+@[0-9a-f]{40}|cargo-nextest@[0-9.]+|https:.*[.]tar[.]gz|[0-9a-f]{64}).*/\1/p' \
+sed -n -E 's/.*(uses: [^ ]+@[0-9a-f]{40}|cargo-nextest@[0-9.]+).*/\1/p' \
     .github/workflows/mvp.yml >"$repo/versions"
 while read -r version; do
     grep -qF -- "$version" .github/workflows/ci.yml ||

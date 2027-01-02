@@ -283,6 +283,11 @@ on its own from the repository root:
   `tools/screen-check/lint/eslint-suppressions.json` counts the older functions
   still to be split.
 - Copy and paste: `npx --prefix tools/screen-check/lint jscpd` ([jscpd](https://github.com/kucherenko/jscpd)) fails if any block is duplicated.
+  To look for copied steps in the workflows, run
+  `npx --prefix tools/screen-check/lint jscpd --format yaml --min-tokens 50 .github/workflows`.
+  To use a step again in the same
+  workflow, give it a name with `&` and repeat it with `*`. If two workflows need
+  the same commands, put them in a script.
 - [Node](https://nodejs.org/) package licenses: `(cd tools/screen-check/lint && npx --no-install licensee --errors-only)`
   ([licensee](https://github.com/jslicense/licensee.js)) checks them against
   `tools/screen-check/lint/.licensee.json`.

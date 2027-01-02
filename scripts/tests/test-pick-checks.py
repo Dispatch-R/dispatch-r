@@ -108,7 +108,7 @@ CASES = [
     ("scripts/tests/test-review-gate.py", {"tools-lint"}),
     ("scripts/comment-density/README.md", {"rust-steps", "tools-lint"}),
     (".github/workflows/ci.yml", EVERY_CHECK),
-    (".github/workflows/risk.yml", {"workflows"}),
+    (".github/workflows/risk.yml", {"workflows", "tools-lint"}),
     (".pre-commit-config.yaml", set()),
     (".vale/DispatchR/OldBehavior.yml", set()),
     ("a-new-file.toml", EVERY_CHECK),
