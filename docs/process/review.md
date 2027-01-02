@@ -762,9 +762,9 @@ every sentence in them. Skip the lines that a tool or a form adds, such as
 
 [the commit messages and the description]
 
-Do not open the source code of JMRI, DCC-EX, or any other copyleft program. Do not
-open any copy of that code on the web or on a computer. If you opened such code by
-mistake, say so in your reply.
+Do not open the source code of JMRI, DCC-EX, or any other program whose code we
+may not use. Do not open any copy of that code on the web or on a computer. If
+you opened such code by mistake, say so in your reply.
 
 Mark every sentence that:
 

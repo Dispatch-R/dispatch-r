@@ -149,8 +149,8 @@ used to check files we write in JMRI's formats.
   matches its behavior where that helps users. File formats, protocols,
   algorithms, and behavior can be matched freely.
 - Never translate code line by line from JMRI,
-  [DCC-EX](https://dcc-ex.com/)'s firmware, or any other copyleft project, and
-  never copy their structure, comments, or text.
+  [DCC-EX](https://dcc-ex.com/)'s firmware, or any other project with an
+  incompatible license, and never copy their structure, comments, or text.
 - If you match JMRI or any other program with an incompatible license, work in
   two separate steps. A license is incompatible if it does not let us use the
   program's code in Dispatch-R. The licenses of JMRI and DCC-EX are two examples.
