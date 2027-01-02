@@ -108,6 +108,8 @@ CASES = [
     ("scripts/tests/test-review-gate.py", {"tools-lint"}),
     ("scripts/comment-density/README.md", {"rust-steps", "tools-lint"}),
     (".github/workflows/ci.yml", EVERY_CHECK),
+    ("scripts/pick-checks.py", EVERY_CHECK - {"advisories", "container", "mutants-diff", "windows"}),
+    ("scripts/check-opened-files.py", EVERY_CHECK - {"advisories", "container", "mutants-diff", "windows"}),
     (".github/workflows/risk.yml", {"workflows", "tools-lint"}),
     (".pre-commit-config.yaml", set()),
     (".vale/DispatchR/OldBehavior.yml", set()),
@@ -784,7 +786,9 @@ class ThisRepository(unittest.TestCase):
         )
         found = set()
         for check in sorted(EVERY_CHECK):
-            text = str(steps_of(check))
+            # check-opened-files.py and pick-checks.py name many files that they never open.
+            # CASES has the two scripts, so this test can leave them out.
+            text = str([step for step in steps_of(check) if "check-opened-files.py" not in step.get("run", "")])
             if check in pick_checks.RUST_BUILDS | {"speed"}:
                 text += crates
             elif check == "web-page-build":

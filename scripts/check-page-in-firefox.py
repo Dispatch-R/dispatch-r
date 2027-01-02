@@ -59,8 +59,10 @@ WASM_BINDGEN = re.compile(r'name = "wasm-bindgen"\nversion = "([^"]+)"')
 # installs both programs. The numbers are the versions that dx 0.7.10 asks for. If you
 # change the version of dx in scripts/install-dx.sh, change these numbers too.
 NODE_TOOLS = ("esbuild@0.27.3", "binaryen@129.0.0")
-# If one of these files changes, the check runs again. The list has every file that starts
-# the job web-page-build in scripts/pick-checks.py, and the files that this script uses.
+# If one of these files changes, the check runs again. The list has the files that this
+# script uses, and every file that starts the job web-page-build in scripts/pick-checks.py.
+# It leaves out pick-checks.py and check-opened-files.py, because they cannot change the
+# page.
 PAGE_FILES = (
     *("crates", "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain.toml", "tools/screen-check"),
     *("docs/design/ux-foundation.md", ".github/workflows/ci.yml"),

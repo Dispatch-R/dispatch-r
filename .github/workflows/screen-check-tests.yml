@@ -18,6 +18,7 @@ on:
       - .agents/agents/phone-tester.md
       - .claude/agents/phone-tester.md
       - .github/workflows/screen-check-tests.yml
+      - scripts/check-opened-files.py
   pull_request:
     paths: *tested-files
   schedule:
@@ -57,6 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: python scripts/check-opened-files.py start
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "^22.22.2"
@@ -70,3 +72,10 @@ jobs:
           path: ~/.cache/screencheck
           key: phone-font-${{ hashFiles('tools/screen-check/screencheck/phone_font.py') }}
       - run: python -m unittest discover tools/screen-check/tests -p "test_[$LETTERS]*.py"
+      # If someone changes the README, a commit hook runs the one test that
+      # reads it. The README does not have to start this workflow too.
+      - name: Check that each file that this job read can start the job
+        run: >-
+          python scripts/check-opened-files.py compare-paths
+          .github/workflows/screen-check-tests.yml
+          --tested-elsewhere tools/screen-check/README.md

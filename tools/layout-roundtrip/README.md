@@ -52,7 +52,8 @@ folders, the tool leaves the change out of the report. If a car or a locomotive
 never had a color, JMRI 5.18 gives it the color Black. The tool also leaves this change to the
 edited folder out of the report, whichever release made the change.
 
-If a pull request changes the code that writes JMRI's files, [GitHub](https://github.com/)
+If a pull request changes the code that writes JMRI's files, or the version of
+[Rust](https://www.rust-lang.org/) or of a crate, [GitHub](https://github.com/)
 runs this check. The check uses a copy of the sample layout. It runs with JMRI 5.2, 5.16,
 and the newest release. See `.github/workflows/layout-round-trip.yml`.
 

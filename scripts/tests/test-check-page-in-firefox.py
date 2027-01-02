@@ -437,8 +437,10 @@ class CheckPageInFirefox(unittest.TestCase):
 
 class ThisRepository(unittest.TestCase):
     def test_a_change_to_any_file_of_the_page_starts_the_check_again(self):
+        # The job web-page-build also runs these two scripts, but they cannot change the page.
+        not_on_the_page = {"scripts/check-opened-files.py", "scripts/pick-checks.py"}
         for patterns, checks in pick_checks.READERS:
-            for pattern in patterns if "web-page-build" in checks else ():
+            for pattern in set(patterns) - not_on_the_page if "web-page-build" in checks else ():
                 path = Path(pattern.removesuffix("/*"))
                 with self.subTest(pattern):
                     self.assertTrue(any(path.is_relative_to(listed) for listed in firefox.PAGE_FILES))
