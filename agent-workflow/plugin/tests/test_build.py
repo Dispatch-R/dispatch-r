@@ -29,6 +29,8 @@ folder = "handoffs"
 [long_threads]
 folder = "sizes"
 most_tokens = 200000
+[working_threads]
+folder = "threads"
 [reviewers]
 check = true
 [reminder]
@@ -90,9 +92,9 @@ class Plugin(unittest.TestCase):
     def test_each_hook_runs_and_shows_the_note(self):
         plugin = self.installed()
         hooks = json.loads((plugin / "hooks/hooks.json").read_text())["hooks"]
-        self.assertEqual(
-            set(hooks), {"PreToolUse", "Stop", "SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure"}
-        )
+        after_an_action = {"PostToolUse", "PostToolUseFailure"}
+        at_an_end = {"Stop", "StopFailure", "Interrupt"}
+        self.assertEqual(set(hooks), after_an_action | at_an_end | {"PreToolUse", "SessionStart", "UserPromptSubmit"})
         self.assertEqual(self.run_hook(plugin, "SessionStart", PUSH), "")
         self.assertEqual(self.run_hook(plugin, "UserPromptSubmit", PUSH), "")
         self.assertIn("red boxcars", self.run_hook(plugin, "PostToolUse", PUSH))
@@ -198,7 +200,7 @@ class Plugin(unittest.TestCase):
         with zipfile.ZipFile(self.folder / "plugin.zip") as made:
             names = set(made.namelist())
         hooks = ("check_call", "long_threads", "owner_words", "pile", "remind", "settings", "show_notes", "usage_limit")
-        programs = {f"hooks/{name}.py" for name in (*hooks, "find_words", "handoff")}
+        programs = {f"hooks/{name}.py" for name in (*hooks, "find_words", "handoff", "working_threads")}
         others = {".claude-plugin/plugin.json", "README.md", "hooks/hooks.json", "hooks/settings.toml"}
         self.assertEqual(names, programs | others)
 

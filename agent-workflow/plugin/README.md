@@ -9,9 +9,10 @@ the plugin can check that somebody has done the steps that come first, such as
 choosing a model. If an agent sends a message to a thread with a long
 conversation, the plugin can ask whether the message has new work. If a usage
 limit of Claude is nearly reached, the plugin can make new agents wait. The
-plugin can also remind an agent of work that is ready to start. The plugin works
-in [Claude Code](https://claude.com/product/claude-code). In every other tool,
-you can read and write notes with `hooks/pile.py`.
+plugin can also remind an agent of work that is ready to start, and write down
+which threads are working. The plugin works in [Claude
+Code](https://claude.com/product/claude-code). In every other tool, you can read
+and write notes with `hooks/pile.py`.
 
 On this page, a thread is one session of an agent, and the coordinator is the
 agent that starts the threads.
@@ -259,6 +260,29 @@ shows them.
   run costs four short answers of the smallest Claude model. The program cannot
   test the main chat of a project on claude.ai. After you upload a new version of
   the plugin, look there for a reminder while a piece of work can start.
+
+## A list of the working threads
+
+If you have a page that shows the work of your project, the page can also show
+which threads are working now. No agent has to look that up, because each thread
+writes it down by itself. To turn this on, name a folder in the table
+`[working_threads]` of the settings. The table `[long_threads]` has to name a
+folder too, because the plugin reads the title of a thread from there after the
+thread has paused for a long time. The list works only in a project on claude.ai.
+
+- **What the page reads:** the file `all.json` in that folder. The text at the top
+  of `hooks/working_threads.py` describes the file.
+- **When a thread is in the list:** from the moment when it gets a message until
+  it ends its turn. If a command or a helper still runs in the background, the
+  thread stays in the list with the mark `waits`. While a thread waits for a
+  command, its time in the list stays the same.
+- **If the computer of a thread stops in the middle of the work:** the thread
+  stays in the list for a day. Your page can leave out such a thread,
+  because its time in the list is old. We leave out a working thread after 20
+  minutes, and a thread with the mark `waits` after two hours. The plugin updates
+  the time after an action of the thread, but at most once in five minutes. A
+  long command can make the time older than that.
+- **The main chat** is never in the list.
 
 ## The file of the owner's messages
 
