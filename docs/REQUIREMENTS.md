@@ -939,7 +939,11 @@ change any of them, but nobody reopens one without asking.
 - Code that matches JMRI is written from a description of what JMRI does, put
   in our own words first, never with JMRI's source open beside it (RULE-3).
   The review looks hardest for structure that mirrors JMRI's in the three
-  places it is likeliest: building trains, programming decoders, dispatching.
+  places it is likeliest: building trains, programming decoders, dispatching. If
+  our code has to match any other program with an incompatible license, such as
+  DCC-EX, we first describe in our own words what that program does. We write
+  the code from that description, with the program's source closed. A license is
+  incompatible if it does not let us use the program's code in Dispatch-R.
 - Whether Dispatch-R's scripting interface may use the same names and calls as
   JMRI's is a license question, to be settled before that interface is
   designed (AUTO-5).

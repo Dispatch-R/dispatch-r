@@ -1,9 +1,12 @@
 # Reference descriptions
 
-This folder holds descriptions of what [JMRI](https://www.jmri.org/) and the
-protocols do, in our own words. Code that has to match them is written from
-these descriptions, with JMRI's source closed. To write a description,
-follow the steps under "JMRI: match it, never copy it" in
+This folder holds descriptions of what [JMRI](https://www.jmri.org/), other
+programs, and the protocols do, in our own words. Code that has to match them is
+written from these descriptions. If a program has an incompatible license, its
+source stays closed while we write that code. A license is incompatible if it
+does not let us use the program's code in Dispatch-R. The licenses of JMRI and
+[DCC-EX](https://dcc-ex.com/) are two examples. To write a description of any
+program, follow the steps under "JMRI: match it, never copy it" in
 [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 Describe how the program behaves, and leave out how its classes are arranged.
