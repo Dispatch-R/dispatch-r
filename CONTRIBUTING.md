@@ -17,7 +17,7 @@ here. Nothing depends on a tool or a note you do not have.
 | [AI_POLICY.md](AI_POLICY.md) | How LLMs may be used here |
 | [AGENTS.md](AGENTS.md) | Extra instructions for LLM coding agents |
 | [agent-workflow/](agent-workflow/README.md) | The methods that LLM agents use on this project. You can copy them. If you use no LLM, you can skip the folder. |
-| [docs/reference/](docs/reference/README.md) | Descriptions of what [JMRI](https://www.jmri.org/) and the protocols do. If our code has to behave the same way, we write that code from these descriptions. |
+| [docs/reference/](docs/reference/README.md) | Descriptions of what [JMRI](https://www.jmri.org/), other programs, and the protocols do. If our code has to behave the same way, we write that code from these descriptions. |
 | `crates/` | The code. One folder per crate. |
 
 Consider the [guiding principles](docs/VISION.md#guiding-principles) first in
@@ -151,18 +151,21 @@ used to check files we write in JMRI's formats.
 - Never translate code line by line from JMRI,
   [DCC-EX](https://dcc-ex.com/)'s firmware, or any other copyleft project, and
   never copy their structure, comments, or text.
-- The way to work, in two separate steps:
-  1. Write down what JMRI does, in your own words: a short specification.
-     Draw it from JMRI's help pages, its sample files, its file-format
+- If you match JMRI or any other program with an incompatible license, work in
+  two separate steps. A license is incompatible if it does not let us use the
+  program's code in Dispatch-R. The licenses of JMRI and DCC-EX are two examples.
+  1. Write down what the program does, in your own words: a short specification.
+     Draw it from the program's help pages, its sample files, its file-format
      definitions, the published protocol specifications, and from running it.
-     Reading its source to settle a question is allowed at this step. Describe
-     what the program does, not how its classes are arranged, and keep the
-     result in `docs/reference/`, where it is reviewed like anything else.
-  2. Write the Rust from that specification, with JMRI's source closed.
+     If the license allows it, you may read the program's published source at
+     this step to settle a question. Describe what the program does, not how its
+     classes are arranged, and keep the result in `docs/reference/`, where it is
+     reviewed like anything else.
+  2. Write the Rust from that specification, with the program's source closed.
 
   It helps if one person does the first step and another the second. If one
   person does both, they do them at different times. Either way, the code is
-  never written with JMRI's source open beside it.
+  never written with the other program's source open beside it.
 - JMRI's original files, such as its decoder definitions, are never copied
   into this repository. Definitions converted from them follow the credit
   rule above.

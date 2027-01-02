@@ -36,8 +36,10 @@ you need only the section "Rules that always apply".
   exception, which is for updates from
   [Dependabot](https://docs.github.com/code-security/dependabot).
 - **Never copy or translate the code of JMRI,** [DCC-EX](https://dcc-ex.com/),
-  or any other copyleft project. If you have opened JMRI's source for one part
-  of the work, do not write the code for that part.
+  or any other program with an incompatible license. A license is incompatible if
+  it does not let us use the program's code in Dispatch-R. If you have opened the
+  source of such a program for one part of the work, do not write the code for
+  that part.
 - **Do not write `unsafe` code.** If only `unsafe` code would work, stop and ask
   the project's owner.
 - **Never weaken a test or a check to get past it.** Fix the problem that it
@@ -82,7 +84,7 @@ else](docs/process/llm-agents.md#the-project-and-the-person-you-are-working-for)
 | Change code, a test, a script, or a dependency | [CODE_QUALITY.md](CODE_QUALITY.md), [Wording](docs/process/llm-agents.md#wording), the [rules](CONTRIBUTING.md#the-rules), the [steps for every change](CONTRIBUTING.md#steps-for-every-change), and the [requirements](docs/REQUIREMENTS.md) and [decision records](docs/architecture/README.md) about your subject |
 | Change a document, or a rule of the project | [CODE_QUALITY.md](CODE_QUALITY.md), [Wording](docs/process/llm-agents.md#wording), [the rules](CONTRIBUTING.md#the-rules) in CONTRIBUTING.md, the [accessibility checklist](docs/process/accessibility-checklist.md), and [how to search for passages](docs/process/llm-agents.md#passages-about-the-subject-of-your-work) |
 | Change a screen or a mockup | The [accessibility checklist](docs/process/accessibility-checklist.md), step 1 of the [steps for every change](CONTRIBUTING.md#steps-for-every-change), and the record on [translation](docs/architecture/0002-translation.md) |
-| Match something that JMRI does | [JMRI: match it, never copy it](CONTRIBUTING.md#jmri-match-it-never-copy-it) and [Matching JMRI](docs/process/llm-agents.md#matching-jmri) |
+| Match something that JMRI or another program does | [JMRI: match it, never copy it](CONTRIBUTING.md#jmri-match-it-never-copy-it) and [Matching JMRI](docs/process/llm-agents.md#matching-jmri) |
 | Change a protected file | [Protected code](CONTRIBUTING.md#protected-code) and the [steps for agents](docs/process/llm-agents.md#protected-code) |
 | Set up a clone | [Your own folder](docs/process/llm-agents.md#your-own-folder) |
 | Ask for a review, or commit | The [steps for every change](CONTRIBUTING.md#steps-for-every-change), [Review](docs/process/llm-agents.md#review), and [Committing](docs/process/llm-agents.md#committing). From the page on how work is reviewed, read only two sections. Read [If you did the work](docs/process/review.md#if-you-did-the-work). Read [The comment read](docs/process/review.md#the-comment-read) down to the line "Copy from here down". If findings are still open after the third review, also read the paragraph "After the last round" in [the brief](docs/process/review.md#the-brief). If you change the review gate or its hooks, also read the paragraph in that brief that begins "When the work changes the gate". |

@@ -101,11 +101,13 @@ of other words for the same idea, and search for them yourself.
 ## Matching JMRI
 
 CONTRIBUTING.md splits the work into writing down what
-[JMRI](https://www.jmri.org/) does, and then writing the code from that. A
-different agent does each step. An agent remembers what it has read. If an agent
-has opened JMRI's source for one part of the work, that agent must not write the
-code for that part. The agent that writes the code gets the written description
-and nothing from JMRI's source.
+[JMRI](https://www.jmri.org/) does, and then writing the code from that. Follow
+the same two steps for every other program with an incompatible license, such as
+[DCC-EX](https://dcc-ex.com/). A different agent does each step. An agent
+remembers what it has read. If an agent has opened the program's source for one
+part of the work, that agent must not write the code for that part. The agent
+that writes the code gets the written description and nothing from the program's
+source.
 
 ## Wording
 
