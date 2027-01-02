@@ -420,7 +420,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+      # pip (https://pip.pypa.io/) asks Rust (https://www.rust-lang.org/) for
+      # its version, and Rust then reads rust-toolchain.toml. This job does not
+      # need that file. With RUSTUP_TOOLCHAIN, Rust does not read it.
       - run: pip install -r tools/requirements-dev.txt
+        env:
+          RUSTUP_TOOLCHAIN: stable
       - run: vulture tools/ scripts/ agent-workflow/ --min-confidence 80 --exclude node_modules
       # The next steps run Node tools. Their versions are pinned in
       # tools/screen-check/lint/package.json, and Dependabot updates them.
