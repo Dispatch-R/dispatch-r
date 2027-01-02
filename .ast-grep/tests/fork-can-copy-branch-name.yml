@@ -1,0 +1,234 @@
+id: fork-can-copy-branch-name
+invalid:
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      draft:
+        if: ${{ !startsWith(github.event.workflow_run.head_branch, 'back-out/') }}
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      back-out:
+        if: >-
+          (github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'CI') ||
+          (github.event.workflow_run.event == 'pull_request' &&
+          startsWith(github.event.workflow_run.head_branch, 'back-out/'))
+        steps:
+          - run: check
+  # The job also runs for a fork whose branch has the right name.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      publish:
+        if: github.event.workflow_run.head_repository.full_name == github.repository || github.event.workflow_run.head_branch == 'main'
+        steps:
+          - run: check
+  # In the next four examples, one side of `||` does not test the repository.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      back-out:
+        if: >-
+          (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) ||
+          (github.event.workflow_run.event == 'pull_request' &&
+          startsWith(github.event.workflow_run.head_branch, 'back-out/'))
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      back-out:
+        if: >-
+          (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success') ||
+          github.event.workflow_run.head_branch == 'main'
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      back-out:
+        if: >-
+          github.event.workflow_run.head_branch == 'main' ||
+          (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success')
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      back-out:
+        if: >-
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          (github.event.workflow_run.event == 'push') ||
+          (github.event.workflow_run.event == 'pull_request' &&
+          startsWith(github.event.workflow_run.head_branch, 'back-out/'))
+        steps:
+          - run: check
+  # The condition on the first step does not cover the second step.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      publish:
+        steps:
+          - if: github.event.workflow_run.head_repository.full_name == github.repository
+            run: first
+          - if: "'main' == github.event.workflow_run.head_branch"
+            run: second
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      publish:
+        steps:
+          - run: check
+            env:
+              PUBLISH: ${{ contains(fromJSON('["main", "next"]'), github.event.workflow_run.head_branch) }}
+  # The filter also lets a fork through if its branch is named `main`.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+        branches: [main]
+    jobs:
+      publish:
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run: { workflows: [CI], branches-ignore: ['back-out/**'] }
+    jobs:
+      guarded:
+        if: github.event.workflow_run.head_repository.full_name == github.repository
+        steps:
+          - run: check
+      draft:
+        if: github.event.workflow_run.conclusion == 'failure'
+        steps:
+          - run: check
+valid:
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      draft:
+        if: >-
+          github.event.workflow_run.event == 'pull_request' && !(
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          startsWith(github.event.workflow_run.head_branch, 'back-out/'))
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      publish:
+        if: github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
+        steps:
+          - run: check
+  # This condition also skips the job only for our own `back-out/` branches.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      draft:
+        if: github.event.workflow_run.head_repository.full_name != github.repository || !startsWith(github.event.workflow_run.head_branch, 'back-out/')
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      back-out:
+        if: >-
+          github.event.workflow_run.head_repository.full_name == github.repository && (
+          (github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'CI') ||
+          (github.event.workflow_run.event == 'pull_request' &&
+          startsWith(github.event.workflow_run.head_branch, 'back-out/')))
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      back-out:
+        if: >-
+          (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'next') &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        steps:
+          - run: check
+  # The condition on the job covers its steps.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      publish:
+        if: github.event.workflow_run.head_repository.full_name == github.repository
+        steps:
+          - if: github.event.workflow_run.head_branch == 'main'
+            run: check
+  # A push to a fork starts no workflow in this repository.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+        branches: [main]
+    jobs:
+      publish:
+        if: github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+        steps:
+          - run: check
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+        branches: [main]
+    jobs:
+      publish:
+        if: github.event.workflow_run.head_repository.full_name == github.repository
+        steps:
+          - run: check
+  # This step only prints the name.
+  - |
+    on:
+      workflow_run:
+        workflows: [CI]
+    jobs:
+      report:
+        steps:
+          - run: echo "$BRANCH"
+            env:
+              BRANCH: ${{ github.event.workflow_run.head_branch }}
+  # Only someone who can push to this repository can start this workflow.
+  - |
+    on:
+      push:
+        branches: [main]
+    jobs:
+      publish:
+        if: github.ref_name == 'main'
+        steps:
+          - run: check

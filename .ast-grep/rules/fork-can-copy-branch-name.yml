@@ -1,0 +1,72 @@
+# The event `workflow_run` starts a workflow after another workflow ends. The
+# other workflow may have tested a pull request from a fork. Whoever owns the
+# fork chooses the name of its branch, and can give it the name of one of our
+# branches. A condition that looks only at the name then treats the fork's branch
+# as ours.
+#
+# The `branches` filter of `workflow_run` also looks only at the name. If a
+# workflow uses that filter, each job needs a condition that tests the
+# repository.
+#
+# A condition that accepts only runs started by a push is also safe, because a
+# push to a fork starts no workflow in this repository.
+id: fork-can-copy-branch-name
+language: yaml
+severity: error
+message: In the `if` of this job or step, also test `github.event.workflow_run.head_repository.full_name == github.repository`, and join the two tests with `&&`. A fork can give its branch the same name as one of ours.
+files: [.github/workflows/*.yml]
+utils:
+  if-tests-repository:
+    kind: block_mapping_pair
+    all:
+      - has: { field: key, regex: ^if$ }
+      - has:
+          field: value
+          any:
+            # The condition has no `||`.
+            - regex: github\.event\.workflow_run\.(head_repository\.full_name\s*==\s*github\.repository\b|event\s*==\s*'push')
+              not: { regex: '\|\|' }
+            # Each `||` is inside parentheses, and the test of the repository is
+            # outside them. The long pattern in the middle matches up to four
+            # pairs of parentheses, one inside the other.
+            - regex: '^([|>][+-]?)?(?:[^()|]|\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\))*github\.event\.workflow_run\.head_repository\.full_name\s*==\s*github\.repository\b(?:[^()|]|\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\))*$'
+rule:
+  kind: block_mapping_pair
+  any:
+    - all:
+        - has:
+            field: value
+            regex: '[!=]=\s*github\.event\.workflow_run\.head_branch|github\.event\.workflow_run\.head_branch\s*[!=]=|\b(startsWith|endsWith|contains)\([^}]*github\.event\.workflow_run\.head_branch'
+            not: { regex: 'head_repository\.full_name\s*!=\s*github\.repository\s*\|\|' }
+            any: [{ kind: flow_node }, { has: { kind: block_scalar } }]
+        - not:
+            inside:
+              stopBy: end
+              kind: block_mapping
+              has: { matches: if-tests-repository }
+    - all:
+        - inside:
+            kind: block_mapping
+            inside:
+              kind: block_node
+              inside:
+                kind: block_mapping_pair
+                has: { field: key, regex: ^jobs$ }
+        - not:
+            has:
+              field: value
+              has:
+                kind: block_mapping
+                has: { matches: if-tests-repository }
+        - inside:
+            stopBy: end
+            kind: document
+            has:
+              stopBy: end
+              any: [{ kind: block_mapping_pair }, { kind: flow_pair }]
+              all:
+                - has: { field: key, regex: ^workflow_run$ }
+                - has:
+                    stopBy: end
+                    any: [{ kind: block_mapping_pair }, { kind: flow_pair }]
+                    has: { field: key, regex: ^branches(-ignore)?$ }
