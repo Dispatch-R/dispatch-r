@@ -748,6 +748,7 @@ on its own from the repository root:
   `python3 scripts/tests/test-check-commit-wording.py` (needs Vale),
   `python3 scripts/tests/test-check-agent-wording.py` (needs Vale),
   `pre-commit run blank-lines-tests --all-files`,
+  `pre-commit run check-open-pull-requests-tests --all-files`,
   `pre-commit run compare-without-comments-tests --all-files`,
   `pre-commit run pick-checks-tests --all-files --hook-stage manual`,
   `pre-commit run repeated-names-tests --all-files`,
@@ -858,6 +859,17 @@ on its own from the repository root:
   stay as they are. If git finds a conflict, the command fails. If your change
   and main both have new code, the command compiles the two together. If an LLM
   agent pushes, a hook does the same for the pushed commit.
+- Other open pull requests: a pull request can add or tighten a check that another
+  open pull request breaks, although each of them passes the checks by itself.
+  `python3 scripts/check-open-pull-requests.py` names the open pull requests that
+  would fail after your last commit merges. If an LLM agent pushes, a hook runs the
+  script and never refuses the push. If neither your change nor an open pull
+  request edits a check, the script ends after about one second. Otherwise, it needs
+  about 20 seconds for each pull request, and it works on four at once. It runs only
+  the quick checks. The script runs the checks of the other pull requests on your
+  computer, before anyone may have reviewed them. For safety, it skips pull requests
+  that come from a fork or that a program opened. The script needs
+  [PyYAML](https://pyyaml.org/).
 - Rust lines with no test: `python3 scripts/check-with-main.py mutants` runs
   [cargo-mutants](https://mutants.rs/) on the lines that you changed. The command
   also needs [cargo-nextest](https://nexte.st), which runs the tests but not the

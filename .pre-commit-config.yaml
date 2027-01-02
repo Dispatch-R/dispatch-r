@@ -853,6 +853,31 @@ repos:
         # If the owner approved a bigger change, this setting shows the owner's words.
         verbose: true
 
+      # A pull request that adds or tightens a check can break another open pull
+      # request, although each of them passes our checks. If an LLM agent pushes, this
+      # hook names the open pull requests that would fail a check after the pushed
+      # commit merges. It never refuses the push.
+      - id: check-open-pull-requests
+        name: open pull requests that would fail after the pushed commit merges
+        entry: sh scripts/run-for-agents.sh python scripts/check-open-pull-requests.py
+        language: python
+        additional_dependencies: [*pyyaml]
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+        # The hook always passes. Without this setting, pre-commit would hide what
+        # the hook found.
+        verbose: true
+
+      - id: check-open-pull-requests-tests
+        alias: program-tests
+        name: the tests of check-open-pull-requests.py
+        entry: python scripts/tests/test-check-open-pull-requests.py
+        language: python
+        additional_dependencies: [*pyyaml]
+        pass_filenames: false
+        files: ^scripts/((check-open-pull-requests|open-pull-request)\.py|tests/test-check-open-pull-requests\.py)$
+
       # If an LLM agent pushes a branch that can change the web page, this hook builds
       # the page and checks it in Firefox (https://www.firefox.com/). If the page does
       # not build, or if Firefox shows a problem, the hook refuses the push.
