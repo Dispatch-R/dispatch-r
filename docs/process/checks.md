@@ -387,6 +387,11 @@ on its own from the repository root:
   pull request, ast-grep refuses a `concurrency` setting that can cancel a run.
   If a workflow also runs in GitHub's merge queue, ast-grep refuses a job or
   a step that needs a pull request and does not check for one.
+  Anyone who copies our repository on GitHub can give a branch the same name as
+  one of ours. If a workflow starts after another workflow (`workflow_run`) and
+  a condition or a filter looks at the name of the branch, ast-grep refuses a
+  job or a step that does not also check the repository. ast-grep cannot see a
+  script that compares the name.
   `pre-commit run ast-grep --all-files` runs it on its own.
 - Names: ast-grep reads the serde attributes in Rust. If an attribute spells a
   name in some other way than `snake_case`, ast-grep refuses it. If serde reads
