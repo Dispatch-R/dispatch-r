@@ -518,6 +518,10 @@ jobs:
   links:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The job downloads the dates that an earlier run saved.
+      actions: read
     steps:
       - *checkout
       # Installed as in the hygiene job above.
@@ -525,19 +529,32 @@ jobs:
         run: >-
           sh scripts/fetch-tool.sh "$RUNNER_TEMP" "$LYCHEE_URL" "$LYCHEE_SHA256"
           lychee-x86_64-unknown-linux-gnu/lychee
-      # Each run starts from the newest saved cache and saves a new one when it
-      # ends. GitHub does not let a run change a cache that is already saved.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: unanswered-links.json
-          key: unanswered-links-${{ github.run_id }}
-          restore-keys: unanswered-links-
+      # The dates have to last from one night to the next. If GitHub's cache
+      # runs out of space, GitHub deletes the files that no job has used for the
+      # longest time. An artifact stays for 90 days. A pull request from a fork
+      # can save an artifact that has the same name as ours, so this step takes
+      # only an artifact from a run on our own main branch.
+      - name: Download the dates from the last run on the main branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=unanswered-links&per_page=100" --jq '
+            [.artifacts[] | select(.expired | not) | select(
+              .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id
+            )] | max_by(.created_at) | .workflow_run.id // empty')
+          if [ -z "$last_run" ]; then
+            echo "::warning::No earlier run on the main branch has saved any dates. The 14 days start today."
+            exit 0
+          fi
+          gh run download "$last_run" --name unanswered-links
       - run: python3 scripts/check-outside-links.py "$RUNNER_TEMP/lychee" unanswered-links.json
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
+          name: unanswered-links
           path: unanswered-links.json
-          key: unanswered-links-${{ github.run_id }}
+          # If someone runs the job again, its new dates replace the old ones.
+          overwrite: true
 
   # The owner of the repository runs a program that pushes the main branch to
   # the mirror. If that program stops, this job fails. The address is the
