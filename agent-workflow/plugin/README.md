@@ -284,6 +284,22 @@ thread has paused for a long time. The list works only in a project on claude.ai
   long command can make the time older than that.
 - **The main chat** is never in the list.
 
+### When the main chat wakes up
+
+Between two messages, the main chat sleeps until a timer goes off. Your page can
+show the time of the next timer, so that you can decide to write a message
+sooner. The file `all.json` has the timers under `main_chat`, and the text at the
+top of `hooks/main_chat_timers.py` describes them.
+
+- **What you need:** the settings have to name the folder for the list above and
+  the file for the reminder. The plugin learns from that file which chat is the
+  main chat.
+- **When the plugin writes the timers down:** after Claude sets, changes,
+  deletes, or lists timers in the main chat. After you install the plugin, ask
+  Claude once to list its timers.
+- **If a timer repeats:** the file keeps its old time until Claude lists the
+  timers again. Leave out every timer whose time has passed.
+
 ## The file of the owner's messages
 
 Each entry starts with a heading that has a date and a time. Each line of the

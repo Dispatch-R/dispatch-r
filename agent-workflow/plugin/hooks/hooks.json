@@ -1,5 +1,5 @@
 {
-  "description": "Shows the notes of other threads, checks how a thread or an agent starts, asks before new work goes to a long thread, lets agents wait near a usage limit, reminds the main chat of work that can start, and writes down which threads are working. Does nothing in any other project.",
+  "description": "Shows the notes of other threads, checks how a thread or an agent starts, asks before new work goes to a long thread, lets agents wait near a usage limit, reminds the main chat of work that can start, and writes down which threads are working and when the main chat wakes up. Does nothing in any other project.",
   "hooks": {
     "PreToolUse": [
       {
@@ -136,6 +136,23 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/remind.py"
             ],
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__claude-code-remote__(send_later|create_trigger|update_trigger|delete_trigger|list_triggers)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/main_chat_timers.py"
+            ],
+            "timeout": 20
           }
         ]
       },

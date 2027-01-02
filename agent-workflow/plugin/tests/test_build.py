@@ -200,7 +200,9 @@ class Plugin(unittest.TestCase):
         with zipfile.ZipFile(self.folder / "plugin.zip") as made:
             names = set(made.namelist())
         hooks = ("check_call", "long_threads", "owner_words", "pile", "remind", "settings", "show_notes", "usage_limit")
-        programs = {f"hooks/{name}.py" for name in (*hooks, "find_words", "handoff", "working_threads")}
+        programs = {
+            f"hooks/{name}.py" for name in (*hooks, "find_words", "handoff", "main_chat_timers", "working_threads")
+        }
         others = {".claude-plugin/plugin.json", "README.md", "hooks/hooks.json", "hooks/settings.toml"}
         self.assertEqual(names, programs | others)
 

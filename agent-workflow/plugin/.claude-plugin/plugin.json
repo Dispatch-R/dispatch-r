@@ -1,7 +1,7 @@
 {
   "name": "dispatch-r-rules",
-  "version": "1.7.0",
-  "description": "Shows the notes of other threads, checks how a thread or an agent starts, asks before new work goes to a long thread, lets agents wait near a usage limit, reminds the main chat of work that can start, and writes down which threads are working. Does nothing in any other project.",
+  "version": "1.8.0",
+  "description": "Shows the notes of other threads, checks how a thread or an agent starts, asks before new work goes to a long thread, lets agents wait near a usage limit, reminds the main chat of work that can start, and writes down which threads are working and when the main chat wakes up. Does nothing in any other project.",
   "author": { "name": "Dispatch-R" },
   "license": "MIT OR Apache-2.0"
 }

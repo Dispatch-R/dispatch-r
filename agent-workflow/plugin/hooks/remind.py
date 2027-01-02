@@ -29,7 +29,6 @@ import json
 import os
 import sys
 import time
-import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -144,13 +143,11 @@ def reminder(listed, command, just_ran):
 
 def report(error):
     """Returns a message for the main chat about an error in this program. In every other chat, the function returns an
-    empty text. Otherwise, each thread would report the same damaged file. Claude gets only the type of the error and
-    the line, because the text of an error can quote the file.
+    empty text. Otherwise, each thread would report the same damaged file.
     """
     if not memory().is_file():
         return ""
-    lines = [one.lineno for one in traceback.extract_tb(error.__traceback__) if one.filename == __file__]
-    return show_notes.report("looked for the next work", f"{type(error).__name__} in line {lines[-1]} of remind.py")
+    return show_notes.report("looked for the next work", show_notes.type_and_line(error, __file__))
 
 
 def main():
