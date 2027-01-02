@@ -1,9 +1,9 @@
 #!/bin/sh
 # Downloads a release archive (.tar.gz), refuses it unless its SHA-256 is the
-# one given, and unpacks one program from it into a folder. The automatic
-# checks use it for tools that taiki-e/install-action does not carry. With
-# --dry-run it downloads and checks the archive and prints where the program
-# would go, but writes nothing. Usage:
+# one given, and unpacks one program from it into a folder. The automatic checks
+# use it for tools that taiki-e/install-action does not carry. With --dry-run it
+# downloads and checks the archive and prints where the program would go, but
+# writes nothing. Usage:
 #
 #     sh scripts/fetch-tool.sh [--dry-run] <folder> <archive URL> <sha256> <program's path in the archive>
 #
@@ -39,8 +39,8 @@ program=$folder/${member##*/}
 
 archive=$(mktemp)
 trap 'rm -f "$archive"' EXIT
-# If the server is busy, does not answer, or sends almost nothing for 30 seconds,
-# curl tries again up to five times.
+# If the server is busy, does not answer, or sends almost nothing for 30
+# seconds, curl tries again up to five times.
 curl -sSfL --proto '=https' --retry 5 --retry-all-errors --connect-timeout 20 \
     --speed-limit 1000 --speed-time 30 -o "$archive" "$url"
 if ! echo "$sum  $archive" | sha256sum -c --status -; then

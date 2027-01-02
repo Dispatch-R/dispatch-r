@@ -2,8 +2,8 @@ name: Change size
 
 # A change to the program stays small enough for a person to review in one
 # sitting. The owner can allow a bigger one, which then gets the "large change"
-# label. This check runs again when someone adds or removes a label, or changes the
-# pull request's base branch.
+# label. This check runs again when someone adds or removes a label, or changes
+# the pull request's base branch.
 #
 # GitHub (https://github.com/) blocks a merge until this check passes. The merge
 # queue also starts this workflow. The queue waits for a result from this check.

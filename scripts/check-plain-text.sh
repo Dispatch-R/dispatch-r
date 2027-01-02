@@ -47,8 +47,8 @@ docs/(plans|handoffs)/
 (claude\.ai/(chat|code|project|share)|(chatgpt|chat\.openai)\.com/(c|codex|share)|gemini\.google\.com/(app|share))/'
 
 # Prints each line of a commit message that has a private reference. Lines that
-# start with `#` count, since git keeps them with `-m`. The diff that
-# `git commit -v` adds below the scissors line is not part of the message.
+# start with `#` count, since git keeps them with `-m`. The diff that `git
+# commit -v` adds below the scissors line is not part of the message.
 search_message() {
     sed '/ ------------------------ >8 ------------------------$/,$d' "$1" |
         grep -E -- "$patterns" | sed 's/^/commit message: /'

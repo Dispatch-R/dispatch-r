@@ -27,8 +27,8 @@ expect true '## What changed\n\nThe roster.\n\nAssisted-by: LLM\nAssisted-by: GP
 expect false 'Add the roster.\n\nAssisted-by: \r\n' "an Assisted-by line with no value"
 expect false 'The line Assisted-by: LLM goes in each commit.\n' "the line named in a sentence"
 # GitHub (https://github.com/) fills in the description of a pull request that
-# has one commit. It puts the commit message first and our headings after it, and
-# a person then writes under the headings.
+# has one commit. It puts the commit message first and our headings after it,
+# and a person then writes under the headings.
 filled='Add the roster\n\nThe list was empty.\n\nAssisted-by: LLM\n\n'
 expect false "$filled## What changed, and why\n\nThe roster is sorted.\n" "a description that GitHub filled in"
 # These descriptions end with our real form. Nothing is written under its

@@ -10,10 +10,11 @@
 # fails.
 
 set -u
-# pre-commit sets PRE_COMMIT for its hooks. The hook must not start itself again.
+# pre-commit sets PRE_COMMIT for its hooks. The hook must not start itself
+# again.
 if [ -z "${PRE_COMMIT:-}" ] && ! command -v vale >/dev/null; then
-    # With --all-files, pre-commit (https://pre-commit.com/) leaves unstaged edits
-    # in place.
+    # With --all-files, pre-commit (https://pre-commit.com/) leaves unstaged
+    # edits in place.
     exec pre-commit run vale-sync --all-files
 fi
 

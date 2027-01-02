@@ -10,9 +10,9 @@
 #
 # We need this script because pre-commit has no command that shows whether its
 # hooks are installed. lefthook (https://lefthook.dev/) has such a command, but
-# lefthook would have to replace pre-commit, which runs all our checks. If a hook
-# is missing, your earlier commits in this clone may have skipped our checks.
-# Because you should know about that, the script does not run
+# lefthook would have to replace pre-commit, which runs all our checks. If a
+# hook is missing, your earlier commits in this clone may have skipped our
+# checks. Because you should know about that, the script does not run
 # `pre-commit install` for you.
 
 set -u

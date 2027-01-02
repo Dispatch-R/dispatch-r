@@ -9,8 +9,8 @@
 #
 #     sh scripts/check-commit-wording.sh message.txt
 #
-# Vale comes with a similar hook, vale-commit-msg. That hook joins the summary to
-# the body. If the body starts with the last words of the summary, the hook
+# Vale comes with a similar hook, vale-commit-msg. That hook joins the summary
+# to the body. If the body starts with the last words of the summary, the hook
 # reports a repeated phrase by mistake.
 #
 # Our commit hook checks only the messages of LLM agents. See

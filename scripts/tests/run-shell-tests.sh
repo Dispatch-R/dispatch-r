@@ -1,13 +1,13 @@
 #!/bin/sh
-# Runs every shell test in `scripts/tests`, several at a time. The script does not
-# run the tests in the subfolders. If a test fails, the script exits with status 1.
-# Run the script from the repository root:
+# Runs every shell test in `scripts/tests`, several at a time. The script does
+# not run the tests in the subfolders. If a test fails, the script exits with
+# status 1. Run the script from the repository root:
 #
 #     sh scripts/tests/run-shell-tests.sh
 #
 # If you give the script a folder, it runs the tests in that folder instead. The
-# test of scripts/run-checks.sh is the slowest shell test, so it is in the folder
-# scripts/tests/slow:
+# test of scripts/run-checks.sh is the slowest shell test, so it is in the
+# folder scripts/tests/slow:
 #
 #     sh scripts/tests/run-shell-tests.sh scripts/tests/slow
 #

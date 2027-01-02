@@ -1,8 +1,8 @@
 #!/bin/sh
-# Starts a container from the Dispatch-R image. The script copies the `--publish`
-# option from docs/install.md and starts the container with that option. Then the
-# script checks who gets the web page. A device on the home network must get the
-# page. A device on the internet must not get it.
+# Starts a container from the Dispatch-R image. The script copies the
+# `--publish` option from docs/install.md and starts the container with that
+# option. Then the script checks who gets the web page. A device on the home
+# network must get the page. A device on the internet must not get it.
 #
 # The script uses Linux network namespaces to make two pretend devices. The
 # first device is at home, and the second device is on the internet. RFC 5737
@@ -116,7 +116,8 @@ if [ -n "$run" ]; then
 fi
 
 # Makes a pretend device ask the server for the web page. The function prints
-# the HTTP status of the answer. If the device cannot connect, the status is 000.
+# the HTTP status of the answer. If the device cannot connect, the status is
+# 000.
 status() {
     ip netns exec "dr-$1" curl --silent --noproxy '*' --globoff --max-time 5 \
         --output /dev/null --write-out '%{http_code}' "http://$2:$port/" || true

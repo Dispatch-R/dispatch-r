@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs the smallest set of tests, which has to pass on every MVP branch. Such a
-# branch holds the first demo of a new workflow, and its name starts with `mvp/`.
-# Other tests may be broken there. Run the script from the repository root:
+# branch holds the first demo of a new workflow, and its name starts with
+# `mvp/`. Other tests may be broken there. Run the script from the repository
+# root:
 #
 #     sh scripts/check-mvp.sh
 #

@@ -37,10 +37,10 @@
 # first paragraph, so it would pass a short first sentence followed by a long
 # second paragraph.
 #
-# If the script reports a comment that follows the policy, fix the script, and add
-# the comment to the script's tests. Run this script from the repository root.
-# The script checks every tracked file. To check only some files, name them after
-# the command:
+# If the script reports a comment that follows the policy, fix the script, and
+# add the comment to the script's tests. Run this script from the repository
+# root. The script checks every tracked file. To check only some files, name
+# them after the command:
 #
 #     sh scripts/check-comments.sh [file ...]
 #
@@ -122,8 +122,8 @@ found=$(
         ' "$file"
     done
 
-    # A one-line doc comment whose words, apart from little words, are only
-    # the words of the name below it ("/// The name." over `pub name`).
+    # A one-line doc comment whose words, apart from little words, are only the
+    # words of the name below it ("/// The name." over `pub name`).
     for file in $files; do
         [ -f "$file" ] || continue
         reason="only repeats the name below it; describe what the item does"

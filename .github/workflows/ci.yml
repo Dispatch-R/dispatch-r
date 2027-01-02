@@ -1,12 +1,13 @@
 name: CI
 
 on:
-  # A pull request and a run in the merge queue can skip a job that the change does
-  # not need. A run on main includes every job of the merge queue except
-  # `advisories`, so it can find a mistake that got through because a needed job was
-  # skipped. A comment above `advisories` gives the reason for the exception. A run on
-  # main also saves downloads and compiled crates in a cache on GitHub
-  # (https://github.com/), and later pull requests start from that cache.
+  # A pull request and a run in the merge queue can skip a job that the change
+  # does not need. A run on main includes every job of the merge queue except
+  # `advisories`, so it can find a mistake that got through because a needed job
+  # was skipped. A comment above `advisories` gives the reason for the
+  # exception. A run on main also saves downloads and compiled crates in a cache
+  # on GitHub (https://github.com/), and later pull requests start from that
+  # cache.
   #
   # If the checks fail on main, scripts/back-out-red-change.py pushes branches
   # whose names start with `trial/`. The checks then run there too.
@@ -14,36 +15,36 @@ on:
     branches: [main, "trial/**"]
   pull_request:
   # A merge queue on GitHub tests each pull request on top of the newest main
-  # branch. A run in the queue does not have the details of the pull request. If a
-  # job or a step needs those details, it also needs the condition
-  # `if: github.event_name == 'pull_request'`. The condition skips the job or the
+  # branch. A run in the queue does not have the details of the pull request. If
+  # a job or a step needs those details, it also needs the condition `if:
+  # github.event_name == 'pull_request'`. The condition skips the job or the
   # step in the queue.
   merge_group:
-  # The nightly run has the jobs that can fail although nobody changed our files. They
-  # look for new security problems, check links to other sites, and compare the
-  # mirror with the main branch. They also use the newest JMRI (https://www.jmri.org/)
-  # and the railroads that modelers have shared online. One job lists the checks that
-  # failed at random. Mutation testing of all the code is slow, so it runs at night
-  # too. The tests that use random input also get new input in the nightly run. The
-  # nightly run skips the other jobs, because the run after a merge has already done
-  # them on the same commit.
+  # The nightly run has the jobs that can fail although nobody changed our
+  # files. They look for new security problems, check links to other sites, and
+  # compare the mirror with the main branch. They also use the newest JMRI
+  # (https://www.jmri.org/) and the railroads that modelers have shared online.
+  # One job lists the checks that failed at random. Mutation testing of all the
+  # code is slow, so it runs at night too. The tests that use random input also
+  # get new input in the nightly run. The nightly run skips the other jobs,
+  # because the run after a merge has already done them on the same commit.
   schedule:
     - cron: "17 3 * * *"
   # A manual run starts the nightly checks and most of the checks that run on a
-  # pull request. A manual run leaves out the mutation testing of changed code and
-  # the aislop report. It also leaves out the notes about changed test assertions
-  # and protected files.
+  # pull request. A manual run leaves out the mutation testing of changed code
+  # and the aislop report. It also leaves out the notes about changed test
+  # assertions and protected files.
   workflow_dispatch:
 
 # If someone pushes to a pull request again, GitHub cancels the older run. If a
-# push to main starts a run while another run on main is busy, the new run waits. If
-# a newer push arrives, GitHub cancels the waiting run, because the newer run tests
-# the older changes too.
+# push to main starts a run while another run on main is busy, the new run
+# waits. If a newer push arrives, GitHub cancels the waiting run, because the
+# newer run tests the older changes too.
 #
-# If someone repeats an old run on main, that run starts at once. If it waited for a
-# turn, GitHub would cancel the waiting run of the newest commit. Runs in the merge
-# queue, nightly runs, and manual runs also start at once, and they do not cancel
-# other runs.
+# If someone repeats an old run on main, that run starts at once. If it waited
+# for a turn, GitHub would cancel the waiting run of the newest commit. Runs in
+# the merge queue, nightly runs, and manual runs also start at once, and they do
+# not cancel other runs.
 concurrency:
   group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.run_attempt == 1)) && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -56,8 +57,8 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
   # The jobs in this file use Node (https://nodejs.org/). The number below picks
-  # the newest release of version 22. stylelint (https://stylelint.io/) works only
-  # with the versions of Node listed under `engines` in
+  # the newest release of version 22. stylelint (https://stylelint.io/) works
+  # only with the versions of Node listed under `engines` in
   # tools/screen-check/lint/package-lock.json. When you change the version of
   # Node, change it in screen-check-tests.yml too.
   NODE_VERSION: "^22.22.2"
@@ -83,15 +84,15 @@ env:
 # first copy of a step, and `- *checkout` in a later job repeats the step.
 jobs:
   # This job finds out which checks the change can affect. If an output below is
-  # `true`, GitHub (https://github.com/) skips the job or the steps with that name. If
-  # the output has any other value, the job or the steps run. GitHub counts a skipped
-  # job as passed. GitHub skips jobs for this reason only on a pull request and in the
-  # merge queue. If this job itself fails, GitHub skips the jobs that need it. The
-  # `web-page` job then fails and blocks the merge.
+  # `true`, GitHub (https://github.com/) skips the job or the steps with that
+  # name. If the output has any other value, the job or the steps run. GitHub
+  # counts a skipped job as passed. GitHub skips jobs for this reason only on a
+  # pull request and in the merge queue. If this job itself fails, GitHub skips
+  # the jobs that need it. The `web-page` job then fails and blocks the merge.
   #
-  # This job does not run at night, so GitHub also skips the jobs that need it. The
-  # run on main still does most of the jobs that need this one. If such a job has to
-  # run at night anyway, add `!cancelled()` to its `if`.
+  # This job does not run at night, so GitHub also skips the jobs that need it.
+  # The run on main still does most of the jobs that need this one. If such a
+  # job has to run at night anyway, add `!cancelled()` to its `if`.
   pick-checks:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -114,13 +115,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # GitHub checks out a merge of the pull request into its base branch. HEAD^ is
-      # the base branch. The merge queue adds the tested changes on top of the commit
-      # `base_sha`. Every other run has no commit to compare with, so the script skips
-      # nothing. GitHub's computer already has a version of Rust
-      # (https://www.rust-lang.org/). RUSTUP_TOOLCHAIN makes the script use that
-      # version. Downloading the version in rust-toolchain.toml would take longer than
-      # the script itself.
+      # GitHub checks out a merge of the pull request into its base branch.
+      # HEAD^ is the base branch. The merge queue adds the tested changes on top
+      # of the commit `base_sha`. Every other run has no commit to compare with,
+      # so the script skips nothing. GitHub's computer already has a version of
+      # Rust (https://www.rust-lang.org/). RUSTUP_TOOLCHAIN makes the script use
+      # that version. Downloading the version in rust-toolchain.toml would take
+      # longer than the script itself.
       - name: Look at the changed files
         id: pick
         env:
@@ -133,12 +134,12 @@ jobs:
     needs: pick-checks
     runs-on: ubuntu-latest
     steps:
-      # On a pull request and in the merge queue, some steps below compare the change
-      # with the commit that it started from. Those steps need the older commits. A
-      # run on main and a manual run need only the newest commit. A depth of 0 fetches
-      # the whole history. The 1 has to come before the 0 in the line below, because
-      # GitHub (https://github.com/) treats 0 as false. If the 0 came first, every run
-      # would get a depth of 1.
+      # On a pull request and in the merge queue, some steps below compare the
+      # change with the commit that it started from. Those steps need the older
+      # commits. A run on main and a manual run need only the newest commit. A
+      # depth of 0 fetches the whole history. The 1 has to come before the 0 in
+      # the line below, because GitHub (https://github.com/) treats 0 as false.
+      # If the 0 came first, every run would get a depth of 1.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -156,18 +157,19 @@ jobs:
       - run: pip install -r tools/requirements-dev.txt
       # pre-commit downloads and builds the tools that the hooks below use.
       # GitHub's cache keeps the tools. Later runs with the same
-      # .pre-commit-config.yaml do not download them, so a failed download cannot
-      # stop those runs. Each tool is installed for one version of Python
-      # (https://www.python.org/), so the key of the cache includes that version.
+      # .pre-commit-config.yaml do not download them, so a failed download
+      # cannot stop those runs. Each tool is installed for one version of Python
+      # (https://www.python.org/), so the key of the cache includes that
+      # version.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
           key: hook-tools-${{ steps.python.outputs.python-version }}-${{ hashFiles('.pre-commit-config.yaml') }}
-      # The hooks below use wording rules from other projects. GitHub's cache keeps
-      # the downloaded rules for later runs. The cached folder also has our own
-      # rules in it. If someone changes one of our rules or the script that
-      # downloads the others, the `key` below changes too. GitHub then does not use
-      # the old copy of the folder.
+      # The hooks below use wording rules from other projects. GitHub's cache
+      # keeps the downloaded rules for later runs. The cached folder also has
+      # our own rules in it. If someone changes one of our rules or the script
+      # that downloads the others, the `key` below changes too. GitHub then does
+      # not use the old copy of the folder.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .vale
@@ -177,28 +179,28 @@ jobs:
       # that file. The step keeps the downloaded rules, because .gitignore lists
       # them.
       - run: git clean --force -d .vale
-      # One of the hooks below runs scripts/tests/test-mutation-settings.sh, which
-      # needs cargo-mutants and nextest.
+      # One of the hooks below runs scripts/tests/test-mutation-settings.sh,
+      # which needs cargo-mutants and nextest.
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: ${{ env.CARGO_NEXTEST }},${{ env.CARGO_MUTANTS }}
           fallback: none
-      # The hooks in .pre-commit-config.yaml run here as they do before a commit.
-      # They check formatting and spelling, lint the scripts, and refuse large
-      # files. The checks written for this project run too. The next step runs their
-      # tests, which have the alias `program-tests`.
+      # The hooks in .pre-commit-config.yaml run here as they do before a
+      # commit. They check formatting and spelling, lint the scripts, and refuse
+      # large files. The checks written for this project run too. The next step
+      # runs their tests, which have the alias `program-tests`.
       - name: Pre-commit hooks on every file
         run: pre-commit run --all-files --show-diff-on-failure
         env:
           SKIP: program-tests
-      # On a pull request and in the merge queue, this step runs only the tests that
-      # read one of the changed files. The `files` setting of each test in
-      # .pre-commit-config.yaml names the files that the test reads. If pick-checks.py
-      # cannot tell which tests the change affects, every test runs. A run on main has no
-      # commit to compare with, so every test runs there too. If the `files`
-      # setting of a test leaves out a file that the test reads, the run on main can
-      # still find the mistake. The step also runs if the step above fails, so that one
-      # run shows every failure.
+      # On a pull request and in the merge queue, this step runs only the tests
+      # that read one of the changed files. The `files` setting of each test in
+      # .pre-commit-config.yaml names the files that the test reads. If
+      # pick-checks.py cannot tell which tests the change affects, every test
+      # runs. A run on main has no commit to compare with, so every test runs
+      # there too. If the `files` setting of a test leaves out a file that the
+      # test reads, the run on main can still find the mistake. The step also
+      # runs if the step above fails, so that one run shows every failure.
       - name: The tests of our scripts
         if: ${{ !cancelled() }}
         env:
@@ -285,14 +287,15 @@ jobs:
       - run: cargo hack --rust-version build --workspace --all-targets --locked
       - run: cargo hack --rust-version test --workspace --locked
       # Some dependencies are compiled only for Windows or for the browser. The
-      # commands above skip them. SQLite (https://sqlite.org/) is written in
-      # C. The Windows check needs a C compiler for Windows, such as MinGW-w64
+      # commands above skip them. SQLite (https://sqlite.org/) is written in C.
+      # The Windows check needs a C compiler for Windows, such as MinGW-w64
       # (https://www.mingw-w64.org/). Downloading the compiler can take over 20
-      # minutes. GitHub's cache keeps the packages of the compiler for later runs.
-      # The packages have to match the system image of the computer. If GitHub
-      # changes the image, this job downloads the compiler again.
-      # The job `rust-version-not-too-high` uses the next four steps too. The name
-      # after each `&` lets that job repeat the step.
+      # minutes. GitHub's cache keeps the packages of the compiler for later
+      # runs. The packages have to match the system image of the computer. If
+      # GitHub changes the image, this job downloads the compiler again.
+      #
+      # The job `rust-version-not-too-high` uses the next four steps too. The
+      # name after each `&` lets that job repeat the step.
       - &find-image
         name: Find the version of this computer's system image
         id: image
@@ -407,9 +410,10 @@ jobs:
       - run: npx --prefix tools/screen-check/lint jscpd --format yaml --min-tokens 50 .github/workflows
       # Every installed Node package must carry a license on the list in
       # tools/screen-check/lint/.licensee.json.
+      #
       # licensee reads that file and node_modules from the folder it runs in.
-      # "corrections" lets it read old-style license fields, such as
-      # docopt's `"licenses": "MIT"`.
+      # "corrections" lets it read old-style license fields, such as docopt's
+      # `"licenses": "MIT"`.
       - name: Licenses of the Node packages
         working-directory: tools/screen-check/lint
         run: npx --no-install licensee --errors-only
@@ -419,15 +423,16 @@ jobs:
           --suppressions-location tools/screen-check/lint/eslint-suppressions.json
           tools/screen-check/js
       # The rules for stylelint (https://stylelint.io/) are in the screen
-      # checker's folder, because the screen checker lints pages with those rules.
+      # checker's folder, because the screen checker lints pages with those
+      # rules.
       - name: Lint the style sheets of the program
         run: >-
           npx --prefix tools/screen-check/lint stylelint
           --config tools/screen-check/lint/stylelint.config.mjs
           "crates/**/*.css"
 
-  # The workflow files themselves: mistakes (actionlint) and security
-  # weaknesses such as unpinned actions or injectable expressions (zizmor).
+  # The workflow files themselves: mistakes (actionlint) and security weaknesses
+  # such as unpinned actions or injectable expressions (zizmor).
   workflows:
     needs: pick-checks
     if: needs.pick-checks.outputs.skip_workflows != 'true'
@@ -506,10 +511,10 @@ jobs:
       - name: Links inside the repository
         run: git ls-files -z -- '*.md' | xargs -0 "$RUNNER_TEMP/lychee" --offline --no-progress
 
-  # This job checks the links to other sites every night. Those sites can move or
-  # delete a page at any time. A site that does not answer one night is often
-  # back the next. The job saves the date when a link first gets no answer. After
-  # 14 days without an answer, the job reports the link.
+  # This job checks the links to other sites every night. Those sites can move
+  # or delete a page at any time. A site that does not answer one night is often
+  # back the next. The job saves the date when a link first gets no answer.
+  # After 14 days without an answer, the job reports the link.
   links:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -534,9 +539,10 @@ jobs:
           path: unanswered-links.json
           key: unanswered-links-${{ github.run_id }}
 
-  # The owner of the repository runs a program that pushes the main branch to the
-  # mirror. If that program stops, this job fails. The address is the repository
-  # variable MIRROR_URL, and a fork without that variable skips the job.
+  # The owner of the repository runs a program that pushes the main branch to
+  # the mirror. If that program stops, this job fails. The address is the
+  # repository variable MIRROR_URL, and a fork without that variable skips the
+  # job.
   mirror:
     if: >-
       vars.MIRROR_URL != '' && github.ref == 'refs/heads/main' &&
@@ -591,13 +597,14 @@ jobs:
       - name: Read the railroads
         run: cargo test -p jmri-records --test other_layouts --locked -- --include-ignored
 
-  # Some tests make random input with proptest (https://crates.io/crates/proptest).
-  # Everywhere else, they make their input from the number in .cargo/config.toml. The
-  # input is then always the same, so a new, unlucky input cannot fail a pull
-  # request. Every night, this job runs the tests with 20 new numbers, and each
-  # number gives new input. If a test fails, the job prints the number and stops. It
-  # does not try the other numbers, because proptest saves the input that failed and
-  # would try it again with each of them.
+  # Some tests make random input with proptest
+  # (https://crates.io/crates/proptest). Everywhere else, they make their input
+  # from the number in .cargo/config.toml. The input is then always the same, so
+  # a new, unlucky input cannot fail a pull request. Every night, this job runs
+  # the tests with 20 new numbers, and each number gives new input. If a test
+  # fails, the job prints the number and stops. It does not try the other
+  # numbers, because proptest saves the input that failed and would try it again
+  # with each of them.
   new-random-input:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -606,9 +613,9 @@ jobs:
       - *checkout
       - *install-rust
       - *cache-rust
-      # The first command finds each file in crates/*/tests/ that uses proptest. If
-      # the file is in a folder, such as damaged_files, the whole folder is one test
-      # program.
+      # The first command finds each file in crates/*/tests/ that uses proptest.
+      # If the file is in a folder, such as damaged_files, the whole folder is
+      # one test program.
       - name: Run the random tests with new input
         run: |
           git grep --name-only 'proptest!' -- 'crates/*.rs' |
@@ -624,10 +631,10 @@ jobs:
             }
           done
 
-  # If a check fails and later passes although no file changed, something else made the
-  # check fail. Someone has to find the cause and repair it. Every night, this job adds
-  # such checks to the issue "Checks that failed at random". See
-  # scripts/list-random-failures.py for the failures that it lists.
+  # If a check fails and later passes although no file changed, something else
+  # made the check fail. Someone has to find the cause and repair it. Every
+  # night, this job adds such checks to the issue "Checks that failed at
+  # random". See scripts/list-random-failures.py for the failures that it lists.
   random-failures:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -645,14 +652,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # Nobody may copy JMRI's words into this project (CONTRIBUTING.md, "JMRI: match it,
-  # never copy it"). This job downloads JMRI and looks for its sentences in our files.
-  # The nightly run and a manual run read the newest code, from JMRI's branch
-  # `master`. Every other run reads JMRI 5.18. A new version of JMRI can add a
-  # sentence that one of our files already has. If every pull request used the
-  # newest code, that sentence would stop every merge. JMRI calls its finished
-  # versions production releases. When JMRI publishes a new one, change the
-  # version here and in docs/process/checks.md.
+  # Nobody may copy JMRI's words into this project (CONTRIBUTING.md, "JMRI:
+  # match it, never copy it"). This job downloads JMRI and looks for its
+  # sentences in our files. The nightly run and a manual run read the newest
+  # code, from JMRI's branch `master`. Every other run reads JMRI 5.18. A new
+  # version of JMRI can add a sentence that one of our files already has. If
+  # every pull request used the newest code, that sentence would stop every
+  # merge. JMRI calls its finished versions production releases. When JMRI
+  # publishes a new one, change the version here and in docs/process/checks.md.
   copied-text:
     runs-on: ubuntu-latest
     steps:
@@ -689,8 +696,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # GitHub checks out a merge of the pull request into its base branch. HEAD^1
-      # is the base branch, and HEAD^2 is the newest commit of the pull request.
+      # GitHub checks out a merge of the pull request into its base branch.
+      # HEAD^1 is the base branch, and HEAD^2 is the newest commit of the pull
+      # request.
       - name: Look for an Assisted-by line in the commits
         id: commits
         run: sh scripts/find-agent-commits.sh HEAD^1..HEAD^2 >> "$GITHUB_OUTPUT"
@@ -735,10 +743,10 @@ jobs:
   # This job looks for known security problems in dependencies. On a pull
   # request and in the merge queue, the job reports the problems, and the run
   # still passes. A new advisory for a crate already in use can come out at any
-  # time, and it must not hold up an unrelated change. For the same reason, the job
-  # does not run on main after a merge. The nightly run and a manual run fail if
-  # they find a problem. At night, GitHub skips the job `pick-checks`. Without
-  # `!cancelled()`, it would then skip this job too.
+  # time, and it must not hold up an unrelated change. For the same reason, the
+  # job does not run on main after a merge. The nightly run and a manual run
+  # fail if they find a problem. At night, GitHub skips the job `pick-checks`.
+  # Without `!cancelled()`, it would then skip this job too.
   advisories:
     needs: pick-checks
     if: github.event_name != 'push' && needs.pick-checks.outputs.skip_advisories != 'true' && !cancelled()
@@ -751,16 +759,16 @@ jobs:
         with:
           command: check advisories
 
-  # The slow checks of the Rust code run nightly, or by hand, so normal
-  # changes stay fast. Tests are mutated: if a change to the code does not
-  # make a test fail, the tests are not checking that code.
+  # The slow checks of the Rust code run nightly, or by hand, so normal changes
+  # stay fast. Tests are mutated: if a change to the code does not make a test
+  # fail, the tests are not checking that code.
   mutants:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # If you change this limit, change scripts/check-job-time.sh too.
     timeout-minutes: 90
-    # One job would need many hours to test all the mutants, so several jobs share
-    # them.
+    # One job would need many hours to test all the mutants, so several jobs
+    # share them.
     strategy:
       fail-fast: false
       matrix:
@@ -777,11 +785,12 @@ jobs:
           fallback: none
       # RUSTFLAGS turns every warning into an error. With --cap-lints=true, a
       # mutant that causes only a warning still gets built and tested.
-      # With round-robin, the slow mutants of each crate are shared among the jobs.
-      # cargo-mutants first measures how long all the tests take on the unchanged
-      # code. With --timeout-multiplier=2, it stops the tests of a mutant after
-      # twice that time. Each mutant runs only the tests of its own crate, so
-      # twice is enough. The default is five times.
+      #
+      # With round-robin, the slow mutants of each crate are shared among the
+      # jobs. cargo-mutants first measures how long all the tests take on the
+      # unchanged code. With --timeout-multiplier=2, it stops the tests of a
+      # mutant after twice that time. Each mutant runs only the tests of its own
+      # crate, so twice is enough. The default is five times.
       - run: cargo mutants --workspace --cargo-arg=--locked --cap-lints=true --timeout-multiplier=2 --shard "$SHARD/$SHARDS" --sharding round-robin
         env:
           SHARD: ${{ matrix.shard }}
@@ -797,6 +806,7 @@ jobs:
   # records of locomotives to their DCC records. The job fails if one of these
   # steps takes too many processor instructions. On a pull request, the job also
   # fails if a step takes over 3% more instructions than on main.
+  #
   # The limits are in crates/jmri-records/benches/mega.rs,
   # crates/alias-search/benches/search.rs,
   # crates/dispatchrr-inventory/benches/item_search.rs, and
@@ -838,8 +848,9 @@ jobs:
             exit 0
           fi
           echo "commit=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
-      # The label allows only a change that is slower than main. That failure has a step of
-      # its own, because scripts/draft-failing-pull-requests.py looks at the failed steps.
+      # The label allows only a change that is slower than main. That failure
+      # has a step of its own, because scripts/draft-failing-pull-requests.py
+      # looks at the failed steps.
       - name: Run the speed benchmarks
         id: speed
         env:
@@ -884,8 +895,8 @@ jobs:
 
   # This job measures how much of the code the tests run. It also finds the
   # functions that are complicated and badly covered. cargo-crap gives each
-  # function a CRAP score. A function scores higher if it has more branches or if
-  # the tests run fewer of its lines. If a function scores above 30, the job
+  # function a CRAP score. A function scores higher if it has more branches or
+  # if the tests run fewer of its lines. If a function scores above 30, the job
   # fails. See .cargo-crap.toml for the functions that are left out.
   coverage:
     needs: pick-checks
@@ -912,10 +923,10 @@ jobs:
   # internet device can get the page, or if the server cannot read the sample
   # layout. The job runs on an x86_64 computer and on an arm64 computer, because
   # a Raspberry Pi (https://www.raspberrypi.com/) has an arm64 processor. The
-  # rules of the main branch wait for the names of both parts of this job. GitHub
-  # does not report those names for a skipped job. For that reason, the job always
-  # runs. If scripts/pick-checks.py finds that the job is not needed, the job skips
-  # its last two steps.
+  # rules of the main branch wait for the names of both parts of this job.
+  # GitHub does not report those names for a skipped job. For that reason, the
+  # job always runs. If scripts/pick-checks.py finds that the job is not needed,
+  # the job skips its last two steps.
   container:
     needs: pick-checks
     strategy:
@@ -953,8 +964,8 @@ jobs:
           tool: wasm-tools@1.264.0
           fallback: none
       # wasm-tools (https://github.com/bytecodealliance/wasm-tools) checks that
-      # the page uses only the WebAssembly features listed below. Each feature on
-      # the list has the "widely available" status in Baseline
+      # the page uses only the WebAssembly features listed below. Each feature
+      # on the list has the "widely available" status in Baseline
       # (https://web.dev/baseline). Once another WebAssembly feature becomes
       # widely available, add it to the list.
       - name: Refuse WebAssembly features that some browsers do not have yet
@@ -962,8 +973,9 @@ jobs:
           wasm-tools validate
           --features=wasm1,mutable-global,saturating-float-to-int,sign-extension,multi-value,bulk-memory,reference-types,simd,threads,extended-const
           target/dx/dispatchrr-web/release/web/public/assets/*.wasm
-      # This step compresses the page with gzip, then checks that the result is no
-      # larger than 1 MB.
+      # This step compresses the page with gzip, then checks that the result is
+      # no larger than 1 MB.
+      #
       # TODO: make the server send the page compressed. Until the server does, a
       # phone downloads the larger, uncompressed files.
       - name: Refuse a page over 1 MB
@@ -983,9 +995,9 @@ jobs:
           retention-days: 1
 
   # This job opens every screen of the web page and looks for problems. Each
-  # browser runs in a separate job, side by side with the others. The job runs in
-  # a container image from Playwright (https://playwright.dev/). The image already
-  # holds the browsers. When you change the version of Playwright in
+  # browser runs in a separate job, side by side with the others. The job runs
+  # in a container image from Playwright (https://playwright.dev/). The image
+  # already holds the browsers. When you change the version of Playwright in
   # tools/screen-check/requirements.txt, change the image to match. Change its
   # version and digest in this job and in screen-check-tests.yml.
   web-page-browser:
@@ -1021,10 +1033,12 @@ jobs:
       # the buttons on a real server could move trains. The server below only
       # hands out files. One of the files is a short list of made-up cars and
       # locomotives for the Find page. Another file is a made-up report of
-      # failed backups. The page that the checker checks then has the line
-      # about failed backups.
+      # failed backups. The page that the checker checks then has the line about
+      # failed backups.
+      #
       # TODO: leave out "--skip reading-settings" when the page lets a person
       # choose the text size, font, and spacing.
+      #
       # The computers that run these checks differ so much that one page can
       # take 190 ms on one computer and 310 ms on another. For that reason, the
       # limit on these computers is 1,000 ms. The check prints each load time.
@@ -1038,12 +1052,12 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
 
-  # GitHub (https://github.com/) blocks a merge until this job passes. If the page
-  # does not build, GitHub skips the job web-page-browser. Without the word
+  # GitHub (https://github.com/) blocks a merge until this job passes. If the
+  # page does not build, GitHub skips the job web-page-browser. Without the word
   # `always` below, GitHub would also skip this job. GitHub counts a skipped job
   # as passed. If every browser passed, or if scripts/pick-checks.py found that
-  # the change cannot affect the page, this job passes. In every other case, this
-  # job fails.
+  # the change cannot affect the page, this job passes. In every other case,
+  # this job fails.
   web-page:
     needs: [pick-checks, web-page-browser]
     if: ${{ always() && github.event_name != 'schedule' }}

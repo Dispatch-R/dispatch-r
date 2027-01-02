@@ -49,11 +49,11 @@
 #
 #     sh scripts/run-checks.sh --full
 #
-# Even with --full, this script can skip some tests of our scripts. It skips such
-# a test if none of the files that the test reads changed since the last run in
-# which every check passed. Each test names those files in its `files` setting in
-# .pre-commit-config.yaml. A run that includes the slowest tests always includes
-# these checks too:
+# Even with --full, this script can skip some tests of our scripts. It skips
+# such a test if none of the files that the test reads changed since the last
+# run in which every check passed. Each test names those files in its `files`
+# setting in .pre-commit-config.yaml. A run that includes the slowest tests
+# always includes these checks too:
 #
 # - a check that GitHub (https://github.com/) does not run
 # - a check of our scripts that has no `files` setting
@@ -81,15 +81,15 @@
 #
 #     sh scripts/run-checks.sh --has-passed HASH
 #
-# If the checks passed, the script prints nothing and exits with status 0. It does
-# the same if that run skipped the slowest tests. If the checks have not passed,
-# the script prints what to do and exits with status 1. Any other status means that
-# the script could not find out. Before scripts/write-review-brief.py writes a
-# brief, it asks this question.
+# If the checks passed, the script prints nothing and exits with status 0. It
+# does the same if that run skipped the slowest tests. If the checks have not
+# passed, the script prints what to do and exits with status 1. Any other status
+# means that the script could not find out. Before scripts/write-review-brief.py
+# writes a brief, it asks this question.
 #
 # If an LLM agent pushes, pre-commit first runs this script with the option
-# --check-push. If the slowest tests were skipped on the pushed files, the script
-# refuses the push.
+# --check-push. If the slowest tests were skipped on the pushed files, the
+# script refuses the push.
 #
 # If the first option is --dry-run, the script runs the checks and shows which
 # file it would save:
@@ -106,10 +106,10 @@
 #
 # The script then looks only at the lines that you changed on top of BRANCH.
 #
-# If your computer has the version of Python that .github/workflows/ci.yml names,
-# the checks run with that version. For those runs, the script makes a virtual
-# environment (https://docs.python.org/3/library/venv.html) inside the .git
-# folder. The first run installs the packages in tools/requirements-dev.txt
+# If your computer has the version of Python that .github/workflows/ci.yml
+# names, the checks run with that version. For those runs, the script makes a
+# virtual environment (https://docs.python.org/3/library/venv.html) inside the
+# .git folder. The first run installs the packages in tools/requirements-dev.txt
 # there, so it needs the internet. If your computer does not have that version,
 # the script prints a message, and the checks run with the Python that you have.
 #
@@ -159,8 +159,9 @@ export EVERY_CHECK=yes
 status=0
 dry_run=no
 full=no
-# The hooks check-untested-lines, check-branch-size, and mutants read CHANGE_BASE.
-# If CHANGE_BASE is not set, the hooks look at every line that your branch changed.
+# The hooks check-untested-lines, check-branch-size, and mutants read
+# CHANGE_BASE. If CHANGE_BASE is not set, the hooks look at every line that your
+# branch changed.
 unset CHANGE_BASE
 while :; do
     case ${1:-} in
@@ -180,8 +181,8 @@ while :; do
             fi
 
             # You can stage a change on the last commit of the other branch and
-            # commit nothing yet. If the other branch has more commits than that,
-            # the script would leave out the lines of your own commits.
+            # commit nothing yet. If the other branch has more commits than
+            # that, the script would leave out the lines of your own commits.
             head=$(git rev-parse HEAD)
             if [ "$CHANGE_BASE" = "$head" ] && [ "$(git rev-parse "refs/remotes/origin/$branch")" != "$head" ]; then
                 echo "The branch \"$branch\" has all your commits and more. Give --base the branch that yours builds on."
@@ -216,10 +217,10 @@ keep_your_python() {
     echo "$python_message"
 }
 
-# Puts the version of Python that GitHub uses first on the PATH. If your computer
-# does not have that version, the function prints a message and leaves the PATH
-# as it is. pre-commit is one of the installed packages, so the hooks with the
-# setting `language: python` use the same version.
+# Puts the version of Python that GitHub uses first on the PATH. If your
+# computer does not have that version, the function prints a message and leaves
+# the PATH as it is. pre-commit is one of the installed packages, so the hooks
+# with the setting `language: python` use the same version.
 use_python_of_github() {
     version=$(sed -n 's/^  PYTHON_VERSION: "\([0-9.]*\)"$/\1/p' .github/workflows/ci.yml 2>/dev/null)
     if [ -z "$version" ]; then
@@ -236,8 +237,8 @@ use_python_of_github() {
     environment=$(git rev-parse --absolute-git-dir)/python-$version
     # After every package is installed, the script saves a copy of the list of
     # packages. If the copy is missing or differs from the list, the script
-    # installs the packages again. It also does so if pip does not start, because
-    # the installed programs stop working after someone moves the clone.
+    # installs the packages again. It also does so if pip does not start,
+    # because the installed programs stop working after someone moves the clone.
     if ! cmp -s "$packages" "$environment/requirements-dev.txt" || ! "$environment/bin/pip" --version >/dev/null 2>&1; then
         echo "The script installs the packages in $packages for Python $version."
         if ! "python$version" -m venv --clear "$environment" ||
@@ -306,11 +307,11 @@ only_comments_changed() {
     python3 scripts/compare-without-comments.py "$last" "$tree"
 }
 
-# Lists the files that changed since the last run in which every check passed. If
-# scripts/pick-checks.py cannot tell from these files which tests have to run, the
-# function fails, and every test runs. The rules for picking tests are in that
-# script, so that GitHub can use the same rules. If the staged files have passed
-# before, --full runs every test again.
+# Lists the files that changed since the last run in which every check passed.
+# If scripts/pick-checks.py cannot tell from these files which tests have to
+# run, the function fails, and every test runs. The rules for picking tests are
+# in that script, so that GitHub can use the same rules. If the staged files
+# have passed before, --full runs every test again.
 list_changed_files() {
     [ -n "$last" ] && [ "$last" != "$tree" ] || return 1
     [ "$full" = no ] || [ ! -e "$full_runs/$tree" ] || return 1
@@ -379,8 +380,8 @@ if [ $# -gt 0 ]; then
     run --all-files --hook-stage commit-msg --commit-msg-filename "$1"
 fi
 
-# The script skips the comments-only hook, because that hook only prints comments
-# for a reviewer to read.
+# The script skips the comments-only hook, because that hook only prints
+# comments for a reviewer to read.
 export SKIP="comments-only,slow,rust-steps,program-tests,mutation-tests,$skipped"
 run --all-files --hook-stage manual
 export SKIP="$skipped"
@@ -405,8 +406,9 @@ short=no
 if [ "$full" = no ] && [ -z "$(unstaged_files)" ] && only_comments_changed; then
     short=yes
 else
-    # The mutation tests can take longer than all the other checks. The other tests
-    # can run beside them, because the mutation tests work on a copy of the files.
+    # The mutation tests can take longer than all the other checks. The other
+    # tests can run beside them, because the mutation tests work on a copy of
+    # the files.
     pre-commit run --color never mutation-tests --all-files --hook-stage manual >"$folder/mutation-tests.txt" 2>&1 &
     mutation_tests=$!
     : >"$folder/tests.txt"
@@ -432,10 +434,11 @@ if [ -n "$skipped" ]; then
     echo "SKIP is set, so these checks did not run: $skipped"
 fi
 
-# If SKIP names only check-branch-size or check-tools, the script still saves the
-# result. The reviewer also measures the size of the change. See
-# docs/process/checks.md for when to skip that check. check-tools does not look at
-# your change. If a tool is missing, the check that needs the tool still fails.
+# If SKIP names only check-branch-size or check-tools, the script still saves
+# the result. The reviewer also measures the size of the change. See
+# docs/process/checks.md for when to skip that check. check-tools does not look
+# at your change. If a tool is missing, the check that needs the tool still
+# fails.
 case $skipped in
     "" | check-branch-size | check-tools | check-branch-size,check-tools | check-tools,check-branch-size) ;;
     *)

@@ -29,13 +29,13 @@ kept="crates/a/tests/layouts/a.xml crates/a/tests/plans/a.omrif crates/a/tests/b
 crates/a/tests/broken.yaml agent-workflow/plugin/hooks/tests/broken.json .ast-grep/tests/a.yml
 scripts/tests/review-gate-callers.txt LICENSE-APACHE crates/a/LICENSE
 tools/screen-check/lint/eslint-suppressions.json"
-# The hooks have to refuse the files in `refused`. Some of those names look
-# like names in `kept`.
+# The hooks have to refuse the files in `refused`. Some of those names look like
+# names in `kept`.
 refused="a.xml crates/a/src/a.omrif crates/a/src/tests.json docs/tests/a.yaml crates/a/tests/a.rs
 agent-workflow/plugin/hooks/tests/test_a.py notes.md"
 
-# The test writes trailing spaces, a Windows line end, and no final newline
-# into each file. The text also keeps a .json or .yaml file from parsing.
+# The test writes trailing spaces, a Windows line end, and no final newline into
+# each file. The text also keeps a .json or .yaml file from parsing.
 for file in $kept $refused; do
     mkdir -p "$(dirname "$file")"
     printf '{ [  \r\n<<<<<<< a\nlast  \nend  ' >"$file"

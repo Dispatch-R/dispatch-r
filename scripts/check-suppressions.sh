@@ -37,6 +37,7 @@ if [ $# -eq 0 ]; then
 fi
 
 # Prints "file:line: text" for each "# noqa" in one file that has no reason.
+#
 # The awk program uses only POSIX features, so it runs the same under gawk and
 # mawk (the default awk on Ubuntu, where the automatic checks run).
 scan() {

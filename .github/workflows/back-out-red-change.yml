@@ -1,16 +1,18 @@
 name: Back out a change that breaks main
 
-# If the checks fail on main, this workflow finds the pull request that broke them
-# and opens a pull request that takes it out. The comment at the top of
-# scripts/back-out-red-change.py describes the steps. The script takes one step each
-# time this workflow runs.
+# If the checks fail on main, this workflow finds the pull request that broke
+# them and opens a pull request that takes it out. The comment at the top of
+# scripts/back-out-red-change.py describes the steps. The script takes one step
+# each time this workflow runs.
 on:
-  # Even if a pull request from a fork started the other workflow, this workflow can
-  # read the secrets of the repository. For that reason, the job below starts only for
-  # branches in this repository, and it runs the script from main.
+  # Even if a pull request from a fork started the other workflow, this workflow
+  # can read the secrets of the repository. For that reason, the job below
+  # starts only for branches in this repository, and it runs the script from
+  # main.
   #
-  # On main, only the result of ci.yml counts. The other workflows in the list also
-  # check a pull request that the script opened. Any of them can be the last to end.
+  # On main, only the result of ci.yml counts. The other workflows in the list
+  # also check a pull request that the script opened. Any of them can be the
+  # last to end.
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows:
       - Change size
@@ -30,14 +32,14 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository && (
       (github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'CI') ||
       (github.event.workflow_run.event == 'pull_request' && startsWith(github.event.workflow_run.head_branch, 'back-out/')))
-    # If two of these jobs ran in parallel, they could take the same step twice. GitHub
-    # (https://github.com/) keeps only the newest waiting run of a group. If the group
-    # were for the whole workflow, a run that skips this job could replace a run that
-    # needs it.
+    # If two of these jobs ran in parallel, they could take the same step twice.
+    # GitHub (https://github.com/) keeps only the newest waiting run of a group.
+    # If the group were for the whole workflow, a run that skips this job could
+    # replace a run that needs it.
     concurrency:
       group: ${{ github.workflow }}
-    # Everyone who can push a branch can read the ordinary secrets of a repository. Only
-    # jobs on main can read the secrets of this environment.
+    # Everyone who can push a branch can read the ordinary secrets of a
+    # repository. Only jobs on main can read the secrets of this environment.
     environment: back-out
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -45,13 +47,14 @@ jobs:
       contents: read
       # The script reads the results of the jobs.
       actions: read
-      # The script writes comments, and it lists the checks that failed at random in
-      # an issue.
+      # The script writes comments, and it lists the checks that failed at
+      # random in an issue.
       pull-requests: write
       issues: write
     steps:
-      # The token of the app can push a branch, open a pull request, use the merge queue,
-      # and run failed jobs again. The rules of the main branch apply to it too, so it cannot push to main.
+      # The token of the app can push a branch, open a pull request, use the
+      # merge queue, and run failed jobs again. The rules of the main branch
+      # apply to it too, so it cannot push to main.
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app
         with:

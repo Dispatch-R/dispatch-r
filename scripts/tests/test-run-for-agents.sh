@@ -38,8 +38,8 @@ expect() {
 
 # `expect_hook STATUS HOOK` gives a hook a badly written commit message, then
 # checks the exit status of the hook. In an agent's clone, both hooks fail. The
-# commit-form hook refuses the message. The commit-wording hook stops because the
-# throwaway repository has no settings for Vale (https://vale.sh/).
+# commit-form hook refuses the message. The commit-wording hook stops because
+# the throwaway repository has no settings for Vale (https://vale.sh/).
 expect_hook() {
     printf 'Added the roster.\n' >message
     said=$(pre-commit run "$2" --hook-stage commit-msg --commit-msg-filename message 2>&1)

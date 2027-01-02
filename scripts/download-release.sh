@@ -4,8 +4,8 @@
 #
 #     sh scripts/download-release.sh <tag, or "newest"> <folder>
 #
-# The script uses the command line tool of GitHub (https://github.com/), which needs
-# GH_TOKEN. It only adds files to the folder that you name.
+# The script uses the command line tool of GitHub (https://github.com/), which
+# needs GH_TOKEN. It only adds files to the folder that you name.
 
 set -eu
 
