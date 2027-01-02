@@ -50,8 +50,9 @@ project. If GitHub is down, use that copy. For the steps, see "If GitHub is down
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Please don't copy or translate code from JMRI, [DCC-EX](https://dcc-ex.com/)
-firmware, or other copyleft projects. Compatibility with their file formats
-and protocols is welcome, but their source code cannot be relicensed here.
+firmware, or other projects whose code we may not use. Compatibility with their
+file formats and protocols is welcome, but their source code cannot be
+relicensed here.
 
 ## License
 

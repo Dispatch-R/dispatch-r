@@ -56,5 +56,5 @@ project, a person reads and merges the work of an agent.
 ## Add an idea
 
 Link to the source. Describe the idea in your own words. Never copy code from a
-project under a copyleft license. Before you quote a number from a source, read
-the source yourself.
+project whose license does not let you use it, or from a project with no license.
+Before you quote a number from a source, read the source yourself.
