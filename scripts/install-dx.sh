@@ -1,8 +1,8 @@
 #!/bin/sh
 # Downloads dx into a folder. dx is the command-line tool that builds Dioxus
 # (https://dioxuslabs.com/) apps. The automatic checks and the Dockerfile both
-# use this script, so they build the web page with the same dx. The version of dx
-# has to match the version of dioxus in Cargo.lock. The script compares each
+# use this script, so they build the web page with the same dx. The version of
+# dx has to match the version of dioxus in Cargo.lock. The script compares each
 # download with a checksum. For a new version of dx, copy the new checksums from
 # the .sha256 files on the release page of Dioxus. With --dry-run, the script
 # downloads dx, checks the download, and prints where dx would go. Usage:

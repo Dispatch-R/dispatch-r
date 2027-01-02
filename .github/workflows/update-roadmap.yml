@@ -5,8 +5,8 @@ name: Update the roadmap
 # person or the program that starts this workflow gives it the dates.
 # docs/process/checks.md has more about it.
 #
-# Nobody reads the dates before they are on the page. For that reason, the checks
-# on the pull request fail if anything else on the page changed. See
+# Nobody reads the dates before they are on the page. For that reason, the
+# checks on the pull request fail if anything else on the page changed. See
 # scripts/check-roadmap.py.
 on:
   workflow_dispatch:
@@ -24,16 +24,17 @@ concurrency:
 jobs:
   update:
     if: github.ref == 'refs/heads/main'
-    # Everyone who can push a branch can read the ordinary secrets of a repository. Only
-    # jobs on main can read the secrets of this environment.
+    # Everyone who can push a branch can read the ordinary secrets of a
+    # repository. Only jobs on main can read the secrets of this environment.
     environment: back-out
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      # GitHub (https://github.com/) does not start the checks for a pull request that
-      # a workflow opens with its own token. The checks start if an app opens it.
+      # GitHub (https://github.com/) does not start the checks for a pull
+      # request that a workflow opens with its own token. The checks start if an
+      # app opens it.
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app
         with:
@@ -54,7 +55,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit --quiet --message "Update the expected dates in the roadmap" docs/ROADMAP.md
           python3 scripts/check-roadmap.py --only-dates
-      # An older update that is still open has older dates, so this step closes it.
+      # An older update that is still open has older dates, so this step closes
+      # it.
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}

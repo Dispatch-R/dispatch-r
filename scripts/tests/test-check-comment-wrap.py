@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests scripts/check-comment-wrap.py: python3 scripts/tests/test-check-comment-wrap.py"""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -9,25 +10,30 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-comment-wrap.py"
+# When a commit starts this test, git sets variables such as GIT_DIR. Those
+# variables would send the git commands below to the real repository.
+ENVIRONMENT = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+WORKFLOW = ".github/workflows/ci.yml"
 EIGHTY = "// " + "word " * 14 + "the end"
 
 
 class CommentWrap(unittest.TestCase):
-    def check(self, source):
+    def check(self, source, name="lib.rs"):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "lib.rs"
+            path = Path(folder) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source, encoding="utf-8")
             command = [sys.executable, str(SCRIPT), str(path)]
             result = subprocess.run(command, capture_output=True, text=True, check=False)
         return result.returncode, result.stdout
 
-    def assert_reported(self, source, reason):
-        status, output = self.check(source)
+    def assert_reported(self, source, reason, name="lib.rs"):
+        status, output = self.check(source, name)
         self.assertEqual(status, 1, f"{source!r} was not reported")
         self.assertIn(reason, output)
 
-    def assert_passes(self, source):
-        status, output = self.check(source)
+    def assert_passes(self, source, name="lib.rs"):
+        status, output = self.check(source, name)
         self.assertEqual(status, 0, output)
 
     def test_a_line_ending_at_column_80_passes(self):
@@ -111,6 +117,71 @@ class CommentWrap(unittest.TestCase):
             "/// ```\n"
         )
         self.assert_passes(source)
+
+    def test_shell_scripts_and_workflows_are_checked(self):
+        long_line = "  #" + EIGHTY[2:] + "\n"
+        self.assertEqual(len(long_line), 82)
+
+        for name in ("tool.sh", WORKFLOW):
+            with self.subTest(name):
+                self.assert_reported(long_line, ":1: comment line runs past column 80", name)
+                self.assert_reported("# short\n# line\n", ':1: comment line broken early; "line" fits on it', name)
+                self.assert_passes(long_line.removeprefix("  "), name)
+
+    def test_other_files_are_skipped(self):
+        for name in ("settings.yml", "notes.md"):
+            with self.subTest(name):
+                self.assert_passes("# short\n# line\n", name)
+
+    def test_the_first_line_of_a_shell_script_is_not_a_comment(self):
+        self.assert_passes("#!/bin/sh\n# Prints the time.\n", "tool.sh")
+
+    def test_an_instruction_for_shellcheck_is_not_part_of_a_paragraph(self):
+        self.assert_passes("# Short.\n# shellcheck disable=SC2016 # " + "word " * 20 + "\n# Short.\n", "tool.sh")
+        self.assert_reported("# short\n# shellcheck finds this\n", '"shellcheck" fits on it', "tool.sh")
+
+    def test_text_for_a_command_in_a_shell_script_is_skipped(self):
+        for start in ("<<END", "<<'END'", "<<-END", '<<"END"'):
+            with self.subTest(start):
+                text = f"END\ncat >a.toml {start}\n# short\n# line\nEND\n"
+                self.assert_passes(text, "tool.sh")
+                self.assert_reported(text + "# short\n# line\n", ":6: ", "tool.sh")
+
+    def test_text_for_a_command_ends_at_its_own_last_line(self):
+        text = "cat >tool.sh <<END\ncat <<INNER\nEND\n# short\n# line\nINNER\n"
+        self.assert_reported(text, ":4: ", "tool.sh")
+
+    def test_a_line_that_only_looks_like_text_for_a_command_hides_nothing(self):
+        for line in ("echo '<<<<<<< a'", "sed '/<<word/d' file", "# cat <<END", "echo $((1 << 2))"):
+            with self.subTest(line):
+                self.assert_reported(line + "\n\n# short\n# line\nEND\n", ":3: ", "tool.sh")
+
+    def test_without_file_names_every_tracked_file_is_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            names = ["crates/a/lib.rs", "scripts/tool.sh", WORKFLOW]
+
+            for name in names:
+                path = Path(folder) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(
+                    "// short\n// line\n" if name.endswith(".rs") else "# short\n# line\n", encoding="utf-8"
+                )
+
+            subprocess.run(["git", "init", "--quiet"], cwd=folder, check=True, env=ENVIRONMENT)
+            subprocess.run(["git", "add", "."], cwd=folder, check=True, env=ENVIRONMENT)
+            command = [sys.executable, str(SCRIPT)]
+            result = subprocess.run(command, capture_output=True, text=True, check=False, cwd=folder, env=ENVIRONMENT)
+        self.assertEqual(result.returncode, 1)
+        reported = [line.partition(":1: comment line broken early")[0] for line in result.stdout.splitlines()]
+        self.assertEqual(sorted(reported), sorted(names))
+        self.assertEqual(result.stdout.count("broken early"), len(names))
+
+    def test_a_folder_without_git_is_an_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            command = [sys.executable, str(SCRIPT)]
+            result = subprocess.run(command, capture_output=True, text=True, check=False, cwd=folder, env=ENVIRONMENT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("git", result.stderr)
 
 
 if __name__ == "__main__":

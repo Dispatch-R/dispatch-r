@@ -417,10 +417,10 @@ repos:
         stages: [pre-commit]
 
       - id: check-comment-wrap
-        name: Rust comments wrapped at 80
+        name: comments are wrapped at column 80
         entry: sh scripts/run-unless-mvp.sh python3 scripts/check-comment-wrap.py
         language: unsupported
-        types: [rust]
+        files: (\.rs|\.sh|^\.github/workflows/[^/]*\.yml)$
 
       - id: comment-wrap-tests
         alias: program-tests

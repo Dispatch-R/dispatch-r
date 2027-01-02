@@ -10,8 +10,8 @@
 #     git config dispatchr.agent true
 #
 # Claude Code (https://claude.com/product/claude-code) can skip that step,
-# because it sets CLAUDE_CODE_CHILD_SESSION=1 for every command it runs. With any
-# other LLM tool, use the git setting.
+# because it sets CLAUDE_CODE_CHILD_SESSION=1 for every command it runs. With
+# any other LLM tool, use the git setting.
 
 set -u
 if [ "${CLAUDE_CODE_CHILD_SESSION:-}" = 1 ]; then

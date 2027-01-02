@@ -13,9 +13,9 @@
 # pre-commit (https://pre-commit.com) can also skip a hook if its name is in the
 # variable SKIP, but you would have to set SKIP before every commit.
 #
-# scripts/run-checks.sh sets EVERY_CHECK=yes, and then this script never skips the
-# command. Otherwise scripts/run-checks.sh could record that files passed every
-# check when some checks did not run.
+# scripts/run-checks.sh sets EVERY_CHECK=yes, and then this script never skips
+# the command. Otherwise scripts/run-checks.sh could record that files passed
+# every check when some checks did not run.
 
 set -u
 # pre-commit sets PRE_COMMIT_REMOTE_BRANCH during a push.

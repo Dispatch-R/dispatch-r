@@ -31,10 +31,10 @@ cp "$root/.pre-commit-config.yaml" .
 cp -R "$root/.vale" .
 git add .pre-commit-config.yaml
 
-# `stage FILE START TEXT [END] [CODE]` writes START, TEXT, and END on one line of
-# FILE, writes CODE on the next line, and stages the file. For a comment, START
-# and END are the characters that open and close the comment, such as `<!--`
-# and `-->`.
+# `stage FILE START TEXT [END] [CODE]` writes START, TEXT, and END on one line
+# of FILE, writes CODE on the next line, and stages the file. For a comment,
+# START and END are the characters that open and close the comment, such as
+# `<!--` and `-->`.
 stage() {
     printf '%s%s%s\n%s\n' "$2" "$3" "${4:-}" "${5:-}" >"$1"
     git add "$1"

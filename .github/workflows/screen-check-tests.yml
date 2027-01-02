@@ -3,8 +3,8 @@ name: Tests of the screen checker
 # The tests are slow, because they open hundreds of small pages in the browser.
 # They run every night and after a change to one of the files below. If this
 # workflow were a required check on GitHub (https://github.com/), a pull request
-# that changes only other files could never merge. Leave this workflow out of the
-# required checks.
+# that changes only other files could never merge. Leave this workflow out of
+# the required checks.
 on:
   push:
     branches: [main]
@@ -33,8 +33,9 @@ concurrency:
 permissions:
   contents: read
 
-# This file and ci.yml use the same version of Node (https://nodejs.org/) and the
-# same container image. When you change a version here, change it in ci.yml too.
+# This file and ci.yml use the same version of Node (https://nodejs.org/) and
+# the same container image. When you change a version here, change it in ci.yml
+# too.
 jobs:
   screen-check-tests:
     runs-on: ubuntu-latest

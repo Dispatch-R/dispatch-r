@@ -76,8 +76,8 @@ expect_line description.yml "$read_description"
 # not change.
 expect_line ci.yml 'scan . --changes --base HEAD^1 '
 
-# Every step below the step `commits` has to run only for an agent. A step with no
-# such condition would run on a person's pull request.
+# Every step below the step `commits` has to run only for an agent. A step with
+# no such condition would run on a person's pull request.
 for workflow in ci.yml description.yml; do
     unguarded=$(awk '
         function finish() {

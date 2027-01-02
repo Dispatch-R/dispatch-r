@@ -15,10 +15,11 @@ set -u
 [ -r "$1" ] || exit 2
 
 # git reads an `Assisted-by:` line only in the last paragraph. git also skips
-# comments at the end of a message, and by default a comment starts with `#`. Our
-# headings start with `#` too. The option `core.commentChar=';'` makes `;` the
-# start of a comment instead. GitHub (https://github.com/) writes a description
-# with Windows line ends, so the script removes the carriage returns first.
+# comments at the end of a message, and by default a comment starts with `#`.
+# Our headings start with `#` too. The option `core.commentChar=';'` makes `;`
+# the start of a comment instead. GitHub (https://github.com/) writes a
+# description with Windows line ends, so the script removes the carriage returns
+# first.
 trailers=$(tr -d '\r' <"$1" | git -c core.commentChar=';' interpret-trailers --parse --no-divider) || exit
 if printf '%s\n' "$trailers" | grep -qiE '^assisted-by:[[:space:]]*[^[:space:]]' ||
     grep -qE 'Generated (by|with) \[Claude Code\]\(' "$1"; then

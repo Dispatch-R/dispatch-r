@@ -22,8 +22,8 @@ tar -czf "$work/tool.tar.gz" -C "$work/pkg" tool-1.0
 sum=$(sha256sum "$work/tool.tar.gz" | cut -d ' ' -f 1)
 wrong=$(printf '%064d' 0)
 
-# This stand-in for curl writes the local archive to the path after -o. It fails if
-# the script does not ask curl to try again five times after any error.
+# This stand-in for curl writes the local archive to the path after -o. It fails
+# if the script does not ask curl to try again five times after any error.
 cat >"$work/bin/curl" <<SH
 #!/bin/sh
 case " \$* " in *" --retry 5 --retry-all-errors "*) ;; *) echo "curl would not try again: \$*" >&2; exit 1 ;; esac

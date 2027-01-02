@@ -1,6 +1,6 @@
 #!/bin/sh
-# Tests scripts/check-doc-paths.py on a throwaway repository. The test writes one
-# good example and one broken example of each of these:
+# Tests scripts/check-doc-paths.py on a throwaway repository. The test writes
+# one good example and one broken example of each of these:
 #
 #   - a path in backticks in a guide;
 #   - a path in backticks in the instructions for a helper of an LLM agent;

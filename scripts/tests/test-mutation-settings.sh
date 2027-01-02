@@ -1,9 +1,11 @@
 #!/bin/sh
-# Tests the settings in .cargo/mutants.toml: sh scripts/tests/test-mutation-settings.sh
+# Tests the settings in .cargo/mutants.toml:
 #
-# cargo-mutants (https://mutants.rs/) has to report a mutant as missed if no test
-# fails. The test program could also fail because a crate has no tests at all, and
-# cargo-mutants would then count each mutant of that crate as caught.
+#     sh scripts/tests/test-mutation-settings.sh
+#
+# cargo-mutants (https://mutants.rs/) has to report a mutant as missed if no
+# test fails. The test program could also fail because a crate has no tests at
+# all, and cargo-mutants would then count each mutant of that crate as caught.
 set -eu
 unset CARGO_TARGET_DIR
 

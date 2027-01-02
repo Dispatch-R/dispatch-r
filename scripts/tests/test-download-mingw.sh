@@ -1,9 +1,9 @@
 #!/bin/sh
 # Tests scripts/download-mingw.sh with a stand-in for apt-get. In the first part
-# of the test, the first two downloads are too slow. The script must stop them and
-# save the package on the third try. In the second part, the third download is too
-# slow as well. The script must then fail. A stand-in for timeout shortens the
-# limit to one second. Run the test from the repository root:
+# of the test, the first two downloads are too slow. The script must stop them
+# and save the package on the third try. In the second part, the third download
+# is too slow as well. The script must then fail. A stand-in for timeout
+# shortens the limit to one second. Run the test from the repository root:
 #
 #     sh scripts/tests/test-download-mingw.sh
 

@@ -50,8 +50,8 @@ fail() {
     failures=$((failures + 1))
 }
 
-# `expect STATUS TEXT CASE [ARGUMENT] [ARGUMENT]` runs the script. The test fails
-# unless the script exits with STATUS and prints TEXT.
+# `expect STATUS TEXT CASE [ARGUMENT] [ARGUMENT]` runs the script. The test
+# fails unless the script exits with STATUS and prints TEXT.
 expect() {
     said=$(sh "$root/scripts/run-checks.sh" ${4:+"$4"} ${5:+"$5"} 2>&1)
     status=$?
@@ -387,9 +387,9 @@ rm note.txt
 commit -m "Reuse a test"
 
 # The made-up hooks `boiler` and `tests` stand for the slow checks of our Rust
-# (https://www.rust-lang.org/) code. The function `rust_checked` reports a failure if
-# one of them was skipped. The function `rust_skipped` reports a failure if one of
-# them ran, or if the script skipped the other tests too.
+# (https://www.rust-lang.org/) code. The function `rust_checked` reports a
+# failure if one of them was skipped. The function `rust_skipped` reports a
+# failure if one of them ran, or if the script skipped the other tests too.
 rust_checked() {
     expect 0 'boiler\.*Passed' "$@"
     did_run tests || fail "$1: the tests of the Rust code did not run"
@@ -535,8 +535,8 @@ git add .
 expect 1 'No check ran' "no check runs"
 not_saved "no check runs"
 
-# `answer STATUS TEXT CASE TREE` asks whether the checks passed on TREE. Here the
-# shell reads the script from standard input.
+# `answer STATUS TEXT CASE TREE` asks whether the checks passed on TREE. Here
+# the shell reads the script from standard input.
 answer() {
     said=$(sh -s -- --has-passed "$4" <"$root/scripts/run-checks.sh" 2>&1)
     status=$?

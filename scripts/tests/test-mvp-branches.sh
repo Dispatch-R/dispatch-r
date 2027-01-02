@@ -8,8 +8,8 @@
 
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
-# pre-commit (https://pre-commit.com) sets PRE_COMMIT_REMOTE_BRANCH before a push,
-# and scripts/run-checks.sh sets EVERY_CHECK.
+# pre-commit (https://pre-commit.com) sets PRE_COMMIT_REMOTE_BRANCH before a
+# push, and scripts/run-checks.sh sets EVERY_CHECK.
 unset PRE_COMMIT_REMOTE_BRANCH EVERY_CHECK
 
 root=$(pwd)

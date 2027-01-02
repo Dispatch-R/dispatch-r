@@ -23,8 +23,8 @@ fail() {
     failures=$((failures + 1))
 }
 
-# Runs the script. If the script reports an error, the test fails. The test saves the
-# brief and the message for the reviewer in the folder $out.
+# Runs the script. If the script reports an error, the test fails. The test
+# saves the brief and the message for the reviewer in the folder $out.
 brief() {
     python3 scripts/write-review-brief.py "$@" --out "$out/brief.md" >"$out/message" 2>&1 && return
     said=$(cat "$out/message")
@@ -152,8 +152,8 @@ for folder in docs "$root"; do
     esac
 done
 
-# The author explains the change in the description, so a full
-# reviewer must not get it.
+# The author explains the change in the description, so a full reviewer must not
+# get it.
 said=$(python3 scripts/write-review-brief.py change --type x --comment-read "$out/passed" --description "$out/words" --out "$out/unwritten.md" 2>&1) &&
     fail "The script gave the description to a full reviewer: $said"
 
@@ -257,8 +257,9 @@ refused 'must have the heading "## The list"' --comment-read "$out/passed" --bas
 git rm -qf --cached "$rejected"
 rm "$rejected"
 
-# If a change adds text to CODE_QUALITY.md or CONTRIBUTING.md, the brief quotes the
-# rule about such pages and asks whether a person who uses no LLM needs the text.
+# If a change adds text to CODE_QUALITY.md or CONTRIBUTING.md, the brief quotes
+# the rule about such pages and asks whether a person who uses no LLM needs the
+# text.
 question="Would a person who uses no LLM need this?"
 lacks "$question" brief.md
 cat >CONTRIBUTING.md <<'END'
@@ -303,8 +304,8 @@ for text in 'Keep each' 'Keep each function\nsmall.'; do
 done
 
 # If a change deletes or rewords the rule, the script stops and names the
-# constant to change. After its author changes the constant, the brief quotes the
-# new rule.
+# constant to change. After its author changes the constant, the brief quotes
+# the new rule.
 echo "- **Short lines.** Wrap each line." >CONTRIBUTING.md
 git add CONTRIBUTING.md
 refused "RULE_ABOUT_LLM_FILES" --comment-read "$out/passed" --base "$pages"
@@ -321,8 +322,8 @@ git checkout -q "$base" -- notes.md
 echo two >>notes.md
 git add notes.md
 
-# If changed-assertions.py fails, write-review-brief.py shows the error and writes
-# no brief.
+# If changed-assertions.py fails, write-review-brief.py shows the error and
+# writes no brief.
 echo 'raise SystemExit("ast_grep_py is missing")' >scripts/changed-assertions.py
 rm "$out/brief.md"
 if python3 scripts/write-review-brief.py change --type "a test" --comment-read "$out/passed" --out "$out/brief.md" >"$out/message" 2>&1; then
@@ -366,8 +367,8 @@ lacks "[the commit messages and the description" brief.md
 [ "$(grep -cx "Commit message:" "$out/brief.md")" -eq 2 ] || fail "brief.md has a heading in the middle of a line"
 [ "$(grep -cx "~~~~" "$out/brief.md")" -eq 3 ] || fail "brief.md has a closing fence with words after it"
 
-# Runs the comments command. The command has to stop, print the words in $1,
-# and write no brief.
+# Runs the comments command. The command has to stop, print the words in $1, and
+# write no brief.
 refused() {
     words=$1
     shift

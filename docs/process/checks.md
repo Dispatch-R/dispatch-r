@@ -353,9 +353,10 @@ on its own from the repository root:
   `cargo install rustloc@0.29.0 --locked`) fails a crate of 1,000 code lines or
   more with far more comments than comparable crates of its type. See
   `scripts/comment-density/README.md` for how the comments are counted.
-  `python3 scripts/check-comment-wrap.py` fails a Rust comment line that runs
-  past column 80 or is broken early. Code blocks, tables, link definitions, and
-  indented lines, other than a list item's, are kept as written.
+  `python3 scripts/check-comment-wrap.py` fails a comment line that runs
+  past column 80 or is broken early. It reads Rust files, shell scripts, and
+  workflows. Code blocks, tables, link definitions, and indented lines, other
+  than a list item's, are kept as written.
 - Old behavior: ast-grep refuses the `#[deprecated]` attribute in Rust code. It also
   refuses a function, type, or variable whose name contains `legacy`. Code
   that reads an old file format is named for the format. Vale refuses comments
