@@ -117,7 +117,7 @@ READERS = (
     # These jobs run check-opened-files.py at their end, and it reads the tables on this page.
     (
         ("scripts/check-opened-files.py", "scripts/pick-checks.py"),
-        CHECKS - {"advisories", "container", "mutants-diff", "windows"},
+        CHECKS - {"advisories", "container", "mutants-diff", "rust-version-not-too-high", "windows"},
     ),
     ((".github/workflows/*",), {"workflows", "tools-lint"}),
     (("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml"), WORKSPACE),

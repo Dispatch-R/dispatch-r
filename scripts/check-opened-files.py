@@ -37,7 +37,9 @@ script on your own computer, `git config --unset core.trustctime` undoes that. W
 `--dry-run`, `start` only prints what it would change.
 
 The script cannot see the files that a job reads from a copy. For example, the job
-`container` copies our files into a container image and builds the program there.
+`container` copies our files into a container image and builds the program there. The
+job `rust-version-not-too-high` copies the whole repository, so every file counts as
+read.
 
 The script finds `paths:` with a pattern, because PyYAML (https://pyyaml.org/) is not
 installed in the containers that some jobs run in.

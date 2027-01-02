@@ -108,8 +108,14 @@ CASES = [
     ("scripts/tests/test-review-gate.py", {"tools-lint"}),
     ("scripts/comment-density/README.md", {"rust-steps", "tools-lint"}),
     (".github/workflows/ci.yml", EVERY_CHECK),
-    ("scripts/pick-checks.py", EVERY_CHECK - {"advisories", "container", "mutants-diff", "windows"}),
-    ("scripts/check-opened-files.py", EVERY_CHECK - {"advisories", "container", "mutants-diff", "windows"}),
+    (
+        "scripts/pick-checks.py",
+        EVERY_CHECK - {"advisories", "container", "mutants-diff", "rust-version-not-too-high", "windows"},
+    ),
+    (
+        "scripts/check-opened-files.py",
+        EVERY_CHECK - {"advisories", "container", "mutants-diff", "rust-version-not-too-high", "windows"},
+    ),
     (".github/workflows/risk.yml", {"workflows", "tools-lint"}),
     (".pre-commit-config.yaml", set()),
     (".vale/DispatchR/OldBehavior.yml", set()),
