@@ -56,6 +56,16 @@ folder = ""
 # thread. In a longer thread, it costs more. See agent-workflow/costs.md.
 most_tokens = 200000
 
+# Each thread can write down that it is working. A page of your own can then show
+# the working threads. If you leave the folder empty, this is off. The threads can
+# do this only in a project on claude.ai, and only if [long_threads] names a folder
+# too.
+[working_threads]
+# Name the folder that gets one file for each working thread. The folder also
+# gets the file all.json, which lists all working threads. The path starts in
+# the folder that `files` names.
+folder = ""
+
 [reviewers]
 # If this is true, a reviewer may start only with the line that
 # scripts/write-review-brief.py prints. The checks also have to pass first.

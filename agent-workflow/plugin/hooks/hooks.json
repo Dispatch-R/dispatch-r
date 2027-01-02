@@ -1,5 +1,5 @@
 {
-  "description": "Shows the notes of other threads, checks how a thread or an agent starts, asks before new work goes to a long thread, lets agents wait near a usage limit, and reminds the main chat of work that can start. Does nothing in any other project.",
+  "description": "Shows the notes of other threads, checks how a thread or an agent starts, asks before new work goes to a long thread, lets agents wait near a usage limit, reminds the main chat of work that can start, and writes down which threads are working. Does nothing in any other project.",
   "hooks": {
     "PreToolUse": [
       {
@@ -70,6 +70,22 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/working_threads.py"
+            ],
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -122,6 +138,22 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/working_threads.py"
+            ],
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -171,6 +203,58 @@
               "-c",
               "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
               "${CLAUDE_PLUGIN_ROOT}/hooks/long_threads.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/working_threads.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/working_threads.py"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "-c",
+              "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__')",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/working_threads.py"
             ],
             "timeout": 20
           }
