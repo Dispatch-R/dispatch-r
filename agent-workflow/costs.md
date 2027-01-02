@@ -200,7 +200,7 @@ minutes by default. Most helper requests also get five minutes.
 
 | Setting | Effect |
 |---|---|
-| [`/usage`](https://code.claude.com/docs/en/costs#using-the-usage-command) and [the status line](https://code.claude.com/docs/en/statusline) | Show what the session has used. |
+| [`/usage`](https://code.claude.com/docs/en/costs#track-your-costs) and [the status line](https://code.claude.com/docs/en/statusline) | Show what the session has used. |
 | [`/context`](https://code.claude.com/docs/en/context-window#check-your-own-session) | Shows what fills the conversation. |
 | [`/clear` and `/compact`](https://code.claude.com/docs/en/costs#manage-context-proactively) | `/clear` starts again. `/compact` replaces the conversation with a summary. Writing the summary is itself a large request. |
 | [`/autocompact`, `autoCompactWindow`, or `CLAUDE_CODE_AUTO_COMPACT_WINDOW`](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window) | Set the size at which Claude Code writes the summary by itself. Threads of a project on claude.ai keep their own size. |
