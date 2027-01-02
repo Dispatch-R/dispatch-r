@@ -181,7 +181,7 @@ jobs:
       - run: git clean --force -d .vale
       # One of the hooks below runs scripts/tests/test-mutation-settings.sh,
       # which needs cargo-mutants and nextest.
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: ${{ env.CARGO_NEXTEST }},${{ env.CARGO_MUTANTS }}
           fallback: none
@@ -280,7 +280,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: oldest-rust
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-hack@0.6.46
           fallback: none
@@ -439,7 +439,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - *checkout
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: zizmor@1.33.1
           fallback: none
@@ -466,7 +466,7 @@ jobs:
       - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - if: needs.pick-checks.outputs.skip_rust_steps != 'true'
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-machete@0.10.1,cargo-hack@0.6.46,taplo-cli@0.10.0
           fallback: none
@@ -779,7 +779,7 @@ jobs:
       - *checkout
       - *install-rust
       - *cache-rust
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: ${{ env.CARGO_NEXTEST }},${{ env.CARGO_MUTANTS }}
           fallback: none
@@ -883,7 +883,7 @@ jobs:
           fetch-depth: 0
       - *install-rust
       - *cache-rust
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: ${{ env.CARGO_NEXTEST }},${{ env.CARGO_MUTANTS }}
           fallback: none
@@ -908,7 +908,7 @@ jobs:
       - *install-rust
       - run: rustup component add llvm-tools-preview
       - *cache-rust
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-llvm-cov@0.9.2,cargo-crap@0.10.0
           fallback: none
@@ -959,7 +959,7 @@ jobs:
         run: '"$RUNNER_TEMP/dx" bundle --package dispatchrr-web --profile web-page --debug-symbols false --locked'
         env:
           TELEMETRY: "false"
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: wasm-tools@1.264.0
           fallback: none
