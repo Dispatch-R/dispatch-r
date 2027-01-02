@@ -31,6 +31,11 @@ commit hooks on each commit message. If a hook refuses a message, the script
 stops. If a person asks before the checks have passed, the script writes the
 brief and prints a note about the checks.
 
+For an agent, the script also finds out how many rounds of review the change
+needs, and prints the number. If one round is enough, the reviewer can read that
+in the brief. scripts/find-shipping-files.py finds the files that need three
+rounds.
+
 If the change adds text to CODE_QUALITY.md or CONTRIBUTING.md, the brief asks the
 reviewer whether a person who uses no LLM needs the new text.
 
@@ -53,6 +58,10 @@ REJECTED_FINDINGS = "docs/process/rejected-findings.md"
 RULES = "CONTRIBUTING.md"
 PAGES_FOR_PEOPLE = ("CODE_QUALITY.md", RULES)
 RULE_ABOUT_LLM_FILES = "LLM-specific instructions go in LLM-specific files"
+ONE_ROUND = (
+    "This change is only process work, because it changes only tools and pages for working on the project. Process work"
+    " by an LLM agent gets one round of review (requirement PROJ-6)."
+)
 BY_A_PERSON = "a person made this change without an LLM"
 OPENING = "You are reviewing work for the Dispatch-R project."
 
@@ -159,6 +168,20 @@ def question_about_readers(base, staged):
     )
 
 
+def files_that_need_three_rounds(args):
+    return list_from("find-shipping-files.py", git("rev-parse", args.base), git("write-tree", index=args.index))
+
+
+def advice_about_rounds(args):
+    """Returns a message for an agent with the number of review rounds that the staged change needs."""
+    files = files_that_need_three_rounds(args)
+    if not files:
+        return f"{ONE_ROUND} Use the strongest model that you may use."
+
+    names = "\n".join(f"  {file}" for file in files.splitlines())
+    return f"This change needs three rounds of review because of these files:\n{names}"
+
+
 def commit_messages(args):
     if args.review == "comments":
         return args.message
@@ -228,6 +251,18 @@ def without_empty_parts(brief, args, entries, tests, new_types, rejected):
     return "\n\n".join(p for p in brief.split("\n\n") if not p.startswith(tuple(unused)))
 
 
+def part_about_the_last_round(args):
+    reviewed, decision = args.after_last_round
+    reports = ", ".join(f"`{report}`" for report in args.report)
+    return (
+        '\n\n**This is the check after the last round.** Follow "After the last round" above.'
+        f" These are the reports of all the rounds, with the oldest first: {reports}. The newest report is about the"
+        f" tree {reviewed}."
+        f" The lead agent or the owner decided what to do about the open findings. Read the decision in the file `{decision}`."
+        " If the owner made the decision, the file quotes the owner."
+    )
+
+
 def review_brief(args):
     by_agent = who_did_it()
     if by_agent and not args.passages:
@@ -259,7 +294,8 @@ def review_brief(args):
         entries = f"To see the entries, run `git {show_entries}`." if git(*show_entries.split()) else ""
         tests = list_from("changed-assertions.py", base, "--with", staged)
         new_types = list_from("check-repeated-names.py", "--new-types", base, staged)
-        readers = question_about_readers(base, staged)
+        one_round = by_agent and not files_that_need_three_rounds(args)
+        readers = (f" {ONE_ROUND}" if one_round else "") + question_about_readers(base, staged)
 
     work += f" Run every command from the folder `{Path.cwd()}`."
     work += by_agent + readers
@@ -284,14 +320,8 @@ def review_brief(args):
     brief = brief.replace("- \n- \n", notes + sources)
     brief = without_empty_parts(brief, args, entries, tests, new_types, rejected)
 
-    if args.review == "change" and args.after_third:
-        report, reviewed, decision = args.after_third
-        brief += (
-            '\n\n**This is the check after the third round.** Follow "After the last round" above.'
-            f" The third round's report is in `{report}`. That round reviewed the tree {reviewed}."
-            f" The lead agent or the owner decided what to do about the open findings. Read the decision in the file `{decision}`."
-            " If the owner made the decision, the file quotes the owner."
-        )
+    if args.review == "change" and args.after_last_round:
+        brief += part_about_the_last_round(args)
 
     return brief
 
@@ -492,12 +522,19 @@ def arguments():
         help="the commit that your change starts from. If you staged your change on top of another staged change, give the tree of that other change instead",
     )
     change.add_argument(
-        "--after-third",
-        nargs=3,
-        metavar=("REPORT", "TREE", "DECISION"),
-        help="use this option for the check after the third round. Give three values in this order: the report file"
-        " from the third round, the tree that the third round reviewed, and the decision file. In the decision file,"
-        " write what you decided about the open findings. If the owner made the decision, quote the owner",
+        "--after-last-round",
+        nargs=2,
+        metavar=("TREE", "DECISION"),
+        help="use this option for the check after the last round. Give two values in this order: the tree that the last"
+        " reviewer read, and the decision file. In the decision file, write what you decided about the open findings."
+        " If the owner made the decision, quote the owner",
+    )
+    change.add_argument(
+        "--report",
+        type=existing_file,
+        action="append",
+        help="a file with the whole reply of an earlier reviewer. With --after-last-round, give this option once for"
+        " each round, and start with the first round",
     )
     comments.add_argument("--since", help="judge only what changed in the files since this tree")
     comments.add_argument(
@@ -545,11 +582,13 @@ def arguments():
         )
 
     args = parser.parse_args()
-    if args.review == "change" and args.after_third:
-        report, _, decision = args.after_third
-        for file in (report, decision):
-            if not os.path.isfile(file):
-                parser.error(f"argument --after-third: {file} is not a file.")
+    if args.review == "change" and bool(args.after_last_round) != bool(args.report):
+        parser.error("Use --after-last-round and --report together.")
+
+    if args.review == "change" and args.after_last_round:
+        decision = args.after_last_round[1]
+        if not os.path.isfile(decision):
+            parser.error(f"argument --after-last-round: {decision} is not a file.")
 
     return args
 
@@ -588,6 +627,9 @@ def main():
         " the reviewer may run on the same model as you.",
         file=sys.stderr,
     )
+    if args.review == "change" and who_did_it():
+        print(f"\n{advice_about_rounds(args)}", file=sys.stderr)
+
     if advice:
         print(f"\n{advice}", file=sys.stderr)
 

@@ -155,9 +155,10 @@ through review before it is committed. For an agent, "a reviewer who has not
 seen the work" means a brand-new subagent each time, given the brief in
 [docs/process/review.md](review.md) and nothing else.
 `scripts/write-review-brief.py` writes that brief and prints the message to
-send. Do three rounds, as that file explains. Start again at round one whenever
-the person you are working for overrules a decision of yours or volunteers
-guidance that changes the work under review.
+send. For a change, the script also prints how many rounds of review the change
+needs. A plan or a design needs three. Start again at round one whenever the
+person you are working for overrules a decision of yours or volunteers guidance
+that changes the work under review.
 
 ## MVP branches
 
@@ -197,7 +198,7 @@ out a fact, tell the owner which fact when you ask.
 ## Committing
 
 Commit on a branch of your own, never on the main branch. Commit your work after
-it passes review. If findings are still open after the third review round, see
+it passes review. If findings are still open after the last review round, see
 docs/process/review.md for what to do. Until the work passes review, commit only
 when asked, or on an [MVP branch](#mvp-branches). In the commit message, explain
 the change and the reason for it. End the message with a blank line and then one

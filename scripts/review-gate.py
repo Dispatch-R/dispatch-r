@@ -158,7 +158,7 @@ from pathlib import Path
 
 # The verdicts that let a change through. "Only minor findings" lists them
 # for the owner without holding the change. The last two come after the
-# third round. "Judgment call recorded" is from a reviewer who checked that the
+# last round. "Judgment call recorded" is from a reviewer who checked that the
 # lead's written call answers every open finding for exactly this change.
 # "Owner approved as it stands" is from a reviewer who read what the owner wrote.
 VERDICT = re.compile(

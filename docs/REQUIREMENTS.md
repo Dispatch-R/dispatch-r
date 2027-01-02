@@ -790,20 +790,24 @@ The inventory and shop requirements, INV-1 onward, are in
   owns the repository it is being committed to decides whether it goes in
   unreviewed. The project's owner decides for the project, and the owner of
   a fork decides for the fork.
-  - Work done by an AI agent gets three rounds. Each round has a fresh
-    reviewer who is not given the author's account of what changed or why.
-    After each round, the author decides what to do about each finding and
-    updates the work. The next reviewer reads the updated work. The rounds end
-    early only when a reviewer says nothing needs changing, and they start again
-    from zero whenever the person the work is for overrules a decision the
-    author made on a finding, or volunteers guidance that changes
-    the work under review. Their agreement with what the author
-    did restarts nothing. After the third round the lead agent (the agent
-    that did the work and runs the rounds) judges whether the findings
-    still open need fixing, and gets more rounds or commits the change as
-    it stands. The lead agent tells the person, who can object; their
-    input on the work starts three fresh rounds. A finding that would change
-    a decision the person made waits for them. More rounds never hurt.
+  - Work done by an AI agent gets three rounds, or one round if it is only
+    process work. Process work changes only tools and pages for working on the
+    project, such as a check script or the page about reviews. If any file ships
+    with Dispatch-R or decides how Dispatch-R works, such as a requirement or a
+    decision record, the work gets three rounds. If this is unclear, the work
+    gets three rounds too. Each round has a fresh reviewer who is not given the
+    author's account of what changed or why. After each round, the author
+    decides what to do about each finding and updates the work. The next
+    reviewer reads the updated work. The rounds end early only when a reviewer
+    says nothing needs changing, and they start again from zero whenever the
+    person the work is for overrules a decision the author made on a finding, or
+    volunteers guidance that changes the work under review. Their agreement with
+    what the author did restarts nothing. After the last round the lead agent
+    (the agent that did the work and runs the rounds) judges whether the
+    findings still open need fixing, and gets more rounds or commits the change
+    as it stands. The lead agent tells the person, who can object; their input
+    on the work starts the rounds over. A finding that would change a decision
+    the person made waits for them. More rounds never hurt.
   - Work done by an AI agent reaches the main branch only through a pull
     request, which a person reviews and merges. The next item lists
     the three cases in which no person has to review it. Nothing is committed without
