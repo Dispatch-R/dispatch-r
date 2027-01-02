@@ -47,6 +47,8 @@ folder = "handoffs"
 [long_threads]
 folder = "sizes"
 most_tokens = 200000
+[working_threads]
+folder = "threads"
 [reviewers]
 check = true
 [reminder]
