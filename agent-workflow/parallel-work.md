@@ -64,7 +64,9 @@ agents](../docs/process/llm-agents.md#pull-requests) describe.
   tests a change together with the changes that merge before it.
 - **A look at the other pull requests.** When an agent opens a pull request,
   `scripts/open-pull-request.py` lists the open pull requests that have a
-  conflict with it. The coordinator then decides which one goes first.
+  conflict with it. The coordinator then decides which one goes first. When an
+  agent pushes, `scripts/check-open-pull-requests.py` names the open pull requests
+  that would fail a check after the pushed commit merges.
 - **Short notes.** If a thread learns something that can cost another thread
   time, it [leaves a note](retros.md#leave-a-note-for-other-agents).
 
