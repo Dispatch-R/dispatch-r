@@ -450,6 +450,14 @@ def answer(event):
     return "\n\n".join(filter(None, [problem, problem_of_notes(), handoffs, pile.printed(shown) if shown else ""]))
 
 
+def type_and_line(error, program):
+    """Returns the type of an error, and the line in a program where the error happened. Leaves out the text of the
+    error, because the text can quote a file into which every thread can write.
+    """
+    lines = [one.lineno for one in traceback.extract_tb(error.__traceback__) if one.filename == program]
+    return f"{type(error).__name__} in line {lines[-1]} of {Path(program).name}"
+
+
 def report(work, error):
     """If a part of the plugin fails, returns a message about the error for Claude. Claude gets the same error at most
     once an hour.

@@ -22,7 +22,8 @@ only one file:
      "threads": {"cmsg_1": {
          "title": "Add a car",
          "time": "2026-12-28T11:58:00Z",         the last sign of work
-         "waits": false}}}                       whether the thread waits for work in the background
+         "waits": false}},                       whether the thread waits for work in the background
+     "main_chat": {}}                            the timers of the main chat (see main_chat_timers.py)
 
 If two threads write the list at the same moment, one of the changes can be missing for a few minutes. The next thread
 that writes the list adds the missing change. Whoever reads the list has to leave out a thread whose time is old.
@@ -50,6 +51,8 @@ TIME_BETWEEN_SIGNS = timedelta(minutes=5)
 # A thread whose computer stopped can never delete its file.
 TIME_TO_KEEP = timedelta(days=1)
 LIST = "all.json"
+# main_chat_timers.py saves the timers of the main chat in this file.
+MAIN_CHAT = "main-chat.json"
 
 
 def folder():
@@ -114,7 +117,8 @@ def write_list(now):
             threads[file.stem] = saved
         else:
             file.unlink(missing_ok=True)  # nomut - another thread can delete the file at the same moment
-    usage_limit.save({"time": usage_limit.as_text(now), "threads": threads}, folder() / LIST)
+    main_chat = show_notes.saved_in(folder() / MAIN_CHAT)
+    usage_limit.save({"time": usage_limit.as_text(now), "threads": threads, "main_chat": main_chat}, folder() / LIST)
 
 
 def main():
