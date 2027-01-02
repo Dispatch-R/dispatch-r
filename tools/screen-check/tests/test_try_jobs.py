@@ -289,9 +289,14 @@ class Lock(unittest.TestCase):
 
     def test_a_change_to_the_agent_file_runs_these_tests(self):
         workflow = (railroad.TOP / ".github" / "workflows" / "screen-check-tests.yml").read_text(encoding="utf-8")
+        # The workflow lists the files once, for the main branch. Pull requests
+        # use the same list.
+        files = re.search(
+            r"^  push:\n    branches: \[main\]\n    paths: &tested-files\n((?:      - .*\n)+)", workflow, re.MULTILINE
+        )[1]
+        self.assertIn("\n  pull_request:\n    paths: *tested-files\n", workflow)
         for file in (AGENT_FILE, try_jobs.INSTRUCTIONS):
-            # The workflow lists the files once for pull requests and once for the main branch.
-            self.assertEqual(workflow.count(f"- {file.relative_to(railroad.TOP).as_posix()}\n"), 2)
+            self.assertIn(f"      - {file.relative_to(railroad.TOP).as_posix()}\n", files)
 
     def test_the_agent_file_starts_only_the_phone(self):
         servers = re.search(r"^mcpServers:\n((?: .*\n)+)", AGENT_FILE.read_text(encoding="utf-8"), re.MULTILINE)[1]
