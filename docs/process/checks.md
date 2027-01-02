@@ -96,8 +96,9 @@ read. If a change to one of these files would not start the job, the job fails,
 and its message names the file. Add the job's check to the row of that file in
 `scripts/pick-checks.py`. If a workflow lists its files under `paths:`, the
 message asks you to add the file to that list instead. The script does not look
-at the jobs `advisories`, `container`, `mutants-diff`, and `windows`, or at
-steps that run after every change.
+at the jobs `advisories`, `container`, `mutants-diff`,
+`rust-version-not-too-high`, and `windows`, or at steps that run after every
+change.
 
 `scripts/tests/test-pick-checks.py` also looks at the files that the tests of our
 scripts open. If a change to such a file would not start the test that opens it,
